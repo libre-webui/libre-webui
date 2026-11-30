@@ -112,7 +112,7 @@
     "concurrently": "^10.0.1",
     "eslint": "^9.39.4",
     "prettier": "^3.7.4",
-    "tar": "7.5.23",
+    "tar": "7.5.24",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "keywords": [
