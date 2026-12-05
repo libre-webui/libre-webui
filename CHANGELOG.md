@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Bug Fixes
 
+### 📚 Documentation
+
+## [0.46.2] - 2026-12-05
+
+This patch clears every open security advisory, including a critical
+cross-spawn issue that shipped in the container image, and brings in 18
+dependency updates.
+
 ### 🔒 Security
 
 - **Dependency advisories**: cross-spawn moves to 7.1.2, past three critical
@@ -27,8 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   among them symlink escapes from the extraction directory, PAX header
   injection and extraction hangs. tar is a development dependency and does not
   ship.
-
-### 📚 Documentation
+- **Dependency updates**: the 18 updates from Dependabot, including the AWS
+  SDK, redis 6.4, undici 8.13.1, Vite 8.4, mathjs 15.3, React Router 8.5.3,
+  i18next, TanStack Query, and lucide-react. `npm audit` reports no
+  vulnerabilities.
 
 ## [0.46.1] - 2026-11-27
 
