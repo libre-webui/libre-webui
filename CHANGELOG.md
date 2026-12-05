@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Bug Fixes
 
+### 🔒 Security
+
+- **Dependency advisories**: cross-spawn moves to 7.1.2, past three critical
+  Windows command-injection advisories (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f). The MCP client uses it to start
+  stdio servers, and it ships in the container image. DOMPurify, which Mermaid
+  uses to sanitize diagrams, moves to 3.5.1 for two `SAFE_FOR_TEMPLATES`
+  bypasses (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j), and minimatch to 11.0.10
+  (GHSA-3924-r96c-gp9w).
+- **tar 8 for development**: the package-layout test now extracts tarballs
+  with tar 8.1.3. That closes the 21 advisories npm audit reports against tar 7,
+  among them symlink escapes from the extraction directory, PAX header
+  injection and extraction hangs. tar is a development dependency and does not
+  ship.
+
 ### 📚 Documentation
 
 ## [0.46.1] - 2026-11-27
