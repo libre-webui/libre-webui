@@ -15,6 +15,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📚 Documentation
 
+## [0.46.3] - 2026-12-11
+
+This patch keeps Ukrainian, Cyrillic and other non-Latin filenames intact on
+upload, reads text files saved in older Windows code pages, and brings in 19
+dependency updates.
+
+### 🔧 Improvements
+
+- **Dependency updates**: the 19 updates from Dependabot, including the Strands
+  harness 0.7 and SDK 1.28, Mermaid 12.4.1, Vite 8.4.1, the AWS SDK, undici
+  8.14 and Playwright 1.65.2. `npm audit` reports no vulnerabilities.
+
+### 🐛 Bug Fixes
+
+- **Non-Latin filenames**: a file named in Ukrainian, Russian, Greek, Chinese
+  or any other non-Latin script was stored and shown as unreadable characters
+  after upload (`Звіт.pdf` came back as `ÐÐ²ÑÑ.pdf`). Every upload now
+  keeps the original name: knowledge documents, note and channel attachments,
+  image edits, speech-to-text, voice cloning, plugin uploads and data import.
+  Uploading the same file again repairs a name that an earlier version stored
+  garbled. (#250)
+- **Downloads and exports with non-Latin names**: exporting a persona with a
+  Cyrillic name failed with a server error, the other persona exports and the
+  calendar export turned such names into underscores or dashes, and note
+  attachments downloaded under a percent-encoded name. Downloads now carry the
+  real name.
+- **Text files in older encodings**: text, CSV, Markdown, HTML and code files
+  saved as Windows-1251 (the plain CSV export of Excel on Ukrainian or Russian
+  Windows) or as UTF-16 were indexed as unreadable characters. They are now
+  detected and converted. Word, Excel, PowerPoint and PDF files were already
+  read correctly, and that was checked again with Ukrainian documents.
+
+### 📚 Documentation
+
+- **Knowledge uploads**: the knowledge base guide notes that filenames keep
+  their characters in any script and which text encodings are recognized.
+
+### 🙏 Acknowledgements
+
+Thank you @ChornobukVV for reporting the garbled Ukrainian filenames in #246,
+and @JayDev-27 for tracing them to how Multer decodes multipart filenames,
+which pointed straight at the fix. You're both in
+[CONTRIBUTORS.md](CONTRIBUTORS.md) now.
+
 ## [0.46.2] - 2026-12-05
 
 This patch clears every open security advisory, including a critical
