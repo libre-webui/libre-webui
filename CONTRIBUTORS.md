@@ -19,6 +19,12 @@ We appreciate all the amazing people who have contributed to making Libre WebUI 
 - **[ColumbusLabs](https://github.com/ColumbusLabs)** - Reverse proxy documentation
   - Troubleshooting guide for WebSocket streaming behind nginx, Caddy, and
     Traefik, verified against the actual ports and env vars (#195)
+- **[ChornobukVV](https://github.com/ChornobukVV)** - Non-Latin filename report
+  - Reported Ukrainian and Cyrillic filenames coming out garbled after upload,
+    from a corporate deployment on 0.42.0 (#246, fixed in 0.46.3 via #250)
+- **[Jatin Pandey](https://github.com/JayDev-27)** - Upload filename diagnosis
+  - Traced the garbled names to Multer decoding multipart filenames as latin1
+    (#246)
 - **[jm](https://github.com/jmoney7823956789378)** - Network Access Enhancement
   - Fixed `--host` flag functionality for development server
   - Implemented CORS support for private network IPs
