@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Exa でウェブを検索し、ページを取得します。"
       },
+      "floo": {
+        "name": "Floo",
+        "description": "ホスティング、Postgres、認証、スケジュールジョブ、ストレージを備えた本番 Web アプリを構築して実行します。"
+      },
       "internalOpenApi": {
         "name": "社内 API",
         "description": "自前の OpenAPI サービスを登録するための出発点。"

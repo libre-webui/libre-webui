@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "使用 Exa 搜索网页并获取页面。"
       },
+      "floo": {
+        "name": "Floo",
+        "description": "构建并运行生产级 Web 应用，包含托管、Postgres、身份验证、定时任务和存储。"
+      },
       "internalOpenApi": {
         "name": "内部 API",
         "description": "接入你自己的 OpenAPI 服务的起点。"

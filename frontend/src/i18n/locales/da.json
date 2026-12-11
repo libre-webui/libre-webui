@@ -3801,6 +3801,10 @@
         "name": "Exa",
         "description": "Søg på nettet, og hent sider med Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Byg og kør produktionswebapps med hosting, Postgres, godkendelse, planlagte job og lager."
+      },
       "internalOpenApi": {
         "name": "Internt API",
         "description": "Et udgangspunkt for din egen OpenAPI-tjeneste."

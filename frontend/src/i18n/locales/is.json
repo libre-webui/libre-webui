@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Leitaðu á vefnum og sæktu síður með Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Byggðu og keyrðu framleiðslu vefforrit með hýsingu, Postgres, auðkenningu, áætluðum verkum og geymslu."
+      },
       "internalOpenApi": {
         "name": "Innra API",
         "description": "Upphafspunktur fyrir þína eigin OpenAPI-þjónustu."

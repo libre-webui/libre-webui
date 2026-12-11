@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Cari di web dan dapatkan halaman dengan Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Bina dan jalankan aplikasi web pengeluaran dengan pengehosan, Postgres, pengesahan, tugas berjadual dan storan."
+      },
       "internalOpenApi": {
         "name": "API dalaman",
         "description": "Titik permulaan untuk perkhidmatan OpenAPI anda sendiri."

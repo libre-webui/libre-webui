@@ -3801,6 +3801,10 @@
         "name": "Exa",
         "description": "Search the web and fetch pages with Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Build and run production web apps with hosting, Postgres, auth, scheduled jobs, and storage."
+      },
       "internalOpenApi": {
         "name": "Internal API",
         "description": "A starting point for your own OpenAPI service."

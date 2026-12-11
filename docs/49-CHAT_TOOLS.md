@@ -231,6 +231,28 @@ default. Review the form and select **Save** to connect and pin
 the tool inventory. Opening or cancelling the template does not contact Exa.
 Search queries and requested URLs are sent to Exa when these tools run.
 
+### Floo MCP — build and run production web apps
+
+In **Settings → Tools → Start from a template**, choose **Floo** to prefill
+an MCP registration with:
+
+```text
+https://api.getfloo.com/mcp
+```
+
+[Floo](https://getfloo.com/docs/guides/mcp) gives the model tools to build
+and run production web apps: hosting, Postgres, auth, scheduled jobs, and
+storage. The template limits access to administrators by default and uses
+bearer authentication, so each person who uses it saves their own Floo API
+key (`FLOO_KEY`) on the server's card; the key is stored encrypted and
+never shared between accounts. Floo also supports OAuth, so an
+administrator can switch the auth mode to **Interactive OAuth** on the
+registration form before saving instead. Review the form and select
+**Save** to connect and pin the tool inventory. Opening or cancelling the
+template does not contact Floo. Tool arguments are sent to Floo when these
+tools run, and side-effecting tools still go through the approval flow
+above. Floo offers a 7-day free trial.
+
 ### An MCP server — for example an issue tracker
 
 1. **Settings → Tools → Register server**: name `Issues`, kind `MCP`, base

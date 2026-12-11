@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Telusuri web dan ambil halaman dengan Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Bangun dan jalankan aplikasi web produksi dengan hosting, Postgres, autentikasi, tugas terjadwal, dan penyimpanan."
+      },
       "internalOpenApi": {
         "name": "API internal",
         "description": "Titik awal untuk layanan OpenAPI Anda sendiri."
