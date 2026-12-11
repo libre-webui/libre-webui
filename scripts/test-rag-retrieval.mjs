@@ -237,6 +237,8 @@ test('re-uploading identical bytes into the same scope deduplicates instead of r
   assert.equal(again.deduplicated, true);
   assert.equal(again.document.id, first.document.id);
   assert.equal(again.jobId, first.jobId);
+  // A deliberately different name never renames the stored document.
+  assert.equal(again.document.filename, 'dedupe-a.txt');
   // The same bytes in a different scope are a separate document: deleting
   // one scope's copy must never remove another's.
   const standing = await documentService.queueDocumentProcessing(
@@ -247,6 +249,31 @@ test('re-uploading identical bytes into the same scope deduplicates instead of r
   );
   assert.equal(standing.deduplicated, undefined);
   assert.notEqual(standing.document.id, first.document.id);
+});
+
+test('re-uploading a file stored under a latin1-garbled name repairs the name', async () => {
+  const name = 'Звіт за квартал.txt';
+  const garbled = Buffer.from(name, 'utf8').toString('latin1');
+  const bytes = Buffer.from('квартальний звіт пелікана');
+  const first = await documentService.queueDocumentProcessing(
+    garbled,
+    bytes,
+    'text/plain',
+    USER,
+    SESSION
+  );
+  const again = await documentService.queueDocumentProcessing(
+    name,
+    bytes,
+    'text/plain',
+    USER,
+    SESSION
+  );
+  assert.equal(again.deduplicated, true);
+  assert.equal(again.document.id, first.document.id);
+  assert.equal(again.document.filename, name);
+  const stored = await storageService.getDocument(first.document.id, USER);
+  assert.equal(stored.filename, name);
 });
 
 test('keyword retrieval sees session documents AND user-scoped uploads', async () => {
@@ -1654,7 +1681,11 @@ test('the knowledge tools list, read, and cite scoped documents', async () => {
   const builtins = await import(dist('services/builtinToolsService.js'));
   const context = { actor: { userId: USER }, sessionId: SESSION };
 
-  const listed = await builtins.executeBuiltinTool('list_documents', {}, context);
+  const listed = await builtins.executeBuiltinTool(
+    'list_documents',
+    {},
+    context
+  );
   assert.equal(listed.isError, false);
   assert.match(listed.text, /segmented\.pptx/);
   assert.match(listed.text, /global-handbook\.txt/);

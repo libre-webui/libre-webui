@@ -34,6 +34,11 @@ Office formats are unpacked with a bounded in-repo parser — no third-party
 document library runs in the server process. Re-uploading identical bytes
 into the same scope is deduplicated instead of ingested twice.
 
+Filenames keep their original characters in any script, from upload through
+search results to downloads. Text, CSV, Markdown, HTML, and code files are read
+as UTF-8 or UTF-16, and files saved in an older Windows code page (such as a
+Ukrainian CSV that Excel exported as Windows-1251) are detected and converted.
+
 Image and audio extraction route to providers you already configured —
 no local OCR or speech engine is bundled, and nothing leaves the instance
 except the call to the model you chose. A PDF with no text layer (a scan)

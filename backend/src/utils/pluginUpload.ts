@@ -19,7 +19,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { Request } from 'express';
-import multer, { FileFilterCallback } from 'multer';
+import type { FileFilterCallback } from 'multer';
+import { createMultipartUpload } from './multipartUpload.js';
 import { createLogger } from './logger.js';
 
 const logger = createLogger('utils:plugin-upload');
@@ -55,7 +56,7 @@ export function safeCleanupFile(filePath: string, tempDir: string): void {
   }
 }
 
-export const pluginUpload = multer({
+export const pluginUpload = createMultipartUpload({
   dest: pluginUploadTempDirectory,
   fileFilter: (
     req: Request,

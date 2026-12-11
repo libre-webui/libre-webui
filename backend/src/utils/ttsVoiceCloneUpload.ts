@@ -17,6 +17,7 @@
 
 import type { Request, Response } from 'express';
 import multer from 'multer';
+import { createMultipartUpload } from './multipartUpload.js';
 import {
   acquireSharedCapacity,
   SharedCapacityExceededError,
@@ -264,7 +265,7 @@ export function validateTTSVoiceCloneAudio(
   };
 }
 
-const voiceCloneUpload = multer({
+const voiceCloneUpload = createMultipartUpload({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: TTS_VOICE_CLONE_GLOBAL_MAX_AUDIO_BYTES,

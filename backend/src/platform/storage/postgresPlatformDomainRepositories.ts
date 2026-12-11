@@ -474,6 +474,19 @@ class PostgresDocumentRepository implements DocumentRepository {
     return result.rowCount === 1;
   }
 
+  async rename(
+    documentId: string,
+    userId: string,
+    filename: string
+  ): Promise<boolean> {
+    const result = await this.database.query(
+      `UPDATE documents SET filename = $1, updated_at = $2
+        WHERE id = $3 AND user_id = $4`,
+      [filename, Date.now(), documentId, userId]
+    );
+    return result.rowCount === 1;
+  }
+
   async inspectLegacyChunkEmbeddings(
     _documentId: string,
     _userId: string

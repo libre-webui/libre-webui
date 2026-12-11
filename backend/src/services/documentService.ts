@@ -83,6 +83,10 @@ import {
   resolveSegmentLabel,
   type DocumentSegment,
 } from '../utils/documentExtraction.js';
+import {
+  boundFilenameBytes,
+  repairLatin1Mojibake,
+} from '../utils/filenames.js';
 
 const logger = createLogger('documents');
 
@@ -580,7 +584,11 @@ export class DocumentService {
       );
       if (existingJob) {
         return {
-          document: duplicate,
+          document: await this.repairDuplicateFilename(
+            duplicate,
+            fileName,
+            userId
+          ),
           jobId: existingJob.id,
           deduplicated: true,
         };
@@ -604,7 +612,7 @@ export class DocumentService {
       ownerUserId: userId,
       purpose: DOCUMENT_BLOB_PURPOSE,
       contentType: mimeType,
-      originalFilename: fileName,
+      originalFilename: boundFilenameBytes(fileName),
       expectedSize: fileBuffer.length,
       metadata: { resourceType: 'document', resourceId: documentId },
       source: Readable.from(fileBuffer),
@@ -745,7 +753,7 @@ export class DocumentService {
         ownerUserId: userId,
         purpose: DOCUMENT_BLOB_PURPOSE,
         contentType: mimeType,
-        originalFilename: fileName,
+        originalFilename: boundFilenameBytes(fileName),
         expectedSize: fileBuffer.length,
         metadata: { resourceType: 'document', resourceId: documentId },
         source: Readable.from(fileBuffer),
@@ -1390,6 +1398,32 @@ export class DocumentService {
    * a match in another scope is not a duplicate because deleting one scope's
    * copy must never remove another's.
    */
+  /**
+   * Uploads before 0.46.3 stored UTF-8 filenames misread as latin1. A
+   * re-upload of the same bytes dedupes onto that document, so without this
+   * the garbled name would outlive the fix. Only the exact misread of the
+   * incoming name is replaced; a duplicate saved under a different name
+   * keeps it.
+   */
+  private async repairDuplicateFilename(
+    duplicate: Document,
+    fileName: string,
+    userId: string
+  ): Promise<Document> {
+    if (
+      duplicate.filename === fileName ||
+      repairLatin1Mojibake(duplicate.filename) !== fileName
+    ) {
+      return duplicate;
+    }
+    const renamed = await getPlatformStorageRuntime().domains.documents.rename(
+      duplicate.id,
+      userId,
+      fileName
+    );
+    return renamed ? { ...duplicate, filename: fileName } : duplicate;
+  }
+
   private async findDuplicateDocument(
     userId: string,
     sessionId: string | undefined,

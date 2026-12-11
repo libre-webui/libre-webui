@@ -156,6 +156,12 @@ export interface DocumentRepository {
     collectionId: string | null,
     userId: string
   ): Promise<boolean>;
+  /** Changes only the display filename of an owned document. */
+  rename(
+    documentId: string,
+    userId: string,
+    filename: string
+  ): Promise<boolean>;
   /**
    * Inspects legacy inline-vector presence without treating its unknown model
    * as provenance. Corrupt/partial ciphertext remains `present` so repair and

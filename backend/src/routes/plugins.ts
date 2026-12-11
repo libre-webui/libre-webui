@@ -18,6 +18,7 @@
 import express, { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
+import { contentDisposition } from '../utils/filenames.js';
 import rateLimit from '../middleware/sharedRateLimit.js';
 import pluginService, {
   type PluginModelDiscoveryResult,
@@ -772,7 +773,7 @@ router.get(
       };
 
       res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename="${id}.json"`);
+      res.setHeader('Content-Disposition', contentDisposition(`${id}.json`));
       res.send(JSON.stringify(exportData, null, 2));
     } catch (error: unknown) {
       res.status(500).json({

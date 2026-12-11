@@ -21,6 +21,7 @@ import { personaService } from '../services/personaService.js';
 import preferencesService from '../services/preferencesService.js';
 import { ApiResponse, getErrorMessage } from '../types/index.js';
 import { authenticate } from '../middleware/auth.js';
+import { contentDisposition, filenameStem } from '../utils/filenames.js';
 
 const router = Router();
 router.use(authenticate);
@@ -222,7 +223,9 @@ router.get(
       res.setHeader('Content-Type', 'application/json');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${personaExport.name}.json"`
+        contentDisposition(
+          `${filenameStem(personaExport.name, 'persona')}.json`
+        )
       );
 
       res.json(personaExport);
@@ -339,12 +342,9 @@ router.get(
       };
 
       // Set headers for file download
-      const fileName = `${persona.name.replace(/[^a-zA-Z0-9]/g, '_')}_persona.json`;
+      const fileName = `${filenameStem(persona.name, 'persona')}_persona.json`;
       res.setHeader('Content-Type', 'application/json');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${fileName}"`
-      );
+      res.setHeader('Content-Disposition', contentDisposition(fileName));
 
       // Send raw JSON, not wrapped in API response
       res.send(JSON.stringify(exportData, null, 2));
@@ -438,12 +438,9 @@ router.get(
         user_id: userId,
       };
 
-      const fileName = `${persona.name.replace(/[^a-zA-Z0-9]/g, '_')}_backup.json`;
+      const fileName = `${filenameStem(persona.name, 'persona')}_backup.json`;
       res.setHeader('Content-Type', 'application/json');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${fileName}"`
-      );
+      res.setHeader('Content-Disposition', contentDisposition(fileName));
       res.send(JSON.stringify(backupData, null, 2));
     } catch (error: unknown) {
       res.status(500).json({
@@ -633,12 +630,9 @@ router.get(
         },
       };
 
-      const fileName = `${persona.name.replace(/[^a-zA-Z0-9]/g, '_')}_DNA.json`;
+      const fileName = `${filenameStem(persona.name, 'persona')}_DNA.json`;
       res.setHeader('Content-Type', 'application/json');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${fileName}"`
-      );
+      res.setHeader('Content-Disposition', contentDisposition(fileName));
       res.send(JSON.stringify(dnaData, null, 2));
     } catch (error: unknown) {
       res.status(500).json({

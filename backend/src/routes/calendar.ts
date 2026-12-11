@@ -30,6 +30,7 @@ import {
   validateTriggers,
 } from '../utils/automationSchedule.js';
 import { randomUUID } from 'node:crypto';
+import { contentDisposition } from '../utils/filenames.js';
 
 const router = express.Router();
 router.use(authenticate);
@@ -313,10 +314,7 @@ router.get('/export', async (req: AuthenticatedRequest, res) => {
       calendarId
     );
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${exported.filename}"`
-    );
+    res.setHeader('Content-Disposition', contentDisposition(exported.filename));
     res.send(exported.content);
   } catch (error) {
     sendCalendarError(res, error, 'Failed to export the calendar');

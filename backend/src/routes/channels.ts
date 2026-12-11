@@ -24,6 +24,8 @@
 
 import express from 'express';
 import multer from 'multer';
+import { createMultipartUpload } from '../utils/multipartUpload.js';
+import { contentDisposition } from '../utils/filenames.js';
 import rateLimit from '../middleware/sharedRateLimit.js';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
 import { MAX_CHANNEL_ATTACHMENT_BYTES } from '../utils/resourceLimits.js';
@@ -294,7 +296,7 @@ router.post('/:channelId/messages', async (req: AuthenticatedRequest, res) => {
   }
 });
 
-const attachmentUpload = multer({
+const attachmentUpload = createMultipartUpload({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_CHANNEL_ATTACHMENT_BYTES, files: 1 },
 });
@@ -336,7 +338,7 @@ router.get(
       res.set({
         'Content-Type': attachment.contentType,
         'Content-Length': String(attachment.size),
-        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.filename)}`,
+        'Content-Disposition': contentDisposition(attachment.filename),
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',
       });
