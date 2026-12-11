@@ -325,8 +325,106 @@ const collectXmlTagText = (xml: string, tagName: string): string[] => {
   return results;
 };
 
-const decodeTextBuffer = (buffer: Buffer): string => {
-  let text = buffer.toString('utf8');
+const strictUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
+const createLegacyDecoder = (label: string): TextDecoder | undefined => {
+  try {
+    return new TextDecoder(label);
+  } catch {
+    // Node built without full ICU only knows UTF-8, UTF-16LE and latin1.
+    return undefined;
+  }
+};
+
+/** Bytes that are Cyrillic letters in Windows-1251 (А-я plus Ё Є І Ї Ґ Ў). */
+const isCp1251Letter = (byte: number): boolean =>
+  byte >= 0xc0 ||
+  byte === 0xa1 ||
+  byte === 0xa2 ||
+  byte === 0xa5 ||
+  byte === 0xa8 ||
+  byte === 0xaa ||
+  byte === 0xaf ||
+  byte === 0xb2 ||
+  byte === 0xb3 ||
+  byte === 0xb4 ||
+  byte === 0xb8 ||
+  byte === 0xba ||
+  byte === 0xbf;
+
+/**
+ * Tells Windows-1251 Cyrillic apart from Windows-1252 Western text. In
+ * Cyrillic text whole words are high bytes, so most of them sit in runs of
+ * three or more letters; Western text has isolated accented letters
+ * ("für", "Größe") and almost never three in a row.
+ */
+export const looksLikeWindows1251 = (buffer: Buffer): boolean => {
+  let highBytes = 0;
+  let inWords = 0;
+  let run = 0;
+  const closeRun = () => {
+    if (run >= 3) inWords += run;
+    run = 0;
+  };
+  for (const byte of buffer) {
+    if (byte >= 0x80) highBytes += 1;
+    if (isCp1251Letter(byte)) {
+      run += 1;
+    } else {
+      closeRun();
+    }
+  }
+  closeRun();
+  return highBytes > 0 && inWords * 2 >= highBytes;
+};
+
+/**
+ * A UTF-8 file with a few damaged bytes (a truncated paste, one stray
+ * latin1 character) stays UTF-8: re-reading all of it in a legacy code page
+ * would garble every correctly encoded letter to rescue a handful.
+ */
+const isMostlyUtf8 = (lenient: string): boolean => {
+  let nonAscii = 0;
+  let replaced = 0;
+  for (let index = 0; index < lenient.length; index += 1) {
+    const code = lenient.charCodeAt(index);
+    if (code < 0x80) continue;
+    nonAscii += 1;
+    if (code === 0xfffd) replaced += 1;
+  }
+  return replaced * 10 <= nonAscii;
+};
+
+/**
+ * Decodes an uploaded text-like file. UTF-8 and UTF-16 with a byte order
+ * mark come first, then strict UTF-8. Anything that is not valid UTF-8 is a
+ * legacy single-byte file: Windows-1251 for Cyrillic (Excel's plain "CSV"
+ * export on Ukrainian or Russian Windows), otherwise Windows-1252.
+ */
+export const decodeTextBuffer = (buffer: Buffer): string => {
+  let text: string;
+  if (buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
+    text = buffer.subarray(3).toString('utf8');
+  } else if (buffer[0] === 0xff && buffer[1] === 0xfe) {
+    text = buffer.subarray(2).toString('utf16le');
+  } else if (buffer[0] === 0xfe && buffer[1] === 0xff) {
+    const body = Buffer.from(
+      buffer.subarray(2, buffer.length - (buffer.length % 2))
+    );
+    text = body.swap16().toString('utf16le');
+  } else {
+    try {
+      text = strictUtf8Decoder.decode(buffer);
+    } catch {
+      const lenient = buffer.toString('utf8');
+      const legacy = isMostlyUtf8(lenient)
+        ? undefined
+        : createLegacyDecoder(
+            looksLikeWindows1251(buffer) ? 'windows-1251' : 'windows-1252'
+          );
+      text = legacy ? legacy.decode(buffer) : lenient;
+    }
+  }
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   return text.replace(/\r\n/g, '\n');
 };

@@ -7,6 +7,7 @@
 
 import type { Request, Response } from 'express';
 import multer from 'multer';
+import { createMultipartUpload } from './multipartUpload.js';
 import type { STTConfig } from '../types/index.js';
 
 export const STT_GLOBAL_MAX_AUDIO_BYTES = 25 * 1024 * 1024;
@@ -595,7 +596,7 @@ export function validateSTTAudio(
   };
 }
 
-const upload = multer({
+const upload = createMultipartUpload({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: STT_GLOBAL_MAX_AUDIO_BYTES,

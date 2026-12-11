@@ -442,6 +442,20 @@ class SQLiteDocumentRepository {
     );
   }
 
+  async rename(
+    documentId: string,
+    userId: string,
+    filename: string
+  ): Promise<boolean> {
+    return (
+      this.database
+        .prepare(
+          'UPDATE documents SET filename = ?, updated_at = ? WHERE id = ? AND user_id = ?'
+        )
+        .run(filename, Date.now(), documentId, userId).changes > 0
+    );
+  }
+
   async inspectLegacyChunkEmbeddings(
     documentId: string,
     userId: string

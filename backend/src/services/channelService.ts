@@ -52,6 +52,7 @@ import { getCoordinator } from '../platform/coordination/service.js';
 import { getPlatformStorageRuntime } from '../platform/storage/index.js';
 import type { BlobReadResult } from '../platform/storage/index.js';
 import { createLogger } from '../utils/logger.js';
+import { boundFilenameBytes } from '../utils/filenames.js';
 import {
   MAX_CHANNEL_ATTACHMENT_BYTES,
   MAX_CHANNEL_ATTACHMENTS_PER_MESSAGE,
@@ -1184,7 +1185,7 @@ export class ChannelService {
       ownerUserId: actor.userId,
       purpose: CHANNEL_ATTACHMENT_BLOB_PURPOSE,
       contentType: file.contentType,
-      originalFilename: file.filename,
+      originalFilename: boundFilenameBytes(file.filename),
       expectedSize: file.buffer.length,
       metadata: {
         resourceType: 'channel-attachment',

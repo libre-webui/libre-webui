@@ -19,6 +19,7 @@ import express, { type NextFunction, Response } from 'express';
 import rateLimit from '../middleware/sharedRateLimit.js';
 import { preferencesUpdateJson } from '../middleware/preferencesBody.js';
 import multer from 'multer';
+import { createMultipartUpload } from '../utils/multipartUpload.js';
 import preferencesService from '../services/preferencesService.js';
 import {
   ApiResponse,
@@ -57,7 +58,7 @@ import {
 const router = express.Router();
 const logger = createLogger('routes:preferences');
 
-const archiveUpload = multer({
+const archiveUpload = createMultipartUpload({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: DATA_ARCHIVE_MAX_BYTES,

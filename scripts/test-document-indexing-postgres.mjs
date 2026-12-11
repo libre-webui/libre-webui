@@ -614,6 +614,36 @@ test(
       assert.equal(capturedQuery.model, modelB.model);
       assert.equal(capturedQuery.minScore, modelB.similarityThreshold);
       assert.equal(capturedQuery.version, 'v1');
+
+      // Repairing a filename that an older release stored latin1-garbled
+      // changes only that owner's filename column.
+      const renameDocumentId = 'pg-document-unicode-rename';
+      await storageService.saveDocument(
+        {
+          id: renameDocumentId,
+          filename: Buffer.from('Звіт.txt', 'utf8').toString('latin1'),
+          content: 'Звіт про виконання бюджету',
+          fileType: 'txt',
+          size: 46,
+          uploadedAt: now,
+          createdAt: now,
+        },
+        specUser
+      );
+      assert.equal(
+        await domains.documents.rename(renameDocumentId, deleteUser, 'x.txt'),
+        false
+      );
+      assert.equal(
+        await domains.documents.rename(renameDocumentId, specUser, 'Звіт.txt'),
+        true
+      );
+      const renamed = await domains.documents.findByOwner(
+        renameDocumentId,
+        specUser
+      );
+      assert.equal(renamed.filename, 'Звіт.txt');
+      assert.equal(renamed.content, 'Звіт про виконання бюджету');
     } finally {
       await jobs?.closeDurableJobRuntime().catch(() => undefined);
       await coordination?.closeCoordinator().catch(() => undefined);

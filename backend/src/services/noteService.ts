@@ -60,6 +60,7 @@ import {
   MAX_NOTES_PER_USER,
 } from '../utils/resourceLimits.js';
 import { createLogger } from '../utils/logger.js';
+import { boundFilenameBytes } from '../utils/filenames.js';
 
 const logger = createLogger('notes');
 
@@ -363,7 +364,7 @@ export const addAttachment = async (
     ownerUserId: row.user_id,
     purpose: NOTE_ATTACHMENT_BLOB_PURPOSE,
     contentType: file.contentType,
-    originalFilename: file.filename,
+    originalFilename: boundFilenameBytes(file.filename),
     expectedSize: file.buffer.length,
     metadata: { resourceType: 'note-attachment', resourceId: attachmentId },
     source: Readable.from(file.buffer),

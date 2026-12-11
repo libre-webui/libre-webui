@@ -7,6 +7,7 @@
 
 import express from 'express';
 import multer from 'multer';
+import { createMultipartUpload } from '../utils/multipartUpload.js';
 import rateLimit from '../middleware/sharedRateLimit.js';
 import {
   authenticate,
@@ -494,7 +495,7 @@ router.post(
   }
 );
 
-const imageEditUpload = multer({
+const imageEditUpload = createMultipartUpload({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: IMAGE_EDIT_GLOBAL_MAX_IMAGE_BYTES,

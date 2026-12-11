@@ -17,6 +17,7 @@
 
 import express from 'express';
 import multer from 'multer';
+import { createMultipartUpload } from '../utils/multipartUpload.js';
 import documentService, {
   DocumentResourceBusyError,
 } from '../services/documentService.js';
@@ -65,7 +66,7 @@ const requestAbortSignal = (
 
 // Configure multer for file uploads
 const storage = multer.memoryStorage();
-const upload = multer({
+const upload = createMultipartUpload({
   storage,
   limits: {
     fileSize: 10 * 1024 * 1024, // 10MB limit

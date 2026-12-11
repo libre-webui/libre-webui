@@ -51,6 +51,7 @@ import {
   ResourcePolicyError,
 } from '../utils/resourceLimits.js';
 import { createLogger } from '../utils/logger.js';
+import { filenameStem } from '../utils/filenames.js';
 import type { Calendar, CalendarEvent } from '../types/index.js';
 
 const logger = createLogger('calendar');
@@ -354,7 +355,7 @@ class CalendarService {
       name = 'My calendar';
     }
     return {
-      filename: `${name.replace(/[^\w-]+/g, '-').toLowerCase() || 'calendar'}.ics`,
+      filename: `${filenameStem(name, 'calendar', '-').toLowerCase()}.ics`,
       content: serializeCalendarToIcs(name, events),
     };
   }

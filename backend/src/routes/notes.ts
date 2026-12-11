@@ -17,6 +17,8 @@
 
 import express from 'express';
 import multer from 'multer';
+import { createMultipartUpload } from '../utils/multipartUpload.js';
+import { contentDisposition } from '../utils/filenames.js';
 import { ApiResponse } from '../types/index.js';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
 import type { AuthzActor } from '../services/authorizationService.js';
@@ -53,7 +55,7 @@ const actorOf = (req: AuthenticatedRequest): AuthzActor => ({
   ...(req.user?.role !== undefined ? { role: req.user.role } : {}),
 });
 
-const attachmentUpload = multer({
+const attachmentUpload = createMultipartUpload({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_NOTE_ATTACHMENT_BYTES },
 });
@@ -252,7 +254,7 @@ router.get(
       res.setHeader('Content-Length', String(attachment.size));
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${encodeURIComponent(attachment.filename)}"`
+        contentDisposition(attachment.filename)
       );
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
