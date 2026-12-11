@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Exa से वेब पर खोजें और पेज प्राप्त करें।"
       },
+      "floo": {
+        "name": "Floo",
+        "description": "होस्टिंग, Postgres, प्रमाणीकरण, निर्धारित कार्यों और स्टोरेज के साथ प्रोडक्शन वेब ऐप बनाएं और चलाएं।"
+      },
       "internalOpenApi": {
         "name": "आंतरिक API",
         "description": "आपकी अपनी OpenAPI सेवा के लिए एक शुरुआती बिंदु।"

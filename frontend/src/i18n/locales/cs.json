@@ -3801,6 +3801,10 @@
         "name": "Exa",
         "description": "Prohledávejte web a načítejte stránky pomocí Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Vytvářejte a provozujte produkční webové aplikace s hostingem, Postgres, ověřováním, naplánovanými úlohami a úložištěm."
+      },
       "internalOpenApi": {
         "name": "Interní API",
         "description": "Výchozí bod pro vaši vlastní službu OpenAPI."

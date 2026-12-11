@@ -3801,6 +3801,10 @@
         "name": "Exa",
         "description": "ابحث في الويب واجلب الصفحات باستخدام Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "ابنِ وشغّل تطبيقات ويب إنتاجية مع الاستضافة وPostgres والمصادقة والمهام المجدولة والتخزين."
+      },
       "internalOpenApi": {
         "name": "واجهة داخلية",
         "description": "نقطة بداية لخدمة OpenAPI الخاصة بك."

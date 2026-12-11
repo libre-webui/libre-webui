@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Exa ile web’de arama yapın ve sayfaları getirin."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Barındırma, Postgres, kimlik doğrulama, zamanlanmış görevler ve depolama ile üretim web uygulamaları oluşturun ve çalıştırın."
+      },
       "internalOpenApi": {
         "name": "Dahili API",
         "description": "Kendi OpenAPI servisiniz için bir başlangıç noktası."

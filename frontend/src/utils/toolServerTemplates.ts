@@ -40,6 +40,16 @@ export const TOOL_SERVER_TEMPLATES: readonly ToolServerTemplate[] = [
     },
   },
   {
+    id: 'floo',
+    input: {
+      name: 'Floo',
+      kind: 'mcp',
+      baseUrl: 'https://api.getfloo.com/mcp',
+      authMode: 'bearer',
+      accessMode: 'admins-only',
+    },
+  },
+  {
     id: 'internalOpenApi',
     input: {
       name: 'Internal API',

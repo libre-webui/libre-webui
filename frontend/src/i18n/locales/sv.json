@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Sök på webben och hämta sidor med Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Bygg och kör produktionswebbappar med hosting, Postgres, autentisering, schemalagda jobb och lagring."
+      },
       "internalOpenApi": {
         "name": "Internt API",
         "description": "En utgångspunkt för din egen OpenAPI-tjänst."

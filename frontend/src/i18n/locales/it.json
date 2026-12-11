@@ -3786,6 +3786,10 @@
         "name": "Exa",
         "description": "Cerca sul web e recupera pagine con Exa."
       },
+      "floo": {
+        "name": "Floo",
+        "description": "Crea ed esegui app web di produzione con hosting, Postgres, autenticazione, attività pianificate e archiviazione."
+      },
       "internalOpenApi": {
         "name": "API interna",
         "description": "Un punto di partenza per il tuo servizio OpenAPI."
