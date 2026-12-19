@@ -42,6 +42,10 @@ process.env.DATA_DIR = dataDir;
 process.env.JWT_SECRET = 'channels-test-secret-that-is-long-enough';
 process.env.ENCRYPTION_KEY ||= '5'.repeat(64);
 process.env.TOOLS_PRIVATE_NETWORK_ALLOWLIST = '127.0.0.1,localhost';
+// No model provider is reachable unless a test stubs one. Without this the
+// unstubbed mention below would be sent to whatever Ollama the machine runs,
+// and its outcome would depend on that server.
+process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:1';
 
 const distModule = relativePath =>
   import(
