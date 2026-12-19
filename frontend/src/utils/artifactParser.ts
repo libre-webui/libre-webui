@@ -96,13 +96,17 @@ const ARTIFACT_MARKERS = [
 ];
 
 /**
- * Safely extract and sanitize text content from HTML.
+ * The text of a fragment of HTML written by a model.
+ *
+ * The fragment is parsed into an inert document: nothing in it loads, runs
+ * or fires an event handler. Parsing it into an element of the page itself,
+ * even one never attached, starts its image loads and with them any
+ * `onerror` handler the model wrote.
  */
 function sanitizeHtmlText(text: string): string {
-  if (typeof document !== 'undefined') {
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = text;
-    return tempDiv.textContent || tempDiv.innerText || '';
+  if (typeof DOMParser !== 'undefined') {
+    const parsed = new DOMParser().parseFromString(text, 'text/html');
+    return parsed.body?.textContent ?? '';
   }
 
   return stripHtmlTagsFromText(decodeBasicHtmlEntities(text));
