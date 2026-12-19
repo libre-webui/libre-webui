@@ -22,6 +22,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   buildSvgArtifactDocument,
+  HTML_ARTIFACT_ALLOW,
   HTML_ARTIFACT_SANDBOX,
   SVG_ARTIFACT_SANDBOX,
 } from './artifactHtml';
@@ -31,6 +32,11 @@ test('artifact sandboxes never combine scripts with same-origin privileges', () 
   assert.doesNotMatch(HTML_ARTIFACT_SANDBOX, /allow-same-origin/);
   assert.doesNotMatch(HTML_ARTIFACT_SANDBOX, /allow-popups-to-escape-sandbox/);
   assert.equal(SVG_ARTIFACT_SANDBOX, '');
+});
+
+test('artifact frames are not handed the clipboard to read', () => {
+  const delegated = HTML_ARTIFACT_ALLOW.split(';').map(entry => entry.trim());
+  assert.deepEqual(delegated, ['clipboard-write', 'fullscreen', 'gamepad']);
 });
 
 test('SVG artifacts are wrapped in a no-script, no-network document', () => {

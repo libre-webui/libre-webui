@@ -140,6 +140,40 @@ test('the sandbox host carries no artifact markup of its own', async () => {
   });
 });
 
+test('a preview cannot read the clipboard', async () => {
+  await withSandboxServer(async port => {
+    const response = await fetch(
+      `http://127.0.0.1:${port}/api/artifacts/sandbox`
+    );
+    // The browser keeps the clipboard permission per site, under the
+    // application's address. Refusing it in the response itself holds even
+    // when the embedding page delegates it, as pages of earlier releases did.
+    const refused = (response.headers.get('permissions-policy') ?? '')
+      .split(',')
+      .map(entry => entry.trim());
+    assert.ok(
+      refused.includes('clipboard-read=()'),
+      'the sandbox host refuses clipboard reading for itself and its frames'
+    );
+    for (const feature of ['camera', 'microphone', 'geolocation']) {
+      assert.ok(refused.includes(`${feature}=()`), feature);
+    }
+
+    // What the host hands on to the frame that runs the artifact.
+    const body = await response.text();
+    const delegated = /setAttribute\('allow', '([^']*)'\)/.exec(body)?.[1];
+    assert.equal(delegated, 'clipboard-write; fullscreen; gamepad');
+  });
+
+  // The embedding page delegates the same list and no more.
+  const frontend = readFileSync(
+    path.join(repoRoot, 'frontend', 'src', 'utils', 'artifactHtml.ts'),
+    'utf8'
+  );
+  const allow = /HTML_ARTIFACT_ALLOW = '([^']*)'/.exec(frontend)?.[1];
+  assert.equal(allow, 'clipboard-write; fullscreen; gamepad');
+});
+
 test('artifact previews never inherit the application policy', () => {
   const frontendComponents = path.join(
     repoRoot,

@@ -20,8 +20,12 @@ export const HTML_ARTIFACT_SANDBOX =
 
 export const SVG_ARTIFACT_SANDBOX = '';
 
-export const HTML_ARTIFACT_ALLOW =
-  'clipboard-read; clipboard-write; fullscreen; gamepad';
+/**
+ * Reading the clipboard is left out on purpose. The browser keeps that
+ * permission per site, so allowing it once for one preview would allow it for
+ * every later one. The backend's sandbox host refuses it as well.
+ */
+export const HTML_ARTIFACT_ALLOW = 'clipboard-write; fullscreen; gamepad';
 
 /**
  * Handshake with the backend-served sandbox host. The host announces itself

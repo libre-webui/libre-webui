@@ -1669,7 +1669,7 @@ export async function mockLibreWebUiApi(page: Page, options: MockOptions = {}) {
           if (typeof data.html !== 'string') return;
           if (!frame) {
             frame = document.createElement('iframe');
-            frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen; gamepad');
+            frame.setAttribute('allow', 'clipboard-write; fullscreen; gamepad');
             frame.setAttribute('allowfullscreen', '');
             frame.setAttribute('title', 'Artifact');
             document.body.appendChild(frame);

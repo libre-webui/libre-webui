@@ -1284,3 +1284,84 @@ test('a freshly generated artifact opens the panel automatically', async ({
   await expect(panel).toBeVisible({ timeout: 15_000 });
   await expect(panel.getByText('Auto Opened')).toBeVisible();
 });
+
+test('a preview cannot read the clipboard, even where the application may', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  // Only Chromium keeps a clipboard permission per site, and only it lets a
+  // test grant one. The other browsers ask at every read.
+  test.skip(browserName !== 'chromium', 'clipboard permission is per site');
+
+  const now = Date.now();
+  await mockLibreWebUiApi(page, {
+    sessions: [
+      {
+        id: 'clipboard-session',
+        title: 'Clipboard',
+        model: 'llama3.2:3b',
+        createdAt: now,
+        updatedAt: now,
+        messages: [
+          {
+            id: 'assistant-clipboard',
+            role: 'assistant',
+            model: 'llama3.2:3b',
+            content: [
+              'Here is the page:',
+              '',
+              '```html',
+              '<!doctype html>',
+              '<html>',
+              '  <head><title>Paste Helper</title></head>',
+              '  <body>',
+              '    <button id="paste">Paste</button>',
+              '    <output id="result">waiting</output>',
+              '    <script>',
+              "      document.getElementById('paste').addEventListener('click', async () => {",
+              "        const result = document.getElementById('result');",
+              '        try {',
+              "          result.textContent = 'read: ' + (await navigator.clipboard.readText());",
+              '        } catch (error) {',
+              "          result.textContent = 'refused: ' + error.name;",
+              '        }',
+              '      });',
+              '    </script>',
+              '  </body>',
+              '</html>',
+              '```',
+            ].join('\n'),
+            timestamp: now,
+          },
+        ],
+      },
+    ],
+  });
+
+  // The situation that mattered: the site already holds the permission,
+  // because an earlier preview asked for it and the person allowed it.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/c/clipboard-session');
+  await page.evaluate(() =>
+    navigator.clipboard.writeText('something copied elsewhere')
+  );
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('something copied elsewhere');
+
+  await page.locator('button[title="Open in panel"]:visible').first().click();
+  const panel = page.getByTestId('artifact-slide-out-panel');
+  await expect(panel).toBeVisible();
+
+  const outer = panel.locator('iframe[title="Paste Helper"]').first();
+  await expect(outer).toHaveAttribute('allow', /clipboard-write/);
+  await expect(outer).not.toHaveAttribute('allow', /clipboard-read/);
+
+  const frame = page
+    .frameLocator('iframe[title="Paste Helper"]')
+    .first()
+    .frameLocator('iframe[title="Artifact"]');
+  await frame.locator('#paste').click();
+  await expect(frame.locator('#result')).toHaveText('refused: NotAllowedError');
+});

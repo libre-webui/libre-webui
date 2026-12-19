@@ -28,8 +28,22 @@ const router = express.Router();
 const ARTIFACT_SANDBOX_FLAGS =
   'allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads';
 
-const ARTIFACT_FRAME_ALLOW =
-  'clipboard-read; clipboard-write; fullscreen; gamepad';
+/**
+ * What the artifact frame may ask the browser for. Reading the clipboard is
+ * not among them: the browser keeps that permission per site, under this
+ * application's address, so one "Allow" given to one preview would let every
+ * later preview read whatever was copied last. Pasting with the keyboard needs
+ * no permission and still works.
+ */
+const ARTIFACT_FRAME_ALLOW = 'clipboard-write; fullscreen; gamepad';
+
+/**
+ * What the sandbox host and every frame inside it are refused outright. Sent
+ * as a response header, so it holds even when the embedding page, perhaps one
+ * from an earlier release still open in a tab, delegates more than this.
+ */
+const ARTIFACT_PERMISSIONS_POLICY =
+  'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), clipboard-read=()';
 
 /**
  * Origins that serve this application, and with it the vendored artifact
@@ -173,10 +187,7 @@ router.get('/sandbox', (_req: Request, res: Response): void => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader(
-    'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()'
-  );
+  res.setHeader('Permissions-Policy', ARTIFACT_PERMISSIONS_POLICY);
   // frame-ancestors above is the authoritative embedding rule. Helmet's blanket
   // SAMEORIGIN would additionally reject the development server and the
   // desktop build's file:// document in browsers that still honour both.
