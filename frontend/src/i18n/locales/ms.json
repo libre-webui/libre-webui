@@ -75,7 +75,8 @@
       "githubSuccess": "Berjaya log masuk melalui GitHub!",
       "githubFailed": "Pengesahan GitHub gagal",
       "githubVerifyFailed": "Gagal mengesahkan pengesahan GitHub",
-      "verificationFailed": "Pengesahan keselamatan gagal. Muat semula halaman dan cuba lagi."
+      "verificationFailed": "Pengesahan keselamatan gagal. Muat semula halaman dan cuba lagi.",
+      "returnNotice": "Log masuk untuk kembali ke halaman yang anda buka tadi."
     },
     "signup": {
       "title": "Cipta Akaun",
@@ -202,6 +203,21 @@
       "hide": "Sembunyikan kata laluan",
       "showConfirmation": "Tunjukkan pengesahan kata laluan",
       "hideConfirmation": "Sembunyikan pengesahan kata laluan"
+    },
+    "identityConfirmation": {
+      "title": "Sahkan bahawa ini anda",
+      "description": "Tindakan ini dilindungi. Sahkan identiti anda untuk meneruskan.",
+      "passwordLabel": "Kata Laluan",
+      "codeLabel": "Kod pengesah atau kod pemulihan",
+      "confirm": "Sahkan",
+      "confirming": "Mengesahkan…",
+      "usePasskey": "Guna kunci laluan",
+      "useProvider": "Log masuk semula dengan {{provider}}",
+      "providerHint": "Anda akan log masuk semula dengan {{provider}} dan kembali ke halaman ini. Kemudian ulangi tindakan itu.",
+      "failed": "Tidak sepadan. Semak dan cuba lagi.",
+      "tooManyAttempts": "Terlalu banyak percubaan. Tunggu beberapa minit dan cuba lagi.",
+      "unavailable": "Pengesahan identiti tidak tersedia sekarang. Cuba lagi sebentar lagi.",
+      "noMethod": "Akaun ini tidak dapat mengesahkan identitinya di sini. Log keluar, log masuk semula, kemudian cuba lagi."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Tiada sesi ditemui.",
       "current": "Sesi ini",
       "revokedBadge": "Dilog keluar",
+      "expiredBadge": "Luput",
+      "idleBadge": "Tamat kerana tidak aktif",
+      "boundBadge": "Terikat pada pelayar ini",
       "unknownDevice": "Peranti tidak dikenali",
       "createdAt": "Dilog masuk",
       "lastSeenAt": "Aktif terakhir",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nama",
       "namePlaceholder": "cth. saluran CI",
       "nameRequired": "Berikan nama untuk kunci ini.",
-      "expiryLabel": "Luput dalam hari (pilihan)",
-      "expiryPlaceholder": "Tidak luput",
+      "expiryLabel": "Luput dalam hari",
+      "expiryHint": "Setiap kunci akan luput. Biarkan kosong untuk {{defaultDays}} hari; paling lama dibenarkan ialah {{maxDays}} hari.",
+      "expiryTooLong": "Kunci boleh sah paling lama {{maxDays}} hari.",
       "expiryInvalid": "Tempoh luput mestilah nombor bulat dalam hari.",
       "scopesLabel": "Skop",
       "scopesRequired": "Pilih sekurang-kurangnya satu skop.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Terakhir digunakan",
       "expiresAt": "Luput",
       "neverExpires": "Tidak luput",
+      "neverExpiresWarning": "Kunci ini tidak pernah luput. Cipta pengganti yang mempunyai tarikh luput, kemudian batalkan kunci ini.",
       "revokeConfirmTitle": "Batalkan \"{{name}}\"?",
       "revokeConfirmDescription": "Apa-apa yang menggunakan kunci API ini akan berhenti berfungsi serta-merta. Tindakan ini tidak boleh dibuat asal."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Ditetapkan oleh MFA_REQUIRED_MODE.",
       "saved": "Dasar disimpan.",
       "saveFailed": "Dasar tidak dapat disimpan."
+    },
+    "identityPolicy": {
+      "title": "Pengesahan identiti",
+      "description": "Minta kata laluan, kunci laluan atau log masuk tunggal yang baharu sebelum kunci API dicipta, kaedah log masuk diubah atau akaun diurus.",
+      "require": "Wajibkan pengesahan untuk tindakan sensitif",
+      "requireHint": "Disyorkan. Tanpanya, sesiapa yang memegang sesi terbuka boleh melakukan tindakan ini.",
+      "lockedByEnv": "Ditetapkan oleh persekitaran pelayan.",
+      "windowLabel": "Tanya semula selepas (minit)",
+      "saved": "Dasar pengesahan identiti disimpan.",
+      "saveFailed": "Dasar pengesahan identiti tidak dapat disimpan."
     },
     "mfaReset": "Tetapkan semula dua langkah",
     "mfaResetConfirm": "Buang faktor kedua untuk {{name}}? Mereka masih boleh log masuk dengan kata laluan dan menyediakannya semula.",

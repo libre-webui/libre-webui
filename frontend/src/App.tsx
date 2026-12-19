@@ -47,11 +47,14 @@ import toast, { Toaster, ToastBar, resolveValue } from 'react-hot-toast';
 import { RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog';
+import { IdentityConfirmationHost } from '@/components/IdentityConfirmationDialog';
 import { LiveAnnouncerHost } from '@/components/ui/LiveAnnouncer';
 import { Sidebar } from '@/components/Sidebar';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { ErrorBoundary, RouteErrorScreen } from '@/components/ErrorBoundary';
 import { API_BASE_URL } from '@/utils/config';
+import { session } from '@/utils/api/session';
+import { takeReturnPath } from '@/utils/postLoginPath';
 import { useWhatsNew } from '@/hooks/useWhatsNew';
 import { DemoModeBanner } from '@/components/DemoModeBanner';
 import { BackgroundRenderer } from '@/components/BackgroundRenderer';
@@ -346,17 +349,25 @@ const AppContent: React.FC = () => {
       const authStatus = urlParams.get('auth');
 
       if (authStatus === 'success') {
+        let signedIn = false;
         try {
+          // The transfer cookie rides this one request; the answer is the
+          // session cookie, never a token, when this page is served by the
+          // API's own origin.
           const response = await fetch(`${API_BASE_URL}/auth/oauth/exchange`, {
             method: 'POST',
             credentials: 'include',
+            headers: session.isCookieCapable()
+              ? { 'X-Libre-Client': 'web' }
+              : undefined,
           });
 
           if (response.ok) {
             const data = await response.json();
             if (data.success && data.data) {
               const { login } = useAuthStore.getState();
-              login(data.data.user, data.data.token, data.data.systemInfo);
+              login(data.data.user, data.data, data.data.systemInfo);
+              signedIn = true;
               logger.debug('OAuth login successful');
               toast.success(t('auth.oauth.loginSuccess'));
             } else {
@@ -376,6 +387,11 @@ const AppContent: React.FC = () => {
           document.title,
           window.location.pathname
         );
+
+        // A round trip made to confirm identity returns to the page it
+        // started from.
+        const returnTo = takeReturnPath();
+        if (signedIn && returnTo) navigate(returnTo, { replace: true });
       }
 
       logger.debug('OAuth processing completed');
@@ -384,7 +400,7 @@ const AppContent: React.FC = () => {
     };
 
     processOAuthCallback();
-  }, [t]);
+  }, [t, navigate]);
 
   // Initialize the app only after OAuth is processed
   useInitializeApp();
@@ -788,6 +804,7 @@ const AppContent: React.FC = () => {
       )}
 
       <ConfirmDialogHost />
+      <IdentityConfirmationHost />
       <LiveAnnouncerHost />
 
       <Toaster

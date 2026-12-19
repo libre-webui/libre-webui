@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub 登录成功！",
       "githubFailed": "GitHub 认证失败",
       "githubVerifyFailed": "GitHub 认证验证失败",
-      "verificationFailed": "安全验证失败。请刷新页面后重试。"
+      "verificationFailed": "安全验证失败。请刷新页面后重试。",
+      "returnNotice": "登录后将返回你之前所在的页面。"
     },
     "signup": {
       "title": "创建账户",
@@ -202,6 +203,21 @@
       "hide": "隐藏密码",
       "showConfirmation": "显示确认密码",
       "hideConfirmation": "隐藏确认密码"
+    },
+    "identityConfirmation": {
+      "title": "确认是你本人",
+      "description": "此操作受保护。请确认你的身份以继续。",
+      "passwordLabel": "密码",
+      "codeLabel": "身份验证器验证码或恢复代码",
+      "confirm": "确认",
+      "confirming": "正在确认…",
+      "usePasskey": "使用通行密钥",
+      "useProvider": "使用 {{provider}} 重新登录",
+      "providerHint": "你将使用 {{provider}} 重新登录并返回此页面，之后请重新执行该操作。",
+      "failed": "信息不匹配，请检查后重试。",
+      "tooManyAttempts": "尝试次数过多，请等待几分钟后重试。",
+      "unavailable": "当前无法进行身份确认，请稍后重试。",
+      "noMethod": "此账户无法在此处确认身份。请退出后重新登录，然后重试。"
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "未找到会话。",
       "current": "当前会话",
       "revokedBadge": "已退出",
+      "expiredBadge": "已过期",
+      "idleBadge": "因闲置而结束",
+      "boundBadge": "已绑定到此浏览器",
       "unknownDevice": "未知设备",
       "createdAt": "登录时间",
       "lastSeenAt": "最近活动",
@@ -1311,8 +1330,9 @@
       "nameLabel": "名称",
       "namePlaceholder": "例如：CI 流水线",
       "nameRequired": "请为密钥命名。",
-      "expiryLabel": "有效期（天，可选）",
-      "expiryPlaceholder": "永不",
+      "expiryLabel": "有效期（天）",
+      "expiryHint": "每个密钥都会过期。留空则为 {{defaultDays}} 天；最长可设为 {{maxDays}} 天。",
+      "expiryTooLong": "密钥的有效期最长为 {{maxDays}} 天。",
       "expiryInvalid": "有效期必须是整数天数。",
       "scopesLabel": "权限范围",
       "scopesRequired": "请至少选择一个权限范围。",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "最近使用",
       "expiresAt": "过期时间",
       "neverExpires": "永不",
+      "neverExpiresWarning": "此密钥永不过期。请创建一个会过期的替代密钥，然后吊销此密钥。",
       "revokeConfirmTitle": "撤销“{{name}}”？",
       "revokeConfirmDescription": "所有使用此 API 密钥的内容将立即停止工作。此操作无法撤销。"
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "已由 MFA_REQUIRED_MODE 固定。",
       "saved": "策略已保存。",
       "saveFailed": "无法保存策略。"
+    },
+    "identityPolicy": {
+      "title": "身份确认",
+      "description": "在创建 API 密钥、更改登录方式或管理账户之前，要求输入密码、使用通行密钥或重新进行单点登录。",
+      "require": "敏感操作需要确认身份",
+      "requireHint": "建议开启。否则，任何持有未关闭会话的人都可以执行这些操作。",
+      "lockedByEnv": "由服务器环境设定。",
+      "windowLabel": "再次询问的间隔（分钟）",
+      "saved": "身份确认策略已保存。",
+      "saveFailed": "无法保存身份确认策略。"
     },
     "mfaReset": "重置两步验证",
     "mfaResetConfirm": "移除 {{name}} 的第二步验证？该用户仍可使用密码登录并重新设置。",

@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub login successful!",
       "githubFailed": "GitHub authentication failed",
       "githubVerifyFailed": "Failed to verify GitHub authentication",
-      "verificationFailed": "Security verification failed. Please refresh and try again."
+      "verificationFailed": "Security verification failed. Please refresh and try again.",
+      "returnNotice": "Sign in to return to the page you were on."
     },
     "signup": {
       "title": "Create Account",
@@ -202,6 +203,21 @@
       "hide": "Hide characters",
       "showConfirmation": "Reveal confirmation",
       "hideConfirmation": "Hide confirmation"
+    },
+    "identityConfirmation": {
+      "title": "Confirm it's you",
+      "description": "This action is protected. Confirm your identity to continue.",
+      "passwordLabel": "Password",
+      "codeLabel": "Authenticator or recovery code",
+      "confirm": "Confirm",
+      "confirming": "Confirming…",
+      "usePasskey": "Use a passkey",
+      "useProvider": "Sign in again with {{provider}}",
+      "providerHint": "You will sign in with {{provider}} again and return to this page. Then repeat the action.",
+      "failed": "That did not match. Check it and try again.",
+      "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+      "unavailable": "Identity confirmation is unavailable right now. Try again shortly.",
+      "noMethod": "This account cannot confirm its identity here. Sign out, sign in again, then retry."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "No sessions found.",
       "current": "This session",
       "revokedBadge": "Signed out",
+      "expiredBadge": "Expired",
+      "idleBadge": "Timed out",
+      "boundBadge": "Tied to this browser",
       "unknownDevice": "Unknown device",
       "createdAt": "Signed in",
       "lastSeenAt": "Last active",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Name",
       "namePlaceholder": "e.g. CI pipeline",
       "nameRequired": "Give the key a name.",
-      "expiryLabel": "Expires in days (optional)",
-      "expiryPlaceholder": "Never",
+      "expiryLabel": "Expires in days",
+      "expiryHint": "Every key expires. Leave empty for {{defaultDays}} days; the longest allowed is {{maxDays}} days.",
+      "expiryTooLong": "A key can last at most {{maxDays}} days.",
       "expiryInvalid": "Expiry must be a whole number of days.",
       "scopesLabel": "Scopes",
       "scopesRequired": "Select at least one scope.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Last used",
       "expiresAt": "Expires",
       "neverExpires": "Never",
+      "neverExpiresWarning": "This key never expires. Create a replacement that does, then revoke this one.",
       "revokeConfirmTitle": "Revoke “{{name}}”?",
       "revokeConfirmDescription": "Anything using this API key stops working immediately. This cannot be undone."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Pinned by MFA_REQUIRED_MODE.",
       "saved": "Two-factor policy saved.",
       "saveFailed": "The two-factor policy could not be saved."
+    },
+    "identityPolicy": {
+      "title": "Identity confirmation",
+      "description": "Ask for a password, a passkey or a fresh single sign-on before API keys are created, sign-in methods change or accounts are managed.",
+      "require": "Require confirmation for sensitive actions",
+      "requireHint": "Recommended. Without it, anyone holding an open session can perform these actions.",
+      "lockedByEnv": "Set by the server environment.",
+      "windowLabel": "Ask again after (minutes)",
+      "saved": "Identity confirmation policy saved.",
+      "saveFailed": "The identity confirmation policy could not be saved."
     },
     "mfaReset": "Reset two-factor",
     "mfaResetConfirm": "Remove the second factor for {{name}}? They can sign in with their password and set it up again.",

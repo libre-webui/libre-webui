@@ -75,7 +75,8 @@
       "githubSuccess": "Connexion GitHub réussie !",
       "githubFailed": "Échec de l'authentification GitHub",
       "githubVerifyFailed": "Échec de la vérification de l'authentification GitHub",
-      "verificationFailed": "La vérification de sécurité a échoué. Actualisez la page et réessayez."
+      "verificationFailed": "La vérification de sécurité a échoué. Actualisez la page et réessayez.",
+      "returnNotice": "Connectez-vous pour revenir à la page où vous étiez."
     },
     "signup": {
       "title": "Créer un compte",
@@ -202,6 +203,21 @@
       "hide": "Masquer le mot de passe",
       "showConfirmation": "Afficher la confirmation du mot de passe",
       "hideConfirmation": "Masquer la confirmation du mot de passe"
+    },
+    "identityConfirmation": {
+      "title": "Confirmez qu'il s'agit bien de vous",
+      "description": "Cette action est protégée. Confirmez votre identité pour continuer.",
+      "passwordLabel": "Mot de passe",
+      "codeLabel": "Code de l'application d'authentification ou code de récupération",
+      "confirm": "Confirmer",
+      "confirming": "Confirmation…",
+      "usePasskey": "Utiliser une clé d'accès",
+      "useProvider": "Se reconnecter avec {{provider}}",
+      "providerHint": "Vous allez vous reconnecter avec {{provider}} puis revenir sur cette page. Répétez ensuite l'action.",
+      "failed": "Cela ne correspond pas. Vérifiez et réessayez.",
+      "tooManyAttempts": "Trop de tentatives. Patientez quelques minutes et réessayez.",
+      "unavailable": "La confirmation d'identité est indisponible pour le moment. Réessayez dans un instant.",
+      "noMethod": "Ce compte ne peut pas confirmer son identité ici. Déconnectez-vous, reconnectez-vous, puis réessayez."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Aucune session trouvée.",
       "current": "Cette session",
       "revokedBadge": "Déconnectée",
+      "expiredBadge": "Expirée",
+      "idleBadge": "Fermée pour inactivité",
+      "boundBadge": "Liée à ce navigateur",
       "unknownDevice": "Appareil inconnu",
       "createdAt": "Connexion",
       "lastSeenAt": "Dernière activité",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nom",
       "namePlaceholder": "ex. pipeline CI",
       "nameRequired": "Donnez un nom à la clé.",
-      "expiryLabel": "Expire dans (jours, facultatif)",
-      "expiryPlaceholder": "Jamais",
+      "expiryLabel": "Expire dans (jours)",
+      "expiryHint": "Toutes les clés expirent. Laissez vide pour {{defaultDays}} jours ; le maximum autorisé est de {{maxDays}} jours.",
+      "expiryTooLong": "Une clé peut durer au maximum {{maxDays}} jours.",
       "expiryInvalid": "L'expiration doit être un nombre entier de jours.",
       "scopesLabel": "Portées",
       "scopesRequired": "Sélectionnez au moins une portée.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Dernière utilisation",
       "expiresAt": "Expire",
       "neverExpires": "Jamais",
+      "neverExpiresWarning": "Cette clé n'expire jamais. Créez-en une de remplacement qui expire, puis révoquez celle-ci.",
       "revokeConfirmTitle": "Révoquer « {{name}} » ?",
       "revokeConfirmDescription": "Tout ce qui utilise cette clé API cessera de fonctionner immédiatement. Cette action est irréversible."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Fixé par MFA_REQUIRED_MODE.",
       "saved": "Politique de double authentification enregistrée.",
       "saveFailed": "La politique de double authentification n'a pas pu être enregistrée."
+    },
+    "identityPolicy": {
+      "title": "Confirmation d'identité",
+      "description": "Demander le mot de passe, une clé d'accès ou une nouvelle authentification unique avant de créer des clés API, de modifier les méthodes de connexion ou de gérer les comptes.",
+      "require": "Exiger une confirmation pour les actions sensibles",
+      "requireHint": "Recommandé. Sans elle, toute personne disposant d'une session ouverte peut effectuer ces actions.",
+      "lockedByEnv": "Défini par l'environnement du serveur.",
+      "windowLabel": "Redemander après (minutes)",
+      "saved": "Politique de confirmation d'identité enregistrée.",
+      "saveFailed": "La politique de confirmation d'identité n'a pas pu être enregistrée."
     },
     "mfaReset": "Réinitialiser la double authentification",
     "mfaResetConfirm": "Supprimer le deuxième facteur de {{name}} ? La connexion par mot de passe et une nouvelle configuration resteront possibles.",

@@ -28,6 +28,7 @@ import { isDemoMode } from '@/utils/demoMode';
 import { API_BASE_URL } from '@/utils/config';
 import { api, createDemoResponse } from './client';
 import { DEMO_MODELS } from './demoData';
+import { authorizedFetch } from './session';
 
 const streamWithAuthentication = (
   url: string,
@@ -35,15 +36,11 @@ const streamWithAuthentication = (
   onError: (error: string) => void
 ): (() => void) => {
   const controller = new AbortController();
-  const token = localStorage.getItem('auth-token');
 
   void (async () => {
     try {
-      const response = await fetch(url, {
-        headers: {
-          Accept: 'text/event-stream',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+      const response = await authorizedFetch(url, {
+        headers: { Accept: 'text/event-stream' },
         cache: 'no-store',
         credentials: 'same-origin',
         signal: controller.signal,

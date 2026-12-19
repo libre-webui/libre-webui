@@ -131,11 +131,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({
           );
           return;
         }
-        login(
-          response.data.user,
-          response.data.token,
-          response.data.systemInfo
-        );
+        login(response.data.user, response.data, response.data.systemInfo);
         toast.success(t('auth.signup.signupSuccess'));
         onSignup?.();
         navigate('/');

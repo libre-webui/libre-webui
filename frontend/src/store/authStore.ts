@@ -27,18 +27,33 @@ import { ollamaApi } from '@/utils/api';
 import { isDemoMode } from '@/utils/demoMode';
 import { createLogger } from '@/utils/logger';
 import { clearAllWorkDrafts } from '@/utils/workDrafts';
+import { session } from '@/utils/api/session';
+import {
+  endedByExplicitLogout,
+  noteExplicitLogout,
+} from '@/utils/postLoginPath';
+import type { SignInCredentials } from '@/utils/sessionTransport';
 import websocketService from '@/utils/websocket';
 
 const logger = createLogger('auth-store');
 
 interface AuthState {
   user: User | null;
-  token: string | null;
   systemInfo: SystemInfo | null;
   workAccess: WorkAccess | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (user: User, token: string, systemInfo: SystemInfo) => void;
+  /**
+   * Record a signed-in account. `credentials` is what a sign-in response
+   * carried (a session description, or a token where no cookie can be held);
+   * pass null when the session was already there and has only been verified.
+   */
+  login: (
+    user: User,
+    credentials: SignInCredentials | null,
+    systemInfo: SystemInfo
+  ) => void;
+  /** Forget the account in this tab. The server is told by the caller. */
   logout: () => void;
   setUser: (user: User) => void;
   setSystemInfo: (systemInfo: SystemInfo) => void;
@@ -54,17 +69,17 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
       user: null,
-      token: null,
       systemInfo: null,
       workAccess: null,
       isAuthenticated: false,
       isLoading: false,
 
-      login: (user: User, token: string, systemInfo: SystemInfo) => {
+      login: (user, credentials, systemInfo) => {
         const isSameUser = get().user?.id === user.id;
 
-        // Save token to localStorage
-        localStorage.setItem('auth-token', token);
+        // The session itself lives in a cookie script cannot read; nothing
+        // about it is kept in this store.
+        if (credentials) session.acceptSignIn(credentials);
 
         // Clear chat store state when a new user logs in
         const chatStore = useChatStore.getState();
@@ -84,11 +99,15 @@ export const useAuthStore = create<AuthState>()(
 
         set({
           user,
-          token,
           systemInfo,
           isAuthenticated: true,
           isLoading: false,
         });
+
+        // Tie the session to a key held by this browser. Nothing waits for
+        // it: an unbound session works, a bound one cannot be replayed from
+        // a copied cookie.
+        void session.bind();
 
         // Reinitialize models and sessions after login
         setTimeout(async () => {
@@ -143,8 +162,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
-        // Remove token from localStorage
-        localStorage.removeItem('auth-token');
+        session.clear(endedByExplicitLogout());
 
         // Disconnect WebSocket to clear authentication
         logger.debug('Disconnecting WebSocket on logout...');
@@ -164,7 +182,6 @@ export const useAuthStore = create<AuthState>()(
 
         set({
           user: null,
-          token: null,
           workAccess: null,
           isAuthenticated: false,
           isLoading: false,
@@ -232,7 +249,6 @@ export const useAuthStore = create<AuthState>()(
       name: 'auth-store',
       partialize: state => ({
         user: state.user,
-        token: state.token,
         systemInfo: state.systemInfo,
         workAccess: state.workAccess,
         isAuthenticated: state.isAuthenticated,
@@ -240,3 +256,34 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+// The session ended on the server (revoked, expired, idle too long). Forget
+// the account here; the route guard shows the sign-in page and remembers
+// where to return to.
+session.onEnded(() => {
+  if (useAuthStore.getState().isAuthenticated) {
+    useAuthStore.getState().logout();
+  }
+});
+
+// Follow what other tabs of this browser do with the session.
+session.subscribe(message => {
+  if (message.type === 'signed-out') {
+    if (message.deliberate) noteExplicitLogout();
+    if (useAuthStore.getState().isAuthenticated) {
+      useAuthStore.getState().logout();
+    }
+  } else if (message.type === 'signed-in') {
+    void import('@/services/userService').then(({ UserService }) =>
+      UserService.resumeSession()
+    );
+  }
+});
+
+// A tab that comes back into view renews a credential that ran out while
+// nobody was looking, before the first request needs it.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void session.ensureFresh();
+  });
+}

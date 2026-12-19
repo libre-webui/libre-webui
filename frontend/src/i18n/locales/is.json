@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub innskráning tókst!",
       "githubFailed": "GitHub auðkenning mistókst",
       "githubVerifyFailed": "Ekki tókst að staðfesta GitHub auðkenningu",
-      "verificationFailed": "Öryggisstaðfesting mistókst. Endurhladdu síðunni og reyndu aftur."
+      "verificationFailed": "Öryggisstaðfesting mistókst. Endurhladdu síðunni og reyndu aftur.",
+      "returnNotice": "Skráðu þig inn til að fara aftur á síðuna sem þú varst á."
     },
     "signup": {
       "title": "Stofna reikning",
@@ -202,6 +203,21 @@
       "hide": "Fela lykilorð",
       "showConfirmation": "Sýna staðfestingu lykilorðs",
       "hideConfirmation": "Fela staðfestingu lykilorðs"
+    },
+    "identityConfirmation": {
+      "title": "Staðfestu að þetta sért þú",
+      "description": "Þessi aðgerð er varin. Staðfestu hver þú ert til að halda áfram.",
+      "passwordLabel": "Lykilorð",
+      "codeLabel": "Kóði úr auðkenningarforriti eða endurheimtukóði",
+      "confirm": "Staðfesta",
+      "confirming": "Staðfesti…",
+      "usePasskey": "Nota aðgangslykil",
+      "useProvider": "Skrá inn aftur með {{provider}}",
+      "providerHint": "Þú skráir þig inn aftur með {{provider}} og kemur svo aftur á þessa síðu. Endurtaktu síðan aðgerðina.",
+      "failed": "Þetta stemmdi ekki. Athugaðu það og reyndu aftur.",
+      "tooManyAttempts": "Of margar tilraunir. Bíddu í nokkrar mínútur og reyndu aftur.",
+      "unavailable": "Staðfesting auðkennis er ekki tiltæk núna. Reyndu aftur eftir smástund.",
+      "noMethod": "Þessi reikningur getur ekki staðfest auðkenni sitt hér. Skráðu þig út, skráðu þig inn aftur og reyndu svo á ný."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Engar setur fundust.",
       "current": "Þessi seta",
       "revokedBadge": "Skráð út",
+      "expiredBadge": "Útrunnin",
+      "idleBadge": "Lokuð vegna óvirkni",
+      "boundBadge": "Bundin við þennan vafra",
       "unknownDevice": "Óþekkt tæki",
       "createdAt": "Innskráning",
       "lastSeenAt": "Síðast virk",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nafn",
       "namePlaceholder": "t.d. CI-keyrsla",
       "nameRequired": "Gefðu lyklinum nafn.",
-      "expiryLabel": "Rennur út eftir daga (valfrjálst)",
-      "expiryPlaceholder": "Aldrei",
+      "expiryLabel": "Rennur út eftir daga",
+      "expiryHint": "Allir lyklar renna út. Skildu eftir autt fyrir {{defaultDays}} daga; lengst er leyft {{maxDays}} daga.",
+      "expiryTooLong": "Lykill getur gilt í mesta lagi {{maxDays}} daga.",
       "expiryInvalid": "Gildistíminn verður að vera heil tala daga.",
       "scopesLabel": "Heimildir",
       "scopesRequired": "Veldu að minnsta kosti eina heimild.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Síðast notaður",
       "expiresAt": "Rennur út",
       "neverExpires": "Aldrei",
+      "neverExpiresWarning": "Þessi lykill rennur aldrei út. Búðu til nýjan sem rennur út og afturkallaðu síðan þennan.",
       "revokeConfirmTitle": "Afturkalla „{{name}}“?",
       "revokeConfirmDescription": "Allt sem notar þennan API lykil hættir strax að virka. Ekki er hægt að afturkalla þetta."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Fest með MFA_REQUIRED_MODE.",
       "saved": "Stefna vistuð.",
       "saveFailed": "Ekki tókst að vista stefnuna."
+    },
+    "identityPolicy": {
+      "title": "Staðfesting auðkennis",
+      "description": "Biðja um lykilorð, aðgangslykil eða nýja einskráningu áður en API lyklar eru búnir til, innskráningaraðferðum er breytt eða reikningum er stjórnað.",
+      "require": "Krefjast staðfestingar fyrir viðkvæmar aðgerðir",
+      "requireHint": "Mælt með. Án hennar getur hver sem er með opna setu framkvæmt þessar aðgerðir.",
+      "lockedByEnv": "Stillt í umhverfi þjónsins.",
+      "windowLabel": "Spyrja aftur eftir (mínútur)",
+      "saved": "Stefna um staðfestingu auðkennis vistuð.",
+      "saveFailed": "Ekki tókst að vista stefnu um staðfestingu auðkennis."
     },
     "mfaReset": "Endurstilla tveggja þátta",
     "mfaResetConfirm": "Fjarlægja annan þátt fyrir {{name}}? Innskráning með lykilorði og ný uppsetning verða áfram möguleg.",

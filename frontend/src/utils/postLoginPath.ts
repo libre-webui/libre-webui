@@ -59,3 +59,41 @@ export const resolvePostLoginPath = (state: unknown): string => {
   const hash = typeof from.hash === 'string' ? from.hash : '';
   return `${from.pathname}${search}${hash}`;
 };
+
+const RETURN_PATH_KEY = 'libre-webui:return-to';
+
+/**
+ * Remember the page to come back to across a round trip through a sign-in
+ * provider, which reloads the application. Kept for this tab only.
+ */
+export const rememberReturnPath = (location: {
+  pathname: string;
+  search?: string;
+  hash?: string;
+}): void => {
+  try {
+    sessionStorage.setItem(
+      RETURN_PATH_KEY,
+      `${location.pathname}${location.search ?? ''}${location.hash ?? ''}`
+    );
+  } catch {
+    // Without storage the round trip simply lands on the home page.
+  }
+};
+
+/**
+ * The remembered page, once. The value sat in storage script can write, so
+ * it is accepted only as a path inside this application.
+ */
+export const takeReturnPath = (): string | null => {
+  let stored: string | null = null;
+  try {
+    stored = sessionStorage.getItem(RETURN_PATH_KEY);
+    sessionStorage.removeItem(RETURN_PATH_KEY);
+  } catch {
+    return null;
+  }
+  if (!isSameAppPath(stored)) return null;
+  const pathname = stored.split(/[?#]/, 1)[0];
+  return pathname === '/login' ? null : stored;
+};

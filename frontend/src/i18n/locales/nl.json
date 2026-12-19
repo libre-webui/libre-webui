@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub-aanmelding gelukt!",
       "githubFailed": "GitHub-authenticatie mislukt",
       "githubVerifyFailed": "Verificatie van GitHub-authenticatie mislukt",
-      "verificationFailed": "Beveiligingsverificatie mislukt. Vernieuw de pagina en probeer opnieuw."
+      "verificationFailed": "Beveiligingsverificatie mislukt. Vernieuw de pagina en probeer opnieuw.",
+      "returnNotice": "Log in om terug te gaan naar de pagina waar je was."
     },
     "signup": {
       "title": "Account aanmaken",
@@ -202,6 +203,21 @@
       "hide": "Wachtwoord verbergen",
       "showConfirmation": "Wachtwoordbevestiging tonen",
       "hideConfirmation": "Wachtwoordbevestiging verbergen"
+    },
+    "identityConfirmation": {
+      "title": "Bevestig dat jij het bent",
+      "description": "Deze actie is beveiligd. Bevestig je identiteit om door te gaan.",
+      "passwordLabel": "Wachtwoord",
+      "codeLabel": "Code uit de authenticator-app of herstelcode",
+      "confirm": "Bevestigen",
+      "confirming": "Bevestigen…",
+      "usePasskey": "Een passkey gebruiken",
+      "useProvider": "Opnieuw inloggen met {{provider}}",
+      "providerHint": "Je logt opnieuw in met {{provider}} en komt terug op deze pagina. Herhaal daarna de actie.",
+      "failed": "Dat klopt niet. Controleer het en probeer het opnieuw.",
+      "tooManyAttempts": "Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.",
+      "unavailable": "Identiteitsbevestiging is nu niet beschikbaar. Probeer het zo opnieuw.",
+      "noMethod": "Dit account kan zijn identiteit hier niet bevestigen. Log uit, log opnieuw in en probeer het dan opnieuw."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Geen sessies gevonden.",
       "current": "Deze sessie",
       "revokedBadge": "Uitgelogd",
+      "expiredBadge": "Verlopen",
+      "idleBadge": "Beëindigd wegens inactiviteit",
+      "boundBadge": "Gekoppeld aan deze browser",
       "unknownDevice": "Onbekend apparaat",
       "createdAt": "Ingelogd",
       "lastSeenAt": "Laatst actief",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Naam",
       "namePlaceholder": "bijv. CI-pipeline",
       "nameRequired": "Geef de sleutel een naam.",
-      "expiryLabel": "Verloopt na dagen (optioneel)",
-      "expiryPlaceholder": "Nooit",
+      "expiryLabel": "Verloopt na dagen",
+      "expiryHint": "Elke sleutel verloopt. Laat leeg voor {{defaultDays}} dagen; maximaal {{maxDays}} dagen is toegestaan.",
+      "expiryTooLong": "Een sleutel kan maximaal {{maxDays}} dagen geldig zijn.",
       "expiryInvalid": "De vervaltermijn moet een geheel aantal dagen zijn.",
       "scopesLabel": "Scopes",
       "scopesRequired": "Selecteer ten minste één scope.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Laatst gebruikt",
       "expiresAt": "Verloopt",
       "neverExpires": "Nooit",
+      "neverExpiresWarning": "Deze sleutel verloopt nooit. Maak een vervangende sleutel die wel verloopt en trek deze daarna in.",
       "revokeConfirmTitle": "\"{{name}}\" intrekken?",
       "revokeConfirmDescription": "Alles wat deze API-sleutel gebruikt, werkt direct niet meer. Dit kan niet ongedaan worden gemaakt."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Vastgezet door MFA_REQUIRED_MODE.",
       "saved": "Tweestapsbeleid opgeslagen.",
       "saveFailed": "Het tweestapsbeleid kon niet worden opgeslagen."
+    },
+    "identityPolicy": {
+      "title": "Identiteitsbevestiging",
+      "description": "Vraag om het wachtwoord, een passkey of een nieuwe single sign-on voordat API-sleutels worden aangemaakt, inlogmethoden worden gewijzigd of accounts worden beheerd.",
+      "require": "Bevestiging vereisen voor gevoelige acties",
+      "requireHint": "Aanbevolen. Zonder kan iedereen met een open sessie deze acties uitvoeren.",
+      "lockedByEnv": "Ingesteld door de serveromgeving.",
+      "windowLabel": "Opnieuw vragen na (minuten)",
+      "saved": "Beleid voor identiteitsbevestiging opgeslagen.",
+      "saveFailed": "Het beleid voor identiteitsbevestiging kon niet worden opgeslagen."
     },
     "mfaReset": "Tweestapsverificatie resetten",
     "mfaResetConfirm": "De tweede factor van {{name}} verwijderen? Inloggen met wachtwoord en opnieuw instellen blijft mogelijk.",

@@ -151,11 +151,7 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
           );
           return;
         }
-        login(
-          response.data.user,
-          response.data.token,
-          response.data.systemInfo
-        );
+        login(response.data.user, response.data, response.data.systemInfo);
         toast.success(t('setup.admin.success'));
         // Show encryption key step before completing
         setStep('encryption-key');

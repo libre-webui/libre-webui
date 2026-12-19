@@ -24,6 +24,7 @@ import type { ApiResponse, StrandsAccessMode } from '@/types';
 import { isDemoMode } from '@/utils/demoMode';
 import { API_BASE_URL } from '@/utils/config';
 import { api, createDemoResponse } from './client';
+import { authorizedFetch } from './session';
 
 export interface StrandsAccess {
   mode: StrandsAccessMode;
@@ -102,11 +103,6 @@ export interface SendStrandsMessageOptions {
   signal?: AbortSignal;
 }
 
-const authHeader = (): Record<string, string> => {
-  const token = localStorage.getItem('auth-token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
-
 const sessionPath = (sessionId: string) =>
   `/strands/sessions/${encodeURIComponent(sessionId)}`;
 
@@ -177,11 +173,11 @@ export const strandsApi = {
     text: string,
     options: SendStrandsMessageOptions = {}
   ): Promise<StrandsTurnEvent[]> => {
-    const response = await fetch(
+    const response = await authorizedFetch(
       `${API_BASE_URL}${sessionPath(sessionId)}/messages`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeader() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
         signal: options.signal,
       }

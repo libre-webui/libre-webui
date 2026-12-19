@@ -19,7 +19,9 @@ import test from 'node:test';
 import {
   clearExplicitLogout,
   noteExplicitLogout,
+  rememberReturnPath,
   resolvePostLoginPath,
+  takeReturnPath,
 } from './postLoginPath';
 
 test('returns home when there is no redirect state', () => {
@@ -61,4 +63,42 @@ test('an explicit sign-out discards the previous destination', () => {
   assert.equal(resolvePostLoginPath(state), '/');
   clearExplicitLogout();
   assert.equal(resolvePostLoginPath(state), '/work/private-task');
+});
+
+test('a confirmation round trip returns to the page it started from, once', () => {
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    },
+  });
+  try {
+    rememberReturnPath({
+      pathname: '/settings',
+      search: '?tab=keys',
+      hash: '',
+    });
+    assert.equal(takeReturnPath(), '/settings?tab=keys');
+    assert.equal(takeReturnPath(), null);
+
+    // The stored value can be written by any script on the page, so only a
+    // path inside this application is honoured.
+    for (const forged of [
+      'https://evil.example/x',
+      '//evil.example',
+      '/\\evil.example',
+      'javascript:alert(1)',
+      '/login',
+      '/login?next=/settings',
+    ]) {
+      values.set('libre-webui:return-to', forged);
+      assert.equal(takeReturnPath(), null, forged);
+      assert.equal(values.has('libre-webui:return-to'), false);
+    }
+  } finally {
+    Reflect.deleteProperty(globalThis, 'sessionStorage');
+  }
 });

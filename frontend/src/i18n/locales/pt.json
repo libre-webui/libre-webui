@@ -75,7 +75,8 @@
       "githubSuccess": "Login com GitHub realizado com sucesso!",
       "githubFailed": "Falha na autenticação do GitHub",
       "githubVerifyFailed": "Falha ao verificar autenticação do GitHub",
-      "verificationFailed": "A verificação de segurança falhou. Atualize a página e tente novamente."
+      "verificationFailed": "A verificação de segurança falhou. Atualize a página e tente novamente.",
+      "returnNotice": "Entre para voltar à página em que você estava."
     },
     "signup": {
       "title": "Criar conta",
@@ -202,6 +203,21 @@
       "hide": "Ocultar senha",
       "showConfirmation": "Mostrar confirmação de senha",
       "hideConfirmation": "Ocultar confirmação de senha"
+    },
+    "identityConfirmation": {
+      "title": "Confirme que é você",
+      "description": "Esta ação é protegida. Confirme sua identidade para continuar.",
+      "passwordLabel": "Senha",
+      "codeLabel": "Código do aplicativo autenticador ou código de recuperação",
+      "confirm": "Confirmar",
+      "confirming": "Confirmando…",
+      "usePasskey": "Usar uma chave de acesso",
+      "useProvider": "Entrar novamente com {{provider}}",
+      "providerHint": "Você entrará novamente com {{provider}} e voltará a esta página. Depois, repita a ação.",
+      "failed": "Não confere. Verifique e tente novamente.",
+      "tooManyAttempts": "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+      "unavailable": "A confirmação de identidade está indisponível no momento. Tente novamente em instantes.",
+      "noMethod": "Esta conta não pode confirmar a identidade aqui. Saia, entre novamente e tente de novo."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Nenhuma sessão encontrada.",
       "current": "Esta sessão",
       "revokedBadge": "Encerrada",
+      "expiredBadge": "Expirada",
+      "idleBadge": "Encerrada por inatividade",
+      "boundBadge": "Vinculada a este navegador",
       "unknownDevice": "Dispositivo desconhecido",
       "createdAt": "Conectado em",
       "lastSeenAt": "Última atividade",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nome",
       "namePlaceholder": "ex.: pipeline de CI",
       "nameRequired": "Dê um nome à chave.",
-      "expiryLabel": "Expira em dias (opcional)",
-      "expiryPlaceholder": "Nunca",
+      "expiryLabel": "Expira em dias",
+      "expiryHint": "Toda chave expira. Deixe em branco para {{defaultDays}} dias; o máximo permitido é {{maxDays}} dias.",
+      "expiryTooLong": "Uma chave pode durar no máximo {{maxDays}} dias.",
       "expiryInvalid": "A validade deve ser um número inteiro de dias.",
       "scopesLabel": "Escopos",
       "scopesRequired": "Selecione pelo menos um escopo.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Último uso",
       "expiresAt": "Expira",
       "neverExpires": "Nunca",
+      "neverExpiresWarning": "Esta chave nunca expira. Crie uma substituta que expire e depois revogue esta.",
       "revokeConfirmTitle": "Revogar “{{name}}”?",
       "revokeConfirmDescription": "Tudo que usa esta chave de API deixa de funcionar imediatamente. Esta ação não pode ser desfeita."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Fixado por MFA_REQUIRED_MODE.",
       "saved": "Política de dois fatores salva.",
       "saveFailed": "Não foi possível salvar a política de dois fatores."
+    },
+    "identityPolicy": {
+      "title": "Confirmação de identidade",
+      "description": "Pedir a senha, uma chave de acesso ou um novo login único antes de criar chaves de API, alterar métodos de login ou gerenciar contas.",
+      "require": "Exigir confirmação para ações sensíveis",
+      "requireHint": "Recomendado. Sem isso, qualquer pessoa com uma sessão aberta pode realizar essas ações.",
+      "lockedByEnv": "Definido pelo ambiente do servidor.",
+      "windowLabel": "Perguntar novamente após (minutos)",
+      "saved": "Política de confirmação de identidade salva.",
+      "saveFailed": "Não foi possível salvar a política de confirmação de identidade."
     },
     "mfaReset": "Redefinir dois fatores",
     "mfaResetConfirm": "Remover o segundo fator de {{name}}? A pessoa poderá entrar com a senha e configurá-lo novamente.",

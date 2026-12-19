@@ -75,7 +75,8 @@
       "githubSuccess": "Login GitHub berhasil!",
       "githubFailed": "Autentikasi GitHub gagal",
       "githubVerifyFailed": "Gagal memverifikasi autentikasi GitHub",
-      "verificationFailed": "Verifikasi keamanan gagal. Muat ulang halaman dan coba lagi."
+      "verificationFailed": "Verifikasi keamanan gagal. Muat ulang halaman dan coba lagi.",
+      "returnNotice": "Masuk untuk kembali ke halaman yang tadi Anda buka."
     },
     "signup": {
       "title": "Buat Akun",
@@ -202,6 +203,21 @@
       "hide": "Sembunyikan kata sandi",
       "showConfirmation": "Tampilkan konfirmasi kata sandi",
       "hideConfirmation": "Sembunyikan konfirmasi kata sandi"
+    },
+    "identityConfirmation": {
+      "title": "Konfirmasi bahwa ini Anda",
+      "description": "Tindakan ini dilindungi. Konfirmasi identitas Anda untuk melanjutkan.",
+      "passwordLabel": "Kata Sandi",
+      "codeLabel": "Kode autentikator atau kode pemulihan",
+      "confirm": "Konfirmasi",
+      "confirming": "Mengonfirmasi…",
+      "usePasskey": "Gunakan kunci sandi",
+      "useProvider": "Masuk lagi dengan {{provider}}",
+      "providerHint": "Anda akan masuk lagi dengan {{provider}} lalu kembali ke halaman ini. Setelah itu, ulangi tindakannya.",
+      "failed": "Tidak cocok. Periksa lalu coba lagi.",
+      "tooManyAttempts": "Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.",
+      "unavailable": "Konfirmasi identitas sedang tidak tersedia. Coba lagi sebentar lagi.",
+      "noMethod": "Akun ini tidak dapat mengonfirmasi identitasnya di sini. Keluar, masuk lagi, lalu coba kembali."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Tidak ada sesi yang ditemukan.",
       "current": "Sesi ini",
       "revokedBadge": "Telah keluar",
+      "expiredBadge": "Kedaluwarsa",
+      "idleBadge": "Berakhir karena tidak aktif",
+      "boundBadge": "Terikat ke browser ini",
       "unknownDevice": "Perangkat tidak dikenal",
       "createdAt": "Masuk",
       "lastSeenAt": "Terakhir aktif",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nama",
       "namePlaceholder": "mis. pipeline CI",
       "nameRequired": "Beri nama key ini.",
-      "expiryLabel": "Kedaluwarsa dalam hari (opsional)",
-      "expiryPlaceholder": "Tidak pernah",
+      "expiryLabel": "Kedaluwarsa dalam hari",
+      "expiryHint": "Setiap kunci memiliki masa berlaku. Kosongkan untuk {{defaultDays}} hari; paling lama {{maxDays}} hari.",
+      "expiryTooLong": "Kunci dapat berlaku paling lama {{maxDays}} hari.",
       "expiryInvalid": "Masa berlaku harus berupa bilangan bulat hari.",
       "scopesLabel": "Cakupan",
       "scopesRequired": "Pilih setidaknya satu cakupan.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Terakhir digunakan",
       "expiresAt": "Kedaluwarsa",
       "neverExpires": "Tidak pernah",
+      "neverExpiresWarning": "Kunci ini tidak pernah kedaluwarsa. Buat pengganti yang memiliki masa berlaku, lalu cabut kunci ini.",
       "revokeConfirmTitle": "Cabut \"{{name}}\"?",
       "revokeConfirmDescription": "Semua yang menggunakan API key ini langsung berhenti berfungsi. Tindakan ini tidak dapat dibatalkan."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Dikunci oleh MFA_REQUIRED_MODE.",
       "saved": "Kebijakan disimpan.",
       "saveFailed": "Kebijakan tidak dapat disimpan."
+    },
+    "identityPolicy": {
+      "title": "Konfirmasi identitas",
+      "description": "Minta kata sandi, kunci sandi, atau single sign-on baru sebelum API key dibuat, metode masuk diubah, atau akun dikelola.",
+      "require": "Wajibkan konfirmasi untuk tindakan sensitif",
+      "requireHint": "Disarankan. Tanpa ini, siapa pun yang memegang sesi terbuka dapat melakukan tindakan tersebut.",
+      "lockedByEnv": "Ditetapkan oleh lingkungan server.",
+      "windowLabel": "Tanyakan lagi setelah (menit)",
+      "saved": "Kebijakan konfirmasi identitas disimpan.",
+      "saveFailed": "Kebijakan konfirmasi identitas tidak dapat disimpan."
     },
     "mfaReset": "Setel ulang dua langkah",
     "mfaResetConfirm": "Hapus faktor kedua untuk {{name}}? Mereka tetap bisa masuk dengan kata sandi dan menyiapkannya lagi.",

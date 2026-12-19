@@ -75,7 +75,8 @@
       "githubSuccess": "Přihlášení přes GitHub úspěšné!",
       "githubFailed": "Ověření GitHub se nezdařilo",
       "githubVerifyFailed": "Nepodařilo se ověřit GitHub autentizaci",
-      "verificationFailed": "Bezpečnostní ověření selhalo. Obnovte stránku a zkuste to znovu."
+      "verificationFailed": "Bezpečnostní ověření selhalo. Obnovte stránku a zkuste to znovu.",
+      "returnNotice": "Přihlaste se a vrátíte se na stránku, kde jste byli."
     },
     "signup": {
       "title": "Vytvořit účet",
@@ -202,6 +203,21 @@
       "hide": "Skrýt heslo",
       "showConfirmation": "Zobrazit potvrzení hesla",
       "hideConfirmation": "Skrýt potvrzení hesla"
+    },
+    "identityConfirmation": {
+      "title": "Potvrďte, že jste to vy",
+      "description": "Tato akce je chráněná. Pro pokračování potvrďte svou totožnost.",
+      "passwordLabel": "Heslo",
+      "codeLabel": "Kód z ověřovací aplikace nebo záložní kód",
+      "confirm": "Potvrdit",
+      "confirming": "Potvrzování…",
+      "usePasskey": "Použít přístupový klíč",
+      "useProvider": "Přihlásit se znovu přes {{provider}}",
+      "providerHint": "Znovu se přihlásíte přes {{provider}} a vrátíte se na tuto stránku. Poté akci zopakujte.",
+      "failed": "Údaje nesouhlasí. Zkontrolujte je a zkuste to znovu.",
+      "tooManyAttempts": "Příliš mnoho pokusů. Počkejte několik minut a zkuste to znovu.",
+      "unavailable": "Potvrzení totožnosti teď není dostupné. Zkuste to za chvíli.",
+      "noMethod": "Tento účet zde nemůže potvrdit totožnost. Odhlaste se, znovu se přihlaste a zkuste to znovu."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Nebyly nalezeny žádné relace.",
       "current": "Tato relace",
       "revokedBadge": "Odhlášeno",
+      "expiredBadge": "Vypršela",
+      "idleBadge": "Ukončena pro nečinnost",
+      "boundBadge": "Svázána s tímto prohlížečem",
       "unknownDevice": "Neznámé zařízení",
       "createdAt": "Přihlášeno",
       "lastSeenAt": "Naposledy aktivní",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Název",
       "namePlaceholder": "např. CI pipeline",
       "nameRequired": "Pojmenujte klíč.",
-      "expiryLabel": "Platnost ve dnech (volitelné)",
-      "expiryPlaceholder": "Nikdy",
+      "expiryLabel": "Platnost ve dnech",
+      "expiryHint": "Každý klíč má omezenou platnost. Prázdné pole znamená {{defaultDays}} dní; nejdéle lze nastavit {{maxDays}} dní.",
+      "expiryTooLong": "Klíč může platit nejdéle {{maxDays}} dní.",
       "expiryInvalid": "Platnost musí být celý počet dní.",
       "scopesLabel": "Rozsahy",
       "scopesRequired": "Vyberte alespoň jeden rozsah.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Naposledy použit",
       "expiresAt": "Vyprší",
       "neverExpires": "Nikdy",
+      "neverExpiresWarning": "Tento klíč nikdy nevyprší. Vytvořte náhradní s omezenou platností a tento odvolejte.",
       "revokeConfirmTitle": "Odvolat „{{name}}“?",
       "revokeConfirmDescription": "Vše, co tento API klíč používá, přestane okamžitě fungovat. Tuto akci nelze vrátit zpět."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Určeno proměnnou MFA_REQUIRED_MODE.",
       "saved": "Zásada uložena.",
       "saveFailed": "Zásadu se nepodařilo uložit."
+    },
+    "identityPolicy": {
+      "title": "Potvrzení totožnosti",
+      "description": "Před vytvořením API klíčů, změnou způsobů přihlášení nebo správou účtů vyžadovat heslo, přístupový klíč nebo nové jednotné přihlášení.",
+      "require": "Vyžadovat potvrzení u citlivých akcí",
+      "requireHint": "Doporučeno. Bez něj může tyto akce provést kdokoli, kdo má otevřenou relaci.",
+      "lockedByEnv": "Nastaveno prostředím serveru.",
+      "windowLabel": "Zeptat se znovu po (minuty)",
+      "saved": "Zásada potvrzení totožnosti byla uložena.",
+      "saveFailed": "Zásadu potvrzení totožnosti se nepodařilo uložit."
     },
     "mfaReset": "Resetovat druhý faktor",
     "mfaResetConfirm": "Odebrat druhý faktor uživatele {{name}}? Přihlášení heslem a nové nastavení zůstanou možné.",

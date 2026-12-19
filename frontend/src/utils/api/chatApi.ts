@@ -29,12 +29,14 @@ import { API_BASE_URL } from '@/utils/config';
 import { api, createDemoResponse, logger } from './client';
 import { DEMO_SESSIONS, getDemoSessions } from './demoData';
 import { createHttpClient } from './httpClient';
+import { authorizedFetch } from './session';
 
 // Background summaries contain reasoning text. Keep their failures out of
 // the shared client's request-body error logging, including normal aborts.
 const thinkingSummaryClient = createHttpClient({
   baseURL: API_BASE_URL,
   timeout: 15000,
+  fetch: (input, init) => authorizedFetch(input as string | URL, init),
 });
 
 /** Server-wide context compaction settings, managed by administrators. */
@@ -259,15 +261,11 @@ export const chatApi = {
     signal?: AbortSignal
   ): Promise<ApiResponse<{ summary: string }>> => {
     if (isDemoMode()) return createDemoResponse({ summary: '' });
-    const token = localStorage.getItem('auth-token');
     return thinkingSummaryClient
       .post<ApiResponse<{ summary: string }>>(
         `/chat/sessions/${sessionId}/summarize-thinking`,
         request,
-        {
-          signal,
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        }
+        { signal }
       )
       .then(response => response.data);
   },
@@ -361,7 +359,7 @@ export const chatApi = {
         onComplete?: () => void
       ) => {
         try {
-          const response = await fetch(
+          const response = await authorizedFetch(
             `${API_BASE_URL}/chat/sessions/${sessionId}/generate/stream`,
             {
               method: 'POST',

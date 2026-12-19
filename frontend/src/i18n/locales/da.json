@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub-login lykkedes!",
       "githubFailed": "GitHub-godkendelse mislykkedes",
       "githubVerifyFailed": "Kunne ikke bekræfte GitHub-godkendelse",
-      "verificationFailed": "Sikkerhedskontrollen mislykkedes. Opdater siden og prøv igen."
+      "verificationFailed": "Sikkerhedskontrollen mislykkedes. Opdater siden og prøv igen.",
+      "returnNotice": "Log ind for at vende tilbage til den side, du var på."
     },
     "signup": {
       "title": "Opret konto",
@@ -202,6 +203,21 @@
       "hide": "Skjul adgangskode",
       "showConfirmation": "Vis bekræftelse af adgangskode",
       "hideConfirmation": "Skjul bekræftelse af adgangskode"
+    },
+    "identityConfirmation": {
+      "title": "Bekræft, at det er dig",
+      "description": "Denne handling er beskyttet. Bekræft din identitet for at fortsætte.",
+      "passwordLabel": "Adgangskode",
+      "codeLabel": "Kode fra godkendelsesapp eller gendannelseskode",
+      "confirm": "Bekræft",
+      "confirming": "Bekræfter…",
+      "usePasskey": "Brug en adgangsnøgle",
+      "useProvider": "Log ind igen med {{provider}}",
+      "providerHint": "Du logger ind med {{provider}} igen og vender tilbage til denne side. Gentag derefter handlingen.",
+      "failed": "Det stemte ikke. Kontrollér og prøv igen.",
+      "tooManyAttempts": "For mange forsøg. Vent et par minutter, og prøv igen.",
+      "unavailable": "Identitetsbekræftelse er ikke tilgængelig lige nu. Prøv igen om lidt.",
+      "noMethod": "Denne konto kan ikke bekræfte sin identitet her. Log ud, log ind igen, og prøv så igen."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Ingen sessioner fundet.",
       "current": "Denne session",
       "revokedBadge": "Logget ud",
+      "expiredBadge": "Udløbet",
+      "idleBadge": "Udløbet pga. inaktivitet",
+      "boundBadge": "Knyttet til denne browser",
       "unknownDevice": "Ukendt enhed",
       "createdAt": "Logget ind",
       "lastSeenAt": "Sidst aktiv",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Navn",
       "namePlaceholder": "f.eks. CI-pipeline",
       "nameRequired": "Giv nøglen et navn.",
-      "expiryLabel": "Udløber om dage (valgfrit)",
-      "expiryPlaceholder": "Aldrig",
+      "expiryLabel": "Udløber om dage",
+      "expiryHint": "Alle nøgler udløber. Lad feltet stå tomt for {{defaultDays}} dage; det længste tilladte er {{maxDays}} dage.",
+      "expiryTooLong": "En nøgle kan højst gælde i {{maxDays}} dage.",
       "expiryInvalid": "Udløb skal være et helt antal dage.",
       "scopesLabel": "Scopes",
       "scopesRequired": "Vælg mindst ét scope.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Senest brugt",
       "expiresAt": "Udløber",
       "neverExpires": "Aldrig",
+      "neverExpiresWarning": "Denne nøgle udløber aldrig. Opret en erstatning, der udløber, og tilbagekald derefter denne.",
       "revokeConfirmTitle": "Tilbagekald “{{name}}”?",
       "revokeConfirmDescription": "Alt, der bruger denne API-nøgle, holder straks op med at virke. Dette kan ikke fortrydes."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Fastlåst af MFA_REQUIRED_MODE.",
       "saved": "Totrinspolitik gemt.",
       "saveFailed": "Totrinspolitikken kunne ikke gemmes."
+    },
+    "identityPolicy": {
+      "title": "Identitetsbekræftelse",
+      "description": "Bed om adgangskode, adgangsnøgle eller et nyt single sign-on, før der oprettes API-nøgler, ændres loginmetoder eller administreres konti.",
+      "require": "Kræv bekræftelse ved følsomme handlinger",
+      "requireHint": "Anbefales. Uden den kan enhver med en åben session udføre disse handlinger.",
+      "lockedByEnv": "Angivet af servermiljøet.",
+      "windowLabel": "Spørg igen efter (minutter)",
+      "saved": "Politik for identitetsbekræftelse gemt.",
+      "saveFailed": "Politikken for identitetsbekræftelse kunne ikke gemmes."
     },
     "mfaReset": "Nulstil totrinsbekræftelse",
     "mfaResetConfirm": "Fjern den anden faktor for {{name}}? Login med adgangskode og ny opsætning er stadig muligt.",

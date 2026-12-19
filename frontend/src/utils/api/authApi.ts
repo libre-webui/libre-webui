@@ -42,8 +42,36 @@ export interface AuthSession {
   lastSeenAt: string | null;
   expiresAt: string | null;
   revokedAt: string | null;
+  /** Why the session no longer signs anyone in; null while it does. */
+  endedReason?: 'revoked' | 'expired' | 'idle' | null;
+  /** Whether the session is tied to a key held by its browser. */
+  boundToDevice?: boolean;
   /** True for the session making the request. */
   current: boolean;
+}
+
+/** The rules every new API key's lifetime must follow. */
+export interface ApiTokenLifetimePolicy {
+  defaultDays: number;
+  maxDays: number;
+}
+
+/** When the server asks for a fresh proof of identity. */
+export interface IdentityConfirmationPolicy {
+  mode: 'required' | 'off';
+  windowSeconds: number;
+  modeLocked: boolean;
+  windowLocked: boolean;
+}
+
+/** Whether this session may perform a sensitive action right now. */
+export interface IdentityConfirmationState {
+  required: boolean;
+  confirmed: boolean;
+  windowSeconds: number;
+  methods: Array<'password' | 'passkey' | 'provider'>;
+  secondFactorRequired: boolean;
+  provider: 'github' | 'huggingface' | 'oidc' | null;
 }
 
 /** A scoped API token. The plaintext token is only returned at creation. */
@@ -54,6 +82,8 @@ export interface ApiTokenRecord {
   scopes: string[];
   createdAt: string;
   expiresAt: string | null;
+  /** A key created before every key had to expire. */
+  neverExpires?: boolean;
   lastUsedAt: string | null;
   revokedAt: string | null;
 }
@@ -122,7 +152,6 @@ export const authApi = {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         },
-        token: 'demo-token',
         systemInfo: {
           requiresAuth: true,
           hasUsers: true,
@@ -153,7 +182,6 @@ export const authApi = {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         },
-        token: 'demo-token-new',
         systemInfo: {
           requiresAuth: true,
           hasUsers: true,
@@ -401,6 +429,58 @@ export const authApi = {
 
   deletePasskey: (id: string): Promise<ApiResponse<void>> =>
     api.delete(`/auth/passkeys/${id}`).then(res => res.data),
+
+  getApiTokenPolicy: (): Promise<ApiResponse<ApiTokenLifetimePolicy>> => {
+    if (isDemoMode()) {
+      return createDemoResponse<ApiTokenLifetimePolicy>({
+        defaultDays: 90,
+        maxDays: 365,
+      });
+    }
+    return api.get('/auth/tokens/policy').then(res => res.data);
+  },
+
+  /** Prove identity with the account password (and second factor, if any). */
+  confirmIdentityWithPassword: (payload: {
+    password: string;
+    code?: string;
+  }): Promise<ApiResponse<IdentityConfirmationState>> =>
+    api.post('/auth/identity-confirmation', payload).then(res => res.data),
+
+  identityConfirmationPasskeyOptions: (): Promise<
+    ApiResponse<{ challengeToken: string; publicKey: Record<string, unknown> }>
+  > =>
+    api
+      .post('/auth/identity-confirmation/passkey-options')
+      .then(res => res.data),
+
+  confirmIdentityWithPasskey: (payload: {
+    challengeToken: string;
+    credential: unknown;
+  }): Promise<ApiResponse<IdentityConfirmationState>> =>
+    api
+      .post('/auth/identity-confirmation/passkey', payload)
+      .then(res => res.data),
+
+  getIdentityConfirmationPolicy: (): Promise<
+    ApiResponse<IdentityConfirmationPolicy>
+  > => {
+    if (isDemoMode()) {
+      return createDemoResponse<IdentityConfirmationPolicy>({
+        mode: 'required',
+        windowSeconds: 300,
+        modeLocked: false,
+        windowLocked: false,
+      });
+    }
+    return api.get('/auth/identity-confirmation/policy').then(res => res.data);
+  },
+
+  setIdentityConfirmationPolicy: (update: {
+    mode?: 'required' | 'off';
+    windowSeconds?: number;
+  }): Promise<ApiResponse<IdentityConfirmationPolicy>> =>
+    api.put('/auth/identity-confirmation/policy', update).then(res => res.data),
 
   passkeyLoginOptions: (): Promise<
     ApiResponse<{ challengeToken: string; publicKey: Record<string, unknown> }>

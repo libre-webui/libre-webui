@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub 로그인 성공!",
       "githubFailed": "GitHub 인증 실패",
       "githubVerifyFailed": "GitHub 인증 확인 실패",
-      "verificationFailed": "보안 확인에 실패했습니다. 페이지를 새로 고친 뒤 다시 시도하세요."
+      "verificationFailed": "보안 확인에 실패했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+      "returnNotice": "로그인하면 이전에 보던 페이지로 돌아갑니다."
     },
     "signup": {
       "title": "계정 만들기",
@@ -202,6 +203,21 @@
       "hide": "비밀번호 숨기기",
       "showConfirmation": "비밀번호 확인 표시",
       "hideConfirmation": "비밀번호 확인 숨기기"
+    },
+    "identityConfirmation": {
+      "title": "본인 확인",
+      "description": "이 작업은 보호되어 있습니다. 계속하려면 본인임을 확인해 주세요.",
+      "passwordLabel": "비밀번호",
+      "codeLabel": "인증 앱 코드 또는 복구 코드",
+      "confirm": "확인",
+      "confirming": "확인 중…",
+      "usePasskey": "패스키 사용",
+      "useProvider": "{{provider}}(으)로 다시 로그인",
+      "providerHint": "{{provider}}(으)로 다시 로그인한 뒤 이 페이지로 돌아옵니다. 그런 다음 작업을 다시 실행하세요.",
+      "failed": "일치하지 않습니다. 확인 후 다시 시도하세요.",
+      "tooManyAttempts": "시도 횟수가 너무 많습니다. 몇 분 후 다시 시도하세요.",
+      "unavailable": "지금은 본인 확인을 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
+      "noMethod": "이 계정은 여기에서 본인 확인을 할 수 없습니다. 로그아웃한 뒤 다시 로그인하고 다시 시도하세요."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "세션이 없습니다.",
       "current": "현재 세션",
       "revokedBadge": "로그아웃됨",
+      "expiredBadge": "만료됨",
+      "idleBadge": "비활성으로 종료됨",
+      "boundBadge": "이 브라우저에 연결됨",
       "unknownDevice": "알 수 없는 기기",
       "createdAt": "로그인 시각",
       "lastSeenAt": "마지막 활동",
@@ -1311,8 +1330,9 @@
       "nameLabel": "이름",
       "namePlaceholder": "예: CI 파이프라인",
       "nameRequired": "키 이름을 입력하세요.",
-      "expiryLabel": "만료 기간(일, 선택 사항)",
-      "expiryPlaceholder": "만료 없음",
+      "expiryLabel": "만료 기간(일)",
+      "expiryHint": "모든 키에는 만료일이 있습니다. 비워 두면 {{defaultDays}}일이며, 최대 {{maxDays}}일까지 허용됩니다.",
+      "expiryTooLong": "키는 최대 {{maxDays}}일까지 유효할 수 있습니다.",
       "expiryInvalid": "만료 기간은 정수(일)여야 합니다.",
       "scopesLabel": "범위",
       "scopesRequired": "범위를 하나 이상 선택하세요.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "마지막 사용",
       "expiresAt": "만료",
       "neverExpires": "만료 없음",
+      "neverExpiresWarning": "이 키는 만료되지 않습니다. 만료일이 있는 새 키를 만든 다음 이 키를 폐기하세요.",
       "revokeConfirmTitle": "\"{{name}}\"을(를) 폐기할까요?",
       "revokeConfirmDescription": "이 API 키를 사용하는 모든 것이 즉시 작동을 멈춥니다. 이 작업은 되돌릴 수 없습니다."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "MFA_REQUIRED_MODE로 고정되었습니다.",
       "saved": "정책이 저장되었습니다.",
       "saveFailed": "정책을 저장할 수 없습니다."
+    },
+    "identityPolicy": {
+      "title": "본인 확인",
+      "description": "API 키 생성, 로그인 방법 변경, 계정 관리 전에 비밀번호, 패스키 또는 새로운 SSO 로그인을 요구합니다.",
+      "require": "민감한 작업에 본인 확인 요구",
+      "requireHint": "권장. 사용하지 않으면 열린 세션을 가진 누구나 이러한 작업을 수행할 수 있습니다.",
+      "lockedByEnv": "서버 환경 설정으로 고정되었습니다.",
+      "windowLabel": "다시 확인하기까지의 시간(분)",
+      "saved": "본인 확인 정책이 저장되었습니다.",
+      "saveFailed": "본인 확인 정책을 저장할 수 없습니다."
     },
     "mfaReset": "2단계 재설정",
     "mfaResetConfirm": "{{name}}의 두 번째 요소를 제거할까요? 비밀번호로 로그인하고 다시 설정할 수 있습니다.",

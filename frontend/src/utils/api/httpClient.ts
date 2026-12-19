@@ -41,6 +41,11 @@ export interface HttpRequestConfig {
   /** Milliseconds; 0 disables the timeout. */
   timeout?: number;
   responseType?: HttpResponseType;
+  /**
+   * The caller's own bookkeeping. It is carried into the response and the
+   * error untouched and never sent.
+   */
+  context?: Record<string, unknown>;
 }
 
 export interface HttpResponse<T = unknown> {

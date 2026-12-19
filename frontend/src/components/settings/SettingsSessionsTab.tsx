@@ -135,7 +135,7 @@ export const SettingsSessionsTab: React.FC = () => {
   };
 
   const otherActiveSessions = sessions.filter(
-    session => !session.current && !session.revokedAt
+    session => !session.current && !session.revokedAt && !session.endedReason
   );
 
   return (
@@ -212,6 +212,21 @@ export const SettingsSessionsTab: React.FC = () => {
                       {t('settings.sessions.revokedBadge', 'Signed out')}
                     </span>
                   )}
+                  {!session.revokedAt && session.endedReason === 'expired' && (
+                    <span className='rounded-full bg-gray-100 dark:bg-dark-200 px-2 py-0.5 text-xs font-medium text-gray-500 dark:text-gray-400'>
+                      {t('settings.sessions.expiredBadge')}
+                    </span>
+                  )}
+                  {!session.revokedAt && session.endedReason === 'idle' && (
+                    <span className='rounded-full bg-gray-100 dark:bg-dark-200 px-2 py-0.5 text-xs font-medium text-gray-500 dark:text-gray-400'>
+                      {t('settings.sessions.idleBadge')}
+                    </span>
+                  )}
+                  {session.boundToDevice && !session.endedReason && (
+                    <span className='rounded-full border border-gray-200 dark:border-dark-300 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300'>
+                      {t('settings.sessions.boundBadge')}
+                    </span>
+                  )}
                 </div>
                 <p className='mt-1 truncate text-xs text-gray-500 dark:text-gray-400'>
                   {session.userAgent ||
@@ -232,20 +247,22 @@ export const SettingsSessionsTab: React.FC = () => {
                   )}
                 </p>
               </div>
-              {!session.current && !session.revokedAt && (
-                <div className='shrink-0'>
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    onClick={() => void handleRevoke(session)}
-                    disabled={revokingId === session.id || revokingOthers}
-                  >
-                    {revokingId === session.id
-                      ? t('settings.sessions.signingOut', 'Signing out…')
-                      : t('settings.sessions.signOut', 'Sign out')}
-                  </Button>
-                </div>
-              )}
+              {!session.current &&
+                !session.revokedAt &&
+                !session.endedReason && (
+                  <div className='shrink-0'>
+                    <Button
+                      size='sm'
+                      variant='outline'
+                      onClick={() => void handleRevoke(session)}
+                      disabled={revokingId === session.id || revokingOthers}
+                    >
+                      {revokingId === session.id
+                        ? t('settings.sessions.signingOut', 'Signing out…')
+                        : t('settings.sessions.signOut', 'Sign out')}
+                    </Button>
+                  </div>
+                )}
             </div>
           ))}
         </div>

@@ -24,11 +24,7 @@
  */
 
 import { API_BASE_URL } from '@/utils/config';
-
-const headers = (): Record<string, string> => {
-  const token = localStorage.getItem('auth-token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
+import { authorizedFetch } from './session';
 
 const MAX_CONSECUTIVE_FAILURES = 8;
 const RECONNECT_DELAY_MS = 2000;
@@ -56,10 +52,10 @@ export const streamTeamEvents = async (input: {
   let failures = 0;
   while (!input.signal.aborted && failures < MAX_CONSECUTIVE_FAILURES) {
     try {
-      const response = await fetch(
+      const response = await authorizedFetch(
         `${API_BASE_URL}${input.path}?after=${cursor}`,
         {
-          headers: { Accept: 'text/event-stream', ...headers() },
+          headers: { Accept: 'text/event-stream' },
           credentials: 'same-origin',
           signal: input.signal,
         }

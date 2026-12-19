@@ -25,6 +25,7 @@ import { ToolAccessSettings } from '@/components/ToolAccessSettings';
 import { VoiceAccessSettings } from '@/components/VoiceAccessSettings';
 import { DecisionAccessSettings } from '@/components/DecisionAccessSettings';
 import { EmailNotificationSettings } from './EmailNotificationSettings';
+import { IdentityConfirmationPolicySettings } from '@/components/IdentityConfirmationPolicySettings';
 import { MfaPolicySettings } from '@/components/MfaPolicySettings';
 import { GroupManager } from '@/components/GroupManager';
 import { SecurityAuditLog } from '@/components/SecurityAuditLog';
@@ -73,6 +74,7 @@ const renderSection = (section: SectionId) => {
       return (
         <div className='space-y-4'>
           <MfaPolicySettings />
+          <IdentityConfirmationPolicySettings />
           <SecurityAuditLog />
         </div>
       );

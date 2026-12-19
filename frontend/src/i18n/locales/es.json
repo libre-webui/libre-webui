@@ -75,7 +75,8 @@
       "githubSuccess": "¡Inicio de sesión con GitHub exitoso!",
       "githubFailed": "Autenticación de GitHub fallida",
       "githubVerifyFailed": "Error al verificar autenticación de GitHub",
-      "verificationFailed": "La verificación de seguridad falló. Actualiza la página e inténtalo de nuevo."
+      "verificationFailed": "La verificación de seguridad falló. Actualiza la página e inténtalo de nuevo.",
+      "returnNotice": "Inicia sesión para volver a la página en la que estabas."
     },
     "signup": {
       "title": "Crear cuenta",
@@ -202,6 +203,21 @@
       "hide": "Ocultar contraseña",
       "showConfirmation": "Mostrar confirmación de contraseña",
       "hideConfirmation": "Ocultar confirmación de contraseña"
+    },
+    "identityConfirmation": {
+      "title": "Confirma que eres tú",
+      "description": "Esta acción está protegida. Confirma tu identidad para continuar.",
+      "passwordLabel": "Contraseña",
+      "codeLabel": "Código de la aplicación de autenticación o de recuperación",
+      "confirm": "Confirmar",
+      "confirming": "Confirmando…",
+      "usePasskey": "Usar una llave de acceso",
+      "useProvider": "Iniciar sesión de nuevo con {{provider}}",
+      "providerHint": "Iniciarás sesión de nuevo con {{provider}} y volverás a esta página. Después repite la acción.",
+      "failed": "No coincide. Revísalo e inténtalo de nuevo.",
+      "tooManyAttempts": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+      "unavailable": "La confirmación de identidad no está disponible ahora. Inténtalo de nuevo en un momento.",
+      "noMethod": "Esta cuenta no puede confirmar su identidad aquí. Cierra sesión, vuelve a iniciarla e inténtalo de nuevo."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "No se encontraron sesiones.",
       "current": "Esta sesión",
       "revokedBadge": "Cerrada",
+      "expiredBadge": "Caducada",
+      "idleBadge": "Cerrada por inactividad",
+      "boundBadge": "Vinculada a este navegador",
       "unknownDevice": "Dispositivo desconocido",
       "createdAt": "Inicio de sesión",
       "lastSeenAt": "Última actividad",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nombre",
       "namePlaceholder": "p. ej., pipeline de CI",
       "nameRequired": "Dale un nombre a la clave.",
-      "expiryLabel": "Expira en días (opcional)",
-      "expiryPlaceholder": "Nunca",
+      "expiryLabel": "Expira en días",
+      "expiryHint": "Todas las claves caducan. Déjalo vacío para {{defaultDays}} días; el máximo permitido es {{maxDays}} días.",
+      "expiryTooLong": "Una clave puede durar como máximo {{maxDays}} días.",
       "expiryInvalid": "La expiración debe ser un número entero de días.",
       "scopesLabel": "Ámbitos",
       "scopesRequired": "Selecciona al menos un ámbito.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Último uso",
       "expiresAt": "Expira",
       "neverExpires": "Nunca",
+      "neverExpiresWarning": "Esta clave no caduca nunca. Crea una de reemplazo que caduque y después revoca esta.",
       "revokeConfirmTitle": "¿Revocar «{{name}}»?",
       "revokeConfirmDescription": "Todo lo que use esta clave API dejará de funcionar de inmediato. No se puede deshacer."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Fijado por MFA_REQUIRED_MODE.",
       "saved": "Política de dos pasos guardada.",
       "saveFailed": "No se pudo guardar la política de dos pasos."
+    },
+    "identityPolicy": {
+      "title": "Confirmación de identidad",
+      "description": "Pedir la contraseña, una llave de acceso o un nuevo inicio de sesión único antes de crear claves API, cambiar los métodos de inicio de sesión o administrar cuentas.",
+      "require": "Exigir confirmación para acciones sensibles",
+      "requireHint": "Recomendado. Sin ella, cualquiera con una sesión abierta puede realizar estas acciones.",
+      "lockedByEnv": "Fijado por el entorno del servidor.",
+      "windowLabel": "Volver a preguntar después de (minutos)",
+      "saved": "Política de confirmación de identidad guardada.",
+      "saveFailed": "No se pudo guardar la política de confirmación de identidad."
     },
     "mfaReset": "Restablecer dos pasos",
     "mfaResetConfirm": "¿Quitar el segundo factor de {{name}}? Podrá iniciar sesión con su contraseña y configurarlo de nuevo.",

@@ -75,7 +75,8 @@
       "githubSuccess": "Accesso GitHub riuscito!",
       "githubFailed": "Autenticazione GitHub fallita",
       "githubVerifyFailed": "Verifica autenticazione GitHub fallita",
-      "verificationFailed": "Verifica di sicurezza non riuscita. Aggiorna la pagina e riprova."
+      "verificationFailed": "Verifica di sicurezza non riuscita. Aggiorna la pagina e riprova.",
+      "returnNotice": "Accedi per tornare alla pagina in cui eri."
     },
     "signup": {
       "title": "Crea account",
@@ -202,6 +203,21 @@
       "hide": "Nascondi password",
       "showConfirmation": "Mostra conferma password",
       "hideConfirmation": "Nascondi conferma password"
+    },
+    "identityConfirmation": {
+      "title": "Conferma che sei tu",
+      "description": "Questa azione è protetta. Conferma la tua identità per continuare.",
+      "passwordLabel": "Password",
+      "codeLabel": "Codice dell'app di autenticazione o codice di recupero",
+      "confirm": "Conferma",
+      "confirming": "Conferma in corso…",
+      "usePasskey": "Usa una passkey",
+      "useProvider": "Accedi di nuovo con {{provider}}",
+      "providerHint": "Accederai di nuovo con {{provider}} e tornerai a questa pagina. Poi ripeti l'azione.",
+      "failed": "Non corrisponde. Controlla e riprova.",
+      "tooManyAttempts": "Troppi tentativi. Attendi qualche minuto e riprova.",
+      "unavailable": "La conferma dell'identità non è disponibile al momento. Riprova tra poco.",
+      "noMethod": "Questo account non può confermare la propria identità qui. Disconnettiti, accedi di nuovo e riprova."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Nessuna sessione trovata.",
       "current": "Questa sessione",
       "revokedBadge": "Disconnessa",
+      "expiredBadge": "Scaduta",
+      "idleBadge": "Chiusa per inattività",
+      "boundBadge": "Legata a questo browser",
       "unknownDevice": "Dispositivo sconosciuto",
       "createdAt": "Accesso effettuato",
       "lastSeenAt": "Ultima attività",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nome",
       "namePlaceholder": "es. pipeline CI",
       "nameRequired": "Assegna un nome alla chiave.",
-      "expiryLabel": "Scadenza in giorni (facoltativa)",
-      "expiryPlaceholder": "Mai",
+      "expiryLabel": "Scadenza in giorni",
+      "expiryHint": "Ogni chiave ha una scadenza. Lascia vuoto per {{defaultDays}} giorni; il massimo consentito è {{maxDays}} giorni.",
+      "expiryTooLong": "Una chiave può durare al massimo {{maxDays}} giorni.",
       "expiryInvalid": "La scadenza deve essere un numero intero di giorni.",
       "scopesLabel": "Ambiti",
       "scopesRequired": "Seleziona almeno un ambito.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Ultimo utilizzo",
       "expiresAt": "Scadenza",
       "neverExpires": "Mai",
+      "neverExpiresWarning": "Questa chiave non scade mai. Creane una sostitutiva con scadenza, poi revoca questa.",
       "revokeConfirmTitle": "Revocare \"{{name}}\"?",
       "revokeConfirmDescription": "Tutto ciò che usa questa chiave API smette subito di funzionare. L'operazione non può essere annullata."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Fissato da MFA_REQUIRED_MODE.",
       "saved": "Criterio a due fattori salvato.",
       "saveFailed": "Impossibile salvare il criterio a due fattori."
+    },
+    "identityPolicy": {
+      "title": "Conferma dell'identità",
+      "description": "Chiedi la password, una passkey o un nuovo accesso Single Sign-On prima di creare chiavi API, cambiare i metodi di accesso o gestire gli account.",
+      "require": "Richiedi la conferma per le azioni sensibili",
+      "requireHint": "Consigliato. Senza, chiunque abbia una sessione aperta può eseguire queste azioni.",
+      "lockedByEnv": "Impostato dall'ambiente del server.",
+      "windowLabel": "Chiedi di nuovo dopo (minuti)",
+      "saved": "Criterio di conferma dell'identità salvato.",
+      "saveFailed": "Impossibile salvare il criterio di conferma dell'identità."
     },
     "mfaReset": "Reimposta due fattori",
     "mfaResetConfirm": "Rimuovere il secondo fattore di {{name}}? Potrà accedere con la password e configurarlo di nuovo.",

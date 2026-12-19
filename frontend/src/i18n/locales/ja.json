@@ -75,7 +75,8 @@
       "githubSuccess": "GitHubログインに成功しました！",
       "githubFailed": "GitHub認証に失敗しました",
       "githubVerifyFailed": "GitHub認証の確認に失敗しました",
-      "verificationFailed": "セキュリティ確認に失敗しました。ページを更新して再試行してください。"
+      "verificationFailed": "セキュリティ確認に失敗しました。ページを更新して再試行してください。",
+      "returnNotice": "サインインすると、元のページに戻ります。"
     },
     "signup": {
       "title": "アカウント作成",
@@ -202,6 +203,21 @@
       "hide": "パスワードを非表示",
       "showConfirmation": "確認用パスワードを表示",
       "hideConfirmation": "確認用パスワードを非表示"
+    },
+    "identityConfirmation": {
+      "title": "ご本人であることを確認",
+      "description": "この操作は保護されています。続けるには本人確認を行ってください。",
+      "passwordLabel": "パスワード",
+      "codeLabel": "認証アプリのコードまたはリカバリーコード",
+      "confirm": "確認",
+      "confirming": "確認中…",
+      "usePasskey": "パスキーを使用",
+      "useProvider": "{{provider}} でもう一度サインイン",
+      "providerHint": "{{provider}} でもう一度サインインすると、このページに戻ります。その後、操作をやり直してください。",
+      "failed": "一致しませんでした。確認してもう一度お試しください。",
+      "tooManyAttempts": "試行回数が多すぎます。数分待ってからもう一度お試しください。",
+      "unavailable": "現在、本人確認を利用できません。しばらくしてからもう一度お試しください。",
+      "noMethod": "このアカウントはここで本人確認ができません。サインアウトしてからサインインし直し、もう一度お試しください。"
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "セッションが見つかりません。",
       "current": "このセッション",
       "revokedBadge": "サインアウト済み",
+      "expiredBadge": "期限切れ",
+      "idleBadge": "無操作により終了",
+      "boundBadge": "このブラウザーに紐付け済み",
       "unknownDevice": "不明なデバイス",
       "createdAt": "サインイン",
       "lastSeenAt": "最終アクティブ",
@@ -1311,8 +1330,9 @@
       "nameLabel": "名前",
       "namePlaceholder": "例: CIパイプライン",
       "nameRequired": "キーに名前を付けてください。",
-      "expiryLabel": "有効期限（日数、任意）",
-      "expiryPlaceholder": "無期限",
+      "expiryLabel": "有効期限（日数）",
+      "expiryHint": "すべてのキーに有効期限があります。空欄の場合は {{defaultDays}} 日、最長は {{maxDays}} 日です。",
+      "expiryTooLong": "キーの有効期限は最長 {{maxDays}} 日です。",
       "expiryInvalid": "有効期限は日数の整数で指定してください。",
       "scopesLabel": "スコープ",
       "scopesRequired": "スコープを少なくとも1つ選択してください。",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "最終使用",
       "expiresAt": "有効期限",
       "neverExpires": "無期限",
+      "neverExpiresWarning": "このキーには有効期限がありません。期限付きのキーを新しく作成してから、このキーを失効させてください。",
       "revokeConfirmTitle": "「{{name}}」を失効させますか？",
       "revokeConfirmDescription": "この API キーを使用しているものはすべて、すぐに動作しなくなります。この操作は元に戻せません。"
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "MFA_REQUIRED_MODE で固定されています。",
       "saved": "ポリシーを保存しました。",
       "saveFailed": "ポリシーを保存できませんでした。"
+    },
+    "identityPolicy": {
+      "title": "本人確認",
+      "description": "APIキーの作成、サインイン方法の変更、アカウントの管理の前に、パスワード、パスキー、またはシングルサインオンでの再認証を求めます。",
+      "require": "重要な操作で本人確認を必須にする",
+      "requireHint": "推奨。無効にすると、開いたままのセッションを使える人なら誰でもこれらの操作を実行できます。",
+      "lockedByEnv": "サーバーの環境設定で固定されています。",
+      "windowLabel": "再確認までの時間（分）",
+      "saved": "本人確認ポリシーを保存しました。",
+      "saveFailed": "本人確認ポリシーを保存できませんでした。"
     },
     "mfaReset": "2要素をリセット",
     "mfaResetConfirm": "{{name}} の2つ目の要素を削除しますか？パスワードでサインインして再設定できます。",

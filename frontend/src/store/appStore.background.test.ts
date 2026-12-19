@@ -127,6 +127,7 @@ Object.defineProperty(globalThis, 'Image', {
 });
 
 const { useAppStore } = await import('./appStore');
+const { session } = await import('@/utils/api/session');
 const store = () => useAppStore.getState();
 const initial = {
   ...DEFAULT_BACKGROUND_SETTINGS,
@@ -172,7 +173,7 @@ const hydrateWallpaper = async (settings: typeof initial) => {
 
 beforeEach(async () => {
   store().clearUserState();
-  storage.set('auth-token', 'account-a');
+  session.acceptSignIn({ token: 'account-a' });
   requests.length = 0;
   ControlledFileReader.instances = [];
   ControlledImage.instances = [];
@@ -253,7 +254,7 @@ test('logout cancels queued writes and delayed file reads before another account
   const uploadCancelled = assert.rejects(upload, isAbort);
   const reader = ControlledFileReader.instances[0];
   store().clearUserState();
-  storage.set('auth-token', 'account-b');
+  session.acceptSignIn({ token: 'account-b' });
   await hydrateWallpaper({ ...initial, imageUrl: 'account-b-image' });
   reader.complete('account-a-image');
   context.mock.timers.tick(500);
@@ -294,7 +295,7 @@ test('late preferences cannot restore the previous account or beat a newer read'
   await drain();
   const oldData = savedResponse('account-a-image');
   store().clearUserState();
-  storage.set('auth-token', 'account-b');
+  session.acceptSignIn({ token: 'account-b' });
   readPreferences = async () => savedResponse('account-b-image');
   await store().loadPreferences();
   oldReply.resolve(oldData);
@@ -338,7 +339,7 @@ test('an old account save cannot roll back or release the new account queue', as
   context.mock.timers.tick(250);
   await drain();
   store().clearUserState();
-  storage.set('auth-token', 'account-b');
+  session.acceptSignIn({ token: 'account-b' });
   await hydrateWallpaper({ ...initial, imageUrl: 'account-b-image' });
   const current = store().updateBackgroundSettings({ opacity: 0.5 });
   context.mock.timers.tick(250);
@@ -392,7 +393,7 @@ test('an account change cancels image decoding and discards a late decoder callb
   const image = ControlledImage.instances[0];
   const lateLoad = image.onload;
   store().clearUserState();
-  storage.set('auth-token', 'account-b');
+  session.acceptSignIn({ token: 'account-b' });
   await hydrateWallpaper({ ...initial, imageUrl: 'account-b-image' });
   await aborted;
   lateLoad?.();
@@ -461,7 +462,7 @@ test('an unrelated full-preference response cannot overwrite a wallpaper edit or
 test('a previous account full-preference save response cannot change the current wallpaper', async () => {
   const staleResponse = savedResponse('account-a-image');
   store().clearUserState();
-  storage.set('auth-token', 'account-b');
+  session.acceptSignIn({ token: 'account-b' });
   await hydrateWallpaper({ ...initial, imageUrl: 'account-b-image' });
   store().setPreferences(staleResponse.data!);
   assert.equal(store().backgroundImage, 'account-b-image');

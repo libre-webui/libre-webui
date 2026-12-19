@@ -17,6 +17,7 @@
 
 import type { WorkRunEvent } from '@/types/work';
 import { API_BASE_URL } from '@/utils/config';
+import { authorizedFetch } from './session';
 import { WorkEventStreamParser } from './workEventParser';
 
 const responseError = async (response: Response): Promise<Error> => {
@@ -53,7 +54,6 @@ export const streamWorkRunEvents = async ({
   signal,
   onEvent,
 }: WorkRunEventStreamOptions): Promise<void> => {
-  const token = localStorage.getItem('auth-token');
   const url = new URL(
     `${API_BASE_URL}/work/tasks/${encodeURIComponent(
       taskId
@@ -62,12 +62,9 @@ export const streamWorkRunEvents = async ({
   );
   url.searchParams.set('after', String(Math.max(0, Math.trunc(after))));
 
-  const response = await fetch(url, {
+  const response = await authorizedFetch(url, {
     method: 'GET',
-    headers: {
-      Accept: 'text/event-stream',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: { Accept: 'text/event-stream' },
     cache: 'no-store',
     credentials: 'same-origin',
     signal,

@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
 import { authApi, isMfaChallenge } from '@/utils/api';
+import { session } from '@/utils/api/session';
 import type { MfaChallengeResponse } from '@/utils/api';
 import type { LoginResponse } from '@/types';
 import {
@@ -101,6 +102,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [formError, setFormError] = useState<FormError | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  // A session that ended, or a link opened while signed out: signing in
+  // goes back to that page instead of the home page.
+  const returnsToPage = resolvePostLoginPath(location.state) !== '/';
   const navigateAfterLogin = () => {
     const destination = resolvePostLoginPath(location.state);
     clearExplicitLogout();
@@ -172,8 +176,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     setApprovalPending(false);
 
     try {
-      // Clear any existing auth data before login
-      localStorage.removeItem('auth-token');
+      // A credential left over from an earlier visit must not travel with
+      // the sign-in request.
+      session.clear();
 
       const response = await authApi.login({
         username: loginUsername,
@@ -198,11 +203,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           }
           return;
         }
-        login(
-          response.data.user,
-          response.data.token,
-          response.data.systemInfo
-        );
+        login(response.data.user, response.data, response.data.systemInfo);
         toast.success(t('auth.login.loginSuccess'));
         onLogin?.();
         navigateAfterLogin();
@@ -236,7 +237,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   };
 
   const completeLogin = (data: LoginResponse) => {
-    login(data.user, data.token, data.systemInfo);
+    login(data.user, data, data.systemInfo);
     toast.success(t('auth.login.loginSuccess'));
     onLogin?.();
     navigateAfterLogin();
@@ -303,7 +304,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         credential,
       });
       if (response.success && response.data) {
-        localStorage.removeItem('auth-token');
         completeLogin(response.data);
       } else {
         showError(response.message || t('auth.passkeys.signInFailed'));
@@ -492,6 +492,15 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         <p className='text-sm leading-6 text-ink-muted'>
           {t('auth.login.subtitle')}
         </p>
+        {returnsToPage && (
+          <p
+            role='status'
+            data-testid='login-return-notice'
+            className='mt-3 text-sm leading-6 text-ink-muted'
+          >
+            {t('auth.login.returnNotice')}
+          </p>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className='space-y-5'>

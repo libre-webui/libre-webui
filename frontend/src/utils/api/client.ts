@@ -19,7 +19,18 @@ import type { ApiResponse } from '@/types';
 import { isDemoMode } from '@/utils/demoMode';
 import { API_BASE_URL, logConfigInfo } from '@/utils/config';
 import { createLogger } from '@/utils/logger';
-import { createHttpClient, type HttpError } from './httpClient';
+import {
+  confirmIdentity,
+  readIdentityConfirmationRequirement,
+} from '@/utils/identityConfirmation';
+import { SERVER_MARK_HEADER } from '@/utils/sessionTransport';
+import {
+  createHttpClient,
+  type HttpClient,
+  type HttpError,
+  type HttpResponse,
+} from './httpClient';
+import { session } from './session';
 
 export { HttpError, isHttpError } from './httpClient';
 export type { HttpClient, HttpRequestConfig, HttpResponse } from './httpClient';
@@ -45,29 +56,65 @@ export const createDemoResponse = <T>(
   });
 };
 
-const API_TIMEOUT = import.meta.env.VITE_API_TIMEOUT
+const API_TIMEOUT = import.meta.env?.VITE_API_TIMEOUT
   ? parseInt(import.meta.env.VITE_API_TIMEOUT)
   : 300000;
 
-const handleApiError = (error: HttpError): never => {
-  if (error.response?.status === 401) {
-    logger.warn('Session expired or unauthorized, logging out...');
-    localStorage.removeItem('auth-token');
+/** Bookkeeping the client keeps on a request between attempts. */
+interface RequestContext {
+  /** How many times the request has been sent again after a 401. */
+  attempt?: number;
+  /** Whether the last attempt carried a token from page storage. */
+  sentWithToken?: boolean;
+  /** The person already confirmed their identity for this request. */
+  identityConfirmed?: boolean;
+}
 
-    import('@/store/authStore').then(({ useAuthStore }) => {
-      const authStore = useAuthStore.getState();
-      authStore.logout();
+const contextOf = (error: HttpError): RequestContext =>
+  (error.config.context ?? {}) as RequestContext;
+
+const handleApiError = async (error: HttpError): Promise<HttpResponse> => {
+  const response = error.response;
+
+  if (response?.status === 401) {
+    const context = contextOf(error);
+    const attempt = context.attempt ?? 0;
+    const body = response.data as { code?: unknown } | null;
+    const recovery = await session.recover({
+      code: typeof body?.code === 'string' ? body.code : undefined,
+      marked: response.headers.has(SERVER_MARK_HEADER),
+      sentWithToken: context.sentWithToken === true,
+      attempt,
     });
-
-    const isElectron = window.location.protocol === 'file:';
-    const currentPath = isElectron
-      ? window.location.hash
-      : window.location.pathname;
-    if (!currentPath.includes('/login')) {
-      window.location.href = isElectron ? '#/login' : '/login';
+    if (recovery === 'retry') {
+      return api.request({
+        ...error.config,
+        context: { ...context, attempt: attempt + 1 },
+      });
     }
+    if (recovery === 'signed-out') {
+      // The auth store hears about it from the session and shows the sign-in
+      // page; the page the person was on is kept as the place to return to.
+      logger.warn('The session has ended.');
+      throw new Error('Session expired');
+    }
+    throw error;
+  }
 
-    throw new Error('Session expired');
+  // A sensitive action needs a recent proof of identity. Ask for it, then
+  // send the refused request again, once.
+  const requirement =
+    response?.status === 403
+      ? readIdentityConfirmationRequirement(response.data)
+      : null;
+  if (requirement && contextOf(error).identityConfirmed !== true) {
+    if (await confirmIdentity(requirement)) {
+      return api.request({
+        ...error.config,
+        context: { ...contextOf(error), identityConfirmed: true },
+      });
+    }
+    throw error;
   }
 
   // A 403 from a Work endpoint usually means an administrator changed the
@@ -75,7 +122,7 @@ const handleApiError = (error: HttpError): never => {
   // stops (or starts) offering Work without requiring a re-login. The
   // access probe itself sits outside the Work gate, so this cannot loop.
   if (
-    error.response?.status === 403 &&
+    response?.status === 403 &&
     (error.config?.url ?? '').startsWith('/work') &&
     error.config?.url !== '/work/access'
   ) {
@@ -88,18 +135,23 @@ const handleApiError = (error: HttpError): never => {
   throw error;
 };
 
-export const api = createHttpClient({
+const SESSION_HEADER_NAMES = new Set(['authorization', 'x-libre-client']);
+
+export const api: HttpClient = createHttpClient({
   baseURL: API_BASE_URL,
   timeout: API_TIMEOUT,
   onRequest: config => {
-    const token = localStorage.getItem('auth-token');
-    if (token) {
-      config.headers = {
-        ...(config.headers || {}),
-        Authorization: `Bearer ${token}`,
-      };
+    // Built afresh for every attempt: a request sent again after its token
+    // was traded for the cookie must not carry the old token.
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(config.headers || {})) {
+      if (!SESSION_HEADER_NAMES.has(name.toLowerCase())) headers[name] = value;
     }
-    return config;
+    return {
+      ...config,
+      headers: { ...headers, ...session.requestHeaders() },
+      context: { ...config.context, sentWithToken: session.holdsToken() },
+    };
   },
   onError: handleApiError,
 });

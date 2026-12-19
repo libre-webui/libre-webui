@@ -5,6 +5,7 @@
  */
 
 import { API_BASE_URL } from '@/utils/config';
+import { authorizedFetch } from './session';
 
 export interface QueuedChatGeneration {
   jobId: string;
@@ -151,11 +152,6 @@ const errorFrom = async (response: Response): Promise<Error> => {
   return new Error(`Chat event request failed with status ${response.status}.`);
 };
 
-const headers = (): Record<string, string> => {
-  const token = localStorage.getItem('auth-token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
-
 export const enqueueDurableChatGeneration = async (input: {
   sessionId: string;
   message: string;
@@ -176,13 +172,12 @@ export const enqueueDurableChatGeneration = async (input: {
   compare?: boolean;
   signal: AbortSignal;
 }): Promise<QueuedChatGeneration> => {
-  const response = await fetch(
+  const response = await authorizedFetch(
     `${API_BASE_URL}/chat/sessions/${encodeURIComponent(input.sessionId)}/generations`,
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...headers(),
       },
       credentials: 'same-origin',
       signal: input.signal,
@@ -281,8 +276,8 @@ export const streamDurableChatGeneration = async (input: {
     url.searchParams.set('after', String(after));
     url.searchParams.set('generation', input.assistantMessageId);
     try {
-      const response = await fetch(url, {
-        headers: { Accept: 'text/event-stream', ...headers() },
+      const response = await authorizedFetch(url, {
+        headers: { Accept: 'text/event-stream' },
         credentials: 'same-origin',
         cache: 'no-store',
         signal: input.signal,
@@ -321,11 +316,10 @@ export const streamDurableChatGeneration = async (input: {
 export const cancelDurableChatGeneration = async (
   jobId: string
 ): Promise<void> => {
-  const response = await fetch(
+  const response = await authorizedFetch(
     `${API_BASE_URL}/jobs/${encodeURIComponent(jobId)}/cancel`,
     {
       method: 'POST',
-      headers: headers(),
       credentials: 'same-origin',
     }
   );
@@ -336,11 +330,10 @@ export const cancelDurableChatGenerationByIdentity = async (
   sessionId: string,
   assistantMessageId: string
 ): Promise<DurableChatCancellationDecision> => {
-  const response = await fetch(
+  const response = await authorizedFetch(
     `${API_BASE_URL}/chat/sessions/${encodeURIComponent(sessionId)}/generations/${encodeURIComponent(assistantMessageId)}/cancel`,
     {
       method: 'POST',
-      headers: headers(),
       credentials: 'same-origin',
     }
   );

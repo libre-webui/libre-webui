@@ -833,7 +833,7 @@ test('switching accounts clears a failed file-upload retry from open Appearance 
     async ({ user, token, info }) => {
       const modulePath = '/src/store/authStore.ts';
       const { useAuthStore } = await import(modulePath);
-      useAuthStore.getState().login(user, token, info);
+      useAuthStore.getState().login(user, { token }, info);
     },
     {
       user: {

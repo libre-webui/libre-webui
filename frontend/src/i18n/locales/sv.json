@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub-inloggningen lyckades!",
       "githubFailed": "GitHub-autentiseringen misslyckades",
       "githubVerifyFailed": "Kunde inte verifiera GitHub-autentiseringen",
-      "verificationFailed": "Säkerhetsverifieringen misslyckades. Uppdatera sidan och försök igen."
+      "verificationFailed": "Säkerhetsverifieringen misslyckades. Uppdatera sidan och försök igen.",
+      "returnNotice": "Logga in för att komma tillbaka till sidan du var på."
     },
     "signup": {
       "title": "Skapa konto",
@@ -202,6 +203,21 @@
       "hide": "Dölj lösenord",
       "showConfirmation": "Visa lösenordsbekräftelse",
       "hideConfirmation": "Dölj lösenordsbekräftelse"
+    },
+    "identityConfirmation": {
+      "title": "Bekräfta att det är du",
+      "description": "Den här åtgärden är skyddad. Bekräfta din identitet för att fortsätta.",
+      "passwordLabel": "Lösenord",
+      "codeLabel": "Kod från autentiseringsappen eller återställningskod",
+      "confirm": "Bekräfta",
+      "confirming": "Bekräftar…",
+      "usePasskey": "Använd en passnyckel",
+      "useProvider": "Logga in igen med {{provider}}",
+      "providerHint": "Du loggar in med {{provider}} igen och kommer tillbaka till den här sidan. Upprepa sedan åtgärden.",
+      "failed": "Det stämde inte. Kontrollera och försök igen.",
+      "tooManyAttempts": "För många försök. Vänta några minuter och försök igen.",
+      "unavailable": "Identitetsbekräftelse är inte tillgänglig just nu. Försök igen om en stund.",
+      "noMethod": "Det här kontot kan inte bekräfta sin identitet här. Logga ut, logga in igen och försök sedan på nytt."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Inga sessioner hittades.",
       "current": "Denna session",
       "revokedBadge": "Utloggad",
+      "expiredBadge": "Utgången",
+      "idleBadge": "Avslutad på grund av inaktivitet",
+      "boundBadge": "Knuten till den här webbläsaren",
       "unknownDevice": "Okänd enhet",
       "createdAt": "Inloggad",
       "lastSeenAt": "Senast aktiv",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Namn",
       "namePlaceholder": "t.ex. CI-pipeline",
       "nameRequired": "Ge nyckeln ett namn.",
-      "expiryLabel": "Giltighetstid i dagar (valfritt)",
-      "expiryPlaceholder": "Aldrig",
+      "expiryLabel": "Giltighetstid i dagar",
+      "expiryHint": "Alla nycklar löper ut. Lämna tomt för {{defaultDays}} dagar; längsta tillåtna tid är {{maxDays}} dagar.",
+      "expiryTooLong": "En nyckel kan gälla i högst {{maxDays}} dagar.",
       "expiryInvalid": "Giltighetstiden måste vara ett helt antal dagar.",
       "scopesLabel": "Behörigheter",
       "scopesRequired": "Välj minst en behörighet.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Senast använd",
       "expiresAt": "Upphör",
       "neverExpires": "Aldrig",
+      "neverExpiresWarning": "Den här nyckeln löper aldrig ut. Skapa en ersättare som löper ut och återkalla sedan den här.",
       "revokeConfirmTitle": "Återkalla ”{{name}}”?",
       "revokeConfirmDescription": "Allt som använder den här API-nyckeln slutar fungera direkt. Det går inte att ångra."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Låst av MFA_REQUIRED_MODE.",
       "saved": "Tvåfaktorspolicy sparad.",
       "saveFailed": "Tvåfaktorspolicyn kunde inte sparas."
+    },
+    "identityPolicy": {
+      "title": "Identitetsbekräftelse",
+      "description": "Be om lösenord, passnyckel eller en ny enkel inloggning innan API-nycklar skapas, inloggningsmetoder ändras eller konton hanteras.",
+      "require": "Kräv bekräftelse för känsliga åtgärder",
+      "requireHint": "Rekommenderas. Utan den kan vem som helst med en öppen session utföra de här åtgärderna.",
+      "lockedByEnv": "Anges av servermiljön.",
+      "windowLabel": "Fråga igen efter (minuter)",
+      "saved": "Policyn för identitetsbekräftelse har sparats.",
+      "saveFailed": "Policyn för identitetsbekräftelse kunde inte sparas."
     },
     "mfaReset": "Återställ tvåfaktor",
     "mfaResetConfirm": "Ta bort den andra faktorn för {{name}}? Inloggning med lösenord och ny konfiguration är fortfarande möjlig.",

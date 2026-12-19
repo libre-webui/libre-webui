@@ -75,7 +75,8 @@
       "githubSuccess": "Đăng nhập GitHub thành công!",
       "githubFailed": "Xác thực GitHub thất bại",
       "githubVerifyFailed": "Không thể xác minh xác thực GitHub",
-      "verificationFailed": "Xác minh bảo mật thất bại. Hãy tải lại trang và thử lại."
+      "verificationFailed": "Xác minh bảo mật thất bại. Hãy tải lại trang và thử lại.",
+      "returnNotice": "Đăng nhập để quay lại trang bạn đang xem."
     },
     "signup": {
       "title": "Tạo tài khoản",
@@ -202,6 +203,21 @@
       "hide": "Ẩn mật khẩu",
       "showConfirmation": "Hiện mật khẩu xác nhận",
       "hideConfirmation": "Ẩn mật khẩu xác nhận"
+    },
+    "identityConfirmation": {
+      "title": "Xác nhận đó là bạn",
+      "description": "Thao tác này được bảo vệ. Hãy xác nhận danh tính của bạn để tiếp tục.",
+      "passwordLabel": "Mật khẩu",
+      "codeLabel": "Mã từ ứng dụng xác thực hoặc mã khôi phục",
+      "confirm": "Xác nhận",
+      "confirming": "Đang xác nhận…",
+      "usePasskey": "Dùng khóa truy cập",
+      "useProvider": "Đăng nhập lại bằng {{provider}}",
+      "providerHint": "Bạn sẽ đăng nhập lại bằng {{provider}} rồi quay về trang này. Sau đó hãy thực hiện lại thao tác.",
+      "failed": "Không khớp. Hãy kiểm tra và thử lại.",
+      "tooManyAttempts": "Quá nhiều lần thử. Hãy đợi vài phút rồi thử lại.",
+      "unavailable": "Hiện không thể xác nhận danh tính. Hãy thử lại sau giây lát.",
+      "noMethod": "Tài khoản này không thể xác nhận danh tính tại đây. Hãy đăng xuất, đăng nhập lại rồi thử lại."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Không tìm thấy phiên nào.",
       "current": "Phiên này",
       "revokedBadge": "Đã đăng xuất",
+      "expiredBadge": "Đã hết hạn",
+      "idleBadge": "Kết thúc do không hoạt động",
+      "boundBadge": "Gắn với trình duyệt này",
       "unknownDevice": "Thiết bị không xác định",
       "createdAt": "Đăng nhập lúc",
       "lastSeenAt": "Hoạt động gần nhất",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Tên",
       "namePlaceholder": "ví dụ: CI pipeline",
       "nameRequired": "Hãy đặt tên cho khóa.",
-      "expiryLabel": "Hết hạn sau (số ngày, tùy chọn)",
-      "expiryPlaceholder": "Không bao giờ",
+      "expiryLabel": "Hết hạn sau (số ngày)",
+      "expiryHint": "Mọi khóa đều có thời hạn. Để trống để dùng {{defaultDays}} ngày; tối đa được phép là {{maxDays}} ngày.",
+      "expiryTooLong": "Khóa có hiệu lực tối đa {{maxDays}} ngày.",
       "expiryInvalid": "Thời hạn phải là số ngày nguyên.",
       "scopesLabel": "Phạm vi",
       "scopesRequired": "Chọn ít nhất một phạm vi.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Dùng lần cuối",
       "expiresAt": "Hết hạn",
       "neverExpires": "Không bao giờ",
+      "neverExpiresWarning": "Khóa này không bao giờ hết hạn. Hãy tạo khóa thay thế có thời hạn rồi thu hồi khóa này.",
       "revokeConfirmTitle": "Thu hồi \"{{name}}\"?",
       "revokeConfirmDescription": "Mọi thứ dùng khóa API này sẽ ngừng hoạt động ngay lập tức. Không thể hoàn tác."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Được cố định bởi MFA_REQUIRED_MODE.",
       "saved": "Đã lưu chính sách.",
       "saveFailed": "Không thể lưu chính sách."
+    },
+    "identityPolicy": {
+      "title": "Xác nhận danh tính",
+      "description": "Yêu cầu mật khẩu, khóa truy cập hoặc đăng nhập một lần mới trước khi tạo khóa API, thay đổi phương thức đăng nhập hoặc quản lý tài khoản.",
+      "require": "Yêu cầu xác nhận cho các thao tác nhạy cảm",
+      "requireHint": "Nên bật. Nếu không, bất kỳ ai nắm giữ một phiên đang mở đều có thể thực hiện các thao tác này.",
+      "lockedByEnv": "Do môi trường máy chủ đặt.",
+      "windowLabel": "Hỏi lại sau (phút)",
+      "saved": "Đã lưu chính sách xác nhận danh tính.",
+      "saveFailed": "Không thể lưu chính sách xác nhận danh tính."
     },
     "mfaReset": "Đặt lại hai bước",
     "mfaResetConfirm": "Xóa yếu tố thứ hai của {{name}}? Họ vẫn có thể đăng nhập bằng mật khẩu và thiết lập lại.",

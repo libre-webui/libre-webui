@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub-Anmeldung erfolgreich!",
       "githubFailed": "GitHub-Authentifizierung fehlgeschlagen",
       "githubVerifyFailed": "Überprüfung der GitHub-Authentifizierung fehlgeschlagen",
-      "verificationFailed": "Sicherheitsprüfung fehlgeschlagen. Seite neu laden und erneut versuchen."
+      "verificationFailed": "Sicherheitsprüfung fehlgeschlagen. Seite neu laden und erneut versuchen.",
+      "returnNotice": "Melde dich an, um zu der Seite zurückzukehren, auf der du warst."
     },
     "signup": {
       "title": "Konto erstellen",
@@ -202,6 +203,21 @@
       "hide": "Passwort verbergen",
       "showConfirmation": "Passwortbestätigung anzeigen",
       "hideConfirmation": "Passwortbestätigung verbergen"
+    },
+    "identityConfirmation": {
+      "title": "Bestätige, dass du es bist",
+      "description": "Diese Aktion ist geschützt. Bestätige deine Identität, um fortzufahren.",
+      "passwordLabel": "Passwort",
+      "codeLabel": "Code aus der Authenticator-App oder Wiederherstellungscode",
+      "confirm": "Bestätigen",
+      "confirming": "Wird bestätigt…",
+      "usePasskey": "Passkey verwenden",
+      "useProvider": "Erneut mit {{provider}} anmelden",
+      "providerHint": "Du meldest dich erneut mit {{provider}} an und kehrst zu dieser Seite zurück. Wiederhole danach die Aktion.",
+      "failed": "Das stimmt nicht überein. Prüfe die Eingabe und versuche es erneut.",
+      "tooManyAttempts": "Zu viele Versuche. Warte ein paar Minuten und versuche es erneut.",
+      "unavailable": "Die Identitätsbestätigung ist gerade nicht verfügbar. Versuche es gleich noch einmal.",
+      "noMethod": "Dieses Konto kann seine Identität hier nicht bestätigen. Melde dich ab, wieder an und versuche es dann erneut."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Keine Sitzungen gefunden.",
       "current": "Diese Sitzung",
       "revokedBadge": "Abgemeldet",
+      "expiredBadge": "Abgelaufen",
+      "idleBadge": "Wegen Inaktivität beendet",
+      "boundBadge": "An diesen Browser gebunden",
       "unknownDevice": "Unbekanntes Gerät",
       "createdAt": "Angemeldet",
       "lastSeenAt": "Zuletzt aktiv",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Name",
       "namePlaceholder": "z. B. CI-Pipeline",
       "nameRequired": "Geben Sie dem Schlüssel einen Namen.",
-      "expiryLabel": "Läuft ab in Tagen (optional)",
-      "expiryPlaceholder": "Nie",
+      "expiryLabel": "Läuft ab in Tagen",
+      "expiryHint": "Jeder Schlüssel läuft ab. Leer lassen für {{defaultDays}} Tage; höchstens {{maxDays}} Tage sind erlaubt.",
+      "expiryTooLong": "Ein Schlüssel kann höchstens {{maxDays}} Tage gültig sein.",
       "expiryInvalid": "Der Ablauf muss eine ganze Anzahl von Tagen sein.",
       "scopesLabel": "Scopes",
       "scopesRequired": "Wählen Sie mindestens einen Scope aus.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Zuletzt verwendet",
       "expiresAt": "Läuft ab",
       "neverExpires": "Nie",
+      "neverExpiresWarning": "Dieser Schlüssel läuft nie ab. Erstelle einen Ersatz mit Ablaufdatum und widerrufe dann diesen.",
       "revokeConfirmTitle": "„{{name}}“ widerrufen?",
       "revokeConfirmDescription": "Alles, was diesen API-Schlüssel verwendet, funktioniert sofort nicht mehr. Das lässt sich nicht rückgängig machen."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Durch MFA_REQUIRED_MODE festgelegt.",
       "saved": "Zwei-Faktor-Richtlinie gespeichert.",
       "saveFailed": "Die Zwei-Faktor-Richtlinie konnte nicht gespeichert werden."
+    },
+    "identityPolicy": {
+      "title": "Identitätsbestätigung",
+      "description": "Vor dem Erstellen von API-Schlüsseln, dem Ändern von Anmeldemethoden oder dem Verwalten von Konten nach Passwort, Passkey oder einer erneuten Single-Sign-on-Anmeldung fragen.",
+      "require": "Bestätigung für sensible Aktionen verlangen",
+      "requireHint": "Empfohlen. Ohne sie kann jeder mit einer offenen Sitzung diese Aktionen ausführen.",
+      "lockedByEnv": "Durch die Serverumgebung festgelegt.",
+      "windowLabel": "Erneut fragen nach (Minuten)",
+      "saved": "Richtlinie zur Identitätsbestätigung gespeichert.",
+      "saveFailed": "Die Richtlinie zur Identitätsbestätigung konnte nicht gespeichert werden."
     },
     "mfaReset": "Zwei-Faktor zurücksetzen",
     "mfaResetConfirm": "Zweiten Faktor für {{name}} entfernen? Die Anmeldung mit Passwort und eine neue Einrichtung bleiben möglich.",

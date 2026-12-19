@@ -149,7 +149,9 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: API_BASE_URL,
-        changeOrigin: true,
+        // Keep the page's own Host header: the backend accepts the session
+        // cookie only from the origin it is itself addressed as.
+        changeOrigin: false,
       },
       '/ws': {
         target: WS_BASE_URL,

@@ -75,7 +75,8 @@
       "githubSuccess": "Logowanie przez GitHub pomyślne!",
       "githubFailed": "Uwierzytelnianie GitHub nie powiodło się",
       "githubVerifyFailed": "Nie udało się zweryfikować uwierzytelnienia GitHub",
-      "verificationFailed": "Weryfikacja bezpieczeństwa nie powiodła się. Odśwież stronę i spróbuj ponownie."
+      "verificationFailed": "Weryfikacja bezpieczeństwa nie powiodła się. Odśwież stronę i spróbuj ponownie.",
+      "returnNotice": "Zaloguj się, aby wrócić do otwartej wcześniej strony."
     },
     "signup": {
       "title": "Utwórz konto",
@@ -202,6 +203,21 @@
       "hide": "Ukryj hasło",
       "showConfirmation": "Pokaż potwierdzenie hasła",
       "hideConfirmation": "Ukryj potwierdzenie hasła"
+    },
+    "identityConfirmation": {
+      "title": "Potwierdź, że to Ty",
+      "description": "Ta czynność jest chroniona. Potwierdź swoją tożsamość, aby kontynuować.",
+      "passwordLabel": "Hasło",
+      "codeLabel": "Kod z aplikacji uwierzytelniającej lub kod odzyskiwania",
+      "confirm": "Potwierdź",
+      "confirming": "Potwierdzanie…",
+      "usePasskey": "Użyj klucza dostępu",
+      "useProvider": "Zaloguj się ponownie przez {{provider}}",
+      "providerHint": "Zalogujesz się ponownie przez {{provider}} i wrócisz na tę stronę. Następnie powtórz czynność.",
+      "failed": "Dane się nie zgadzają. Sprawdź je i spróbuj ponownie.",
+      "tooManyAttempts": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie.",
+      "unavailable": "Potwierdzanie tożsamości jest teraz niedostępne. Spróbuj ponownie za chwilę.",
+      "noMethod": "To konto nie może tutaj potwierdzić tożsamości. Wyloguj się, zaloguj ponownie i spróbuj jeszcze raz."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Nie znaleziono sesji.",
       "current": "Ta sesja",
       "revokedBadge": "Wylogowana",
+      "expiredBadge": "Wygasła",
+      "idleBadge": "Zakończona z powodu bezczynności",
+      "boundBadge": "Powiązana z tą przeglądarką",
       "unknownDevice": "Nieznane urządzenie",
       "createdAt": "Zalogowano",
       "lastSeenAt": "Ostatnia aktywność",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Nazwa",
       "namePlaceholder": "np. potok CI",
       "nameRequired": "Nadaj kluczowi nazwę.",
-      "expiryLabel": "Wygasa po dniach (opcjonalnie)",
-      "expiryPlaceholder": "Nigdy",
+      "expiryLabel": "Wygasa po dniach",
+      "expiryHint": "Każdy klucz wygasa. Pozostaw puste, aby ustawić {{defaultDays}} dni; maksymalnie można ustawić {{maxDays}} dni.",
+      "expiryTooLong": "Klucz może być ważny najwyżej {{maxDays}} dni.",
       "expiryInvalid": "Termin wygaśnięcia musi być całkowitą liczbą dni.",
       "scopesLabel": "Zakresy",
       "scopesRequired": "Wybierz co najmniej jeden zakres.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Ostatnio użyty",
       "expiresAt": "Wygasa",
       "neverExpires": "Nigdy",
+      "neverExpiresWarning": "Ten klucz nigdy nie wygasa. Utwórz klucz zastępczy z terminem ważności, a następnie unieważnij ten.",
       "revokeConfirmTitle": "Unieważnić „{{name}}”?",
       "revokeConfirmDescription": "Wszystko, co używa tego klucza API, natychmiast przestanie działać. Tej operacji nie można cofnąć."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "Ustalone przez MFA_REQUIRED_MODE.",
       "saved": "Zapisano zasady dwuskładnikowe.",
       "saveFailed": "Nie udało się zapisać zasad dwuskładnikowych."
+    },
+    "identityPolicy": {
+      "title": "Potwierdzanie tożsamości",
+      "description": "Wymagaj hasła, klucza dostępu lub ponownego logowania jednokrotnego przed utworzeniem kluczy API, zmianą metod logowania lub zarządzaniem kontami.",
+      "require": "Wymagaj potwierdzenia dla wrażliwych czynności",
+      "requireHint": "Zalecane. Bez tego każdy, kto ma dostęp do otwartej sesji, może wykonać te czynności.",
+      "lockedByEnv": "Ustawione przez środowisko serwera.",
+      "windowLabel": "Pytaj ponownie po (minuty)",
+      "saved": "Zapisano zasady potwierdzania tożsamości.",
+      "saveFailed": "Nie udało się zapisać zasad potwierdzania tożsamości."
     },
     "mfaReset": "Zresetuj drugi składnik",
     "mfaResetConfirm": "Usunąć drugi składnik użytkownika {{name}}? Będzie można zalogować się hasłem i skonfigurować go ponownie.",

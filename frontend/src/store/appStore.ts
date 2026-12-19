@@ -28,6 +28,7 @@ import {
   normalizeTheme,
 } from '@/utils/theme';
 import { createLogger } from '@/utils/logger';
+import { session } from '@/utils/api/session';
 import {
   DEFAULT_BACKGROUND_SETTINGS,
   normalizeBackgroundSettings,
@@ -124,7 +125,7 @@ let uploadSequence = 0;
 let uploadReader: FileReader | null = null;
 let cancelUploadDecode: (() => void) | null = null;
 let backgroundTimer: ReturnType<typeof setTimeout> | null = null;
-type Scope = { epoch: number; token: string | null };
+type Scope = { epoch: number; session: number };
 type Waiter = { resolve: () => void; reject: (error: unknown) => void };
 type BackgroundBatch = {
   scope: Scope;
@@ -134,13 +135,15 @@ type BackgroundBatch = {
 };
 let pendingBackground: BackgroundBatch | null = null;
 let savingBackground: BackgroundBatch | null = null;
-const token = () =>
-  typeof localStorage === 'undefined'
-    ? null
-    : localStorage.getItem('auth-token');
-const scope = (): Scope => ({ epoch: accountEpoch, token: token() });
+// Work started for one signed-in session must not land in another. The
+// session's epoch changes with every sign-in and sign-out; it identifies the
+// session without being a credential.
+const scope = (): Scope => ({
+  epoch: accountEpoch,
+  session: session.sessionEpoch(),
+});
 const isCurrentScope = (owner: Scope) =>
-  owner.epoch === accountEpoch && owner.token === token();
+  owner.epoch === accountEpoch && owner.session === session.sessionEpoch();
 const cancelled = () =>
   new DOMException('Wallpaper operation superseded', 'AbortError');
 const invalidateUpload = () => {
@@ -239,7 +242,7 @@ export const useAppStore = create<AppState>()(
           themeSyncTimeout = null;
         }
 
-        if (!isDemoMode() && !localStorage.getItem('auth-token')) {
+        if (!isDemoMode() && !session.isSignedIn()) {
           return;
         }
 

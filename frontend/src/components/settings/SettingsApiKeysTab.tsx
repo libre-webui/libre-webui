@@ -24,6 +24,7 @@ import { confirmAction } from '@/components/ui/confirmStore';
 import { useAuthStore } from '@/store/authStore';
 import { authApi, API_TOKEN_SCOPES } from '@/utils/api';
 import type { ApiTokenRecord } from '@/utils/api';
+import type { ApiTokenLifetimePolicy } from '@/utils/api/authApi';
 import { SettingsTabHeader } from './SettingsTabHeader';
 
 const formatDate = (value: string | null): string =>
@@ -31,7 +32,9 @@ const formatDate = (value: string | null): string =>
 
 /**
  * Personal API tokens with scoped permissions. The plaintext token is shown
- * exactly once after creation; only the prefix is stored for display.
+ * exactly once after creation; only the prefix is stored for display. Every
+ * new key expires: the server sets the default and the longest lifetime, and
+ * asks for a recent proof of identity before it creates one.
  */
 export const SettingsApiKeysTab: React.FC = () => {
   const { t } = useTranslation();
@@ -46,6 +49,7 @@ export const SettingsApiKeysTab: React.FC = () => {
   const [expiresInDays, setExpiresInDays] = useState('');
   const [creating, setCreating] = useState(false);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<ApiTokenLifetimePolicy | null>(null);
 
   const availableScopes = API_TOKEN_SCOPES.filter(
     scope => scope !== 'admin' || isAdmin
@@ -73,6 +77,22 @@ export const SettingsApiKeysTab: React.FC = () => {
     const timer = setTimeout(() => void load(), 0);
     return () => clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    authApi
+      .getApiTokenPolicy()
+      .then(response => {
+        if (!cancelled && response.success && response.data) {
+          setPolicy(response.data);
+        }
+      })
+      // The server applies its rules whether or not they are shown here.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleScope = (scope: string) => {
     setScopes(previous =>
@@ -103,6 +123,12 @@ export const SettingsApiKeysTab: React.FC = () => {
             'settings.apiKeys.expiryInvalid',
             'Expiry must be a whole number of days.'
           )
+        );
+        return;
+      }
+      if (policy && parsed > policy.maxDays) {
+        toast.error(
+          t('settings.apiKeys.expiryTooLong', { maxDays: policy.maxDays })
         );
         return;
       }
@@ -259,14 +285,23 @@ export const SettingsApiKeysTab: React.FC = () => {
           </label>
           <label className='block'>
             <span className='mb-1 block text-sm font-medium text-gray-900 dark:text-gray-100'>
-              {t('settings.apiKeys.expiryLabel', 'Expires in days (optional)')}
+              {t('settings.apiKeys.expiryLabel', 'Expires in days')}
             </span>
             <Input
               type='number'
               min={1}
+              max={policy?.maxDays}
               value={expiresInDays}
               onChange={event => setExpiresInDays(event.target.value)}
-              placeholder={t('settings.apiKeys.expiryPlaceholder', 'Never')}
+              placeholder={policy ? String(policy.defaultDays) : undefined}
+              helper={
+                policy
+                  ? t('settings.apiKeys.expiryHint', {
+                      defaultDays: policy.defaultDays,
+                      maxDays: policy.maxDays,
+                    })
+                  : undefined
+              }
               dir='ltr'
             />
           </label>
@@ -367,6 +402,11 @@ export const SettingsApiKeysTab: React.FC = () => {
                     ? formatDate(token.expiresAt)
                     : t('settings.apiKeys.neverExpires', 'Never')}
                 </p>
+                {token.neverExpires && !token.revokedAt && (
+                  <p className='mt-1 text-xs text-warning-700 dark:text-warning-400'>
+                    {t('settings.apiKeys.neverExpiresWarning')}
+                  </p>
+                )}
               </div>
               {!token.revokedAt && (
                 <div className='shrink-0'>

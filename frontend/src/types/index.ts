@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import type { SessionDescription } from '@/utils/sessionTransport';
+
 export interface ToolActivity {
   toolCallId: string;
   name: string;
@@ -918,7 +920,13 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   user: User;
-  token: string;
+  /**
+   * Present only when the server answered with a token instead of the
+   * session cookie: an interface on another origin, or the desktop shell.
+   */
+  token?: string;
+  /** Present when the server set the session cookie. */
+  session?: SessionDescription;
   systemInfo: SystemInfo;
 }
 

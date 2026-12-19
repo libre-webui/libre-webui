@@ -75,7 +75,8 @@
       "githubSuccess": "GitHub girişi başarılı!",
       "githubFailed": "GitHub kimlik doğrulaması başarısız",
       "githubVerifyFailed": "GitHub kimlik doğrulaması doğrulanamadı",
-      "verificationFailed": "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin."
+      "verificationFailed": "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin.",
+      "returnNotice": "Bulunduğun sayfaya dönmek için giriş yap."
     },
     "signup": {
       "title": "Hesap Oluştur",
@@ -202,6 +203,21 @@
       "hide": "Şifreyi gizle",
       "showConfirmation": "Şifre onayını göster",
       "hideConfirmation": "Şifre onayını gizle"
+    },
+    "identityConfirmation": {
+      "title": "Sen olduğunu onayla",
+      "description": "Bu işlem korunuyor. Devam etmek için kimliğini onayla.",
+      "passwordLabel": "Şifre",
+      "codeLabel": "Doğrulayıcı uygulaması kodu veya kurtarma kodu",
+      "confirm": "Onayla",
+      "confirming": "Onaylanıyor…",
+      "usePasskey": "Geçiş anahtarı kullan",
+      "useProvider": "{{provider}} ile yeniden giriş yap",
+      "providerHint": "{{provider}} ile yeniden giriş yapıp bu sayfaya döneceksin. Ardından işlemi tekrarla.",
+      "failed": "Eşleşmedi. Kontrol edip tekrar dene.",
+      "tooManyAttempts": "Çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar dene.",
+      "unavailable": "Kimlik onayı şu anda kullanılamıyor. Biraz sonra tekrar dene.",
+      "noMethod": "Bu hesap kimliğini burada onaylayamıyor. Oturumu kapat, yeniden giriş yap ve tekrar dene."
     }
   },
   "setup": {
@@ -1289,6 +1305,9 @@
       "empty": "Oturum bulunamadı.",
       "current": "Bu oturum",
       "revokedBadge": "Kapatıldı",
+      "expiredBadge": "Süresi doldu",
+      "idleBadge": "Etkinlik olmadığı için sona erdi",
+      "boundBadge": "Bu tarayıcıya bağlı",
       "unknownDevice": "Bilinmeyen cihaz",
       "createdAt": "Giriş yapıldı",
       "lastSeenAt": "Son etkinlik",
@@ -1311,8 +1330,9 @@
       "nameLabel": "Ad",
       "namePlaceholder": "örn. CI pipeline",
       "nameRequired": "Anahtara bir ad verin.",
-      "expiryLabel": "Gün cinsinden geçerlilik süresi (isteğe bağlı)",
-      "expiryPlaceholder": "Asla",
+      "expiryLabel": "Gün cinsinden geçerlilik süresi",
+      "expiryHint": "Her anahtarın süresi dolar. {{defaultDays}} gün için boş bırak; izin verilen en uzun süre {{maxDays}} gündür.",
+      "expiryTooLong": "Bir anahtar en fazla {{maxDays}} gün geçerli olabilir.",
       "expiryInvalid": "Geçerlilik süresi tam sayı gün olmalıdır.",
       "scopesLabel": "Kapsamlar",
       "scopesRequired": "En az bir kapsam seçin.",
@@ -1331,6 +1351,7 @@
       "lastUsedAt": "Son kullanım",
       "expiresAt": "Sona erme",
       "neverExpires": "Asla",
+      "neverExpiresWarning": "Bu anahtarın süresi hiç dolmuyor. Süresi dolan yeni bir anahtar oluştur, ardından bunu iptal et.",
       "revokeConfirmTitle": "\"{{name}}\" iptal edilsin mi?",
       "revokeConfirmDescription": "Bu API anahtarını kullanan her şey hemen çalışmayı durdurur. Bu işlem geri alınamaz."
     },
@@ -2061,6 +2082,16 @@
       "lockedByEnv": "MFA_REQUIRED_MODE ile sabitlendi.",
       "saved": "Politika kaydedildi.",
       "saveFailed": "Politika kaydedilemedi."
+    },
+    "identityPolicy": {
+      "title": "Kimlik onayı",
+      "description": "API anahtarları oluşturulmadan, giriş yöntemleri değiştirilmeden veya hesaplar yönetilmeden önce şifre, geçiş anahtarı ya da yeni bir tek oturum açma iste.",
+      "require": "Hassas işlemler için onay iste",
+      "requireHint": "Önerilir. Bu olmadan, açık bir oturumu elinde tutan herkes bu işlemleri yapabilir.",
+      "lockedByEnv": "Sunucu ortamı tarafından ayarlandı.",
+      "windowLabel": "Şu süreden sonra yeniden sor (dakika)",
+      "saved": "Kimlik onayı politikası kaydedildi.",
+      "saveFailed": "Kimlik onayı politikası kaydedilemedi."
     },
     "mfaReset": "İki adımı sıfırla",
     "mfaResetConfirm": "{{name}} için ikinci adımı kaldırmak istiyor musun? Parolayla giriş yapıp yeniden kurabilir.",
