@@ -16,7 +16,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openRouteInNewTab } from './newTab';
+import { openRouteInNewTab, opensInNewWindow } from './newTab';
 
 const environment = (protocol: string, desktop?: object) => {
   const opened: unknown[][] = [];
@@ -70,4 +70,17 @@ test('a desktop app without the call falls back to the browser way', () => {
   const odd = environment('https:', { openWindow: 'not a function' });
   openRouteInNewTab('/c/abc', odd);
   assert.deepEqual(odd.opened, [['/c/abc', '_blank', 'noopener,noreferrer']]);
+});
+
+test('the action is a window only where the desktop app opens one', () => {
+  assert.equal(opensInNewWindow({}), false, 'a browser opens a tab');
+  assert.equal(opensInNewWindow({ electronAPI: { openWindow() {} } }), true);
+  // An older desktop app opens nothing new itself, so the label stays.
+  assert.equal(opensInNewWindow({ electronAPI: {} }), false);
+  assert.equal(
+    opensInNewWindow({
+      electronAPI: { openWindow: 'not a function' } as object,
+    }),
+    false
+  );
 });

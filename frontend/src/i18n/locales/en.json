@@ -384,6 +384,7 @@
       "chats": "Chats",
       "renameChat": "Rename chat",
       "openNewTab": "Open in new tab",
+      "openNewWindow": "Open in new window",
       "pinChat": "Pin",
       "unpinChat": "Unpin",
       "deleteChat": "Delete chat",

@@ -28,7 +28,7 @@ const session = {
   updatedAt: createdAt,
 };
 
-const chooseOpenInNewTab = async (page: Page) => {
+const chooseFromChatMenu = async (page: Page, action: string) => {
   const sidebar = page.getByTestId('sidebar');
   const chat = sidebar.getByRole('button', {
     name: session.title,
@@ -38,10 +38,12 @@ const chooseOpenInNewTab = async (page: Page) => {
   await page.keyboard.press('Tab');
   await expect(sidebar.getByTestId('sidebar-session-actions')).toBeFocused();
   await page.keyboard.press('Enter');
-  await page
-    .getByTestId('sidebar-session-menu')
-    .getByRole('menuitem', { name: 'Open in new tab' })
-    .click();
+  const menu = page.getByTestId('sidebar-session-menu');
+  // The action carries one name or the other, never both.
+  await expect(
+    menu.getByRole('menuitem', { name: /^Open in new / })
+  ).toHaveCount(1);
+  await menu.getByRole('menuitem', { name: action, exact: true }).click();
 };
 
 test.beforeEach(async ({ page }) => {
@@ -53,7 +55,7 @@ test('a chat opens in a new browser tab', async ({ page, context }) => {
   await page.goto('/chat');
 
   const opened = context.waitForEvent('page');
-  await chooseOpenInNewTab(page);
+  await chooseFromChatMenu(page, 'Open in new tab');
   const tab = await opened;
   await expect(tab).toHaveURL(/\/c\/beside-garden$/);
   // The new tab holds no handle on the one it came from.
@@ -62,7 +64,7 @@ test('a chat opens in a new browser tab', async ({ page, context }) => {
   await expect(page).toHaveURL(/\/chat$/);
 });
 
-test('the desktop app is asked for a window and no tab is opened', async ({
+test('the desktop app is asked for a window, and the action says so', async ({
   page,
   context,
 }) => {
@@ -82,7 +84,7 @@ test('the desktop app is asked for a window and no tab is opened', async ({
   await mockLibreWebUiApi(page, { sessions: [session] });
   await page.goto('/chat');
 
-  await chooseOpenInNewTab(page);
+  await chooseFromChatMenu(page, 'Open in new window');
   await expect
     .poll(() =>
       page.evaluate(

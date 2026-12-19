@@ -45,7 +45,7 @@ import { compactSidebarButtonClass } from './compactSidebarStyles';
 import { useSidebarMenu } from './useSidebarMenu';
 import type { ChatSession, Persona, SessionFolder } from '@/types';
 import { cn, formatTimestamp, truncateText } from '@/utils';
-import { openRouteInNewTab } from '@/utils/newTab';
+import { openRouteInNewTab, opensInNewWindow } from '@/utils/newTab';
 
 interface SidebarSessionsProps {
   sessions: ChatSession[];
@@ -320,6 +320,12 @@ export function SidebarSessions({
   const openSessionInNewTab = (session: ChatSession) => {
     openRouteInNewTab(`/c/${session.id}`);
   };
+  // A tab in a browser; the desktop app has none and opens a window.
+  const openBesideLabel = t(
+    opensInNewWindow()
+      ? 'chat.session.openNewWindow'
+      : 'chat.session.openNewTab'
+  );
 
   const toggleFolderCollapsed = (folderId: string) => {
     setCollapsedFolders(previous => {
@@ -809,7 +815,7 @@ export function SidebarSessions({
                 className='flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] text-ink hover:bg-interactive-hover'
               >
                 <ExternalLink className='h-3.5 w-3.5 shrink-0' />
-                {t('chat.session.openNewTab')}
+                {openBesideLabel}
               </button>
               <button
                 type='button'

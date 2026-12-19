@@ -35,7 +35,7 @@ import { useSidebarMenu } from './useSidebarMenu';
 import type { Persona } from '@/types';
 import type { WorkTaskSummary } from '@/types/work';
 import { cn, formatTimestamp } from '@/utils';
-import { openRouteInNewTab } from '@/utils/newTab';
+import { openRouteInNewTab, opensInNewWindow } from '@/utils/newTab';
 import {
   getPersonaAvatarFallback,
   getPersonaAvatarSrc,
@@ -249,6 +249,12 @@ export function SidebarWorkTasks({
   const openTaskInNewTab = (task: WorkTaskSummary) => {
     openRouteInNewTab(`/work/${task.id}`);
   };
+  // A tab in a browser; the desktop app has none and opens a window.
+  const openBesideLabel = t(
+    opensInNewWindow()
+      ? 'chat.session.openNewWindow'
+      : 'chat.session.openNewTab'
+  );
 
   const taskDisplayTitle = (task: WorkTaskSummary) =>
     task.title || t('work.tasks.untitled', { defaultValue: 'Untitled task' });
@@ -679,7 +685,7 @@ export function SidebarWorkTasks({
                 className='flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] text-ink hover:bg-interactive-hover'
               >
                 <ExternalLink className='h-3.5 w-3.5 shrink-0' />
-                {t('chat.session.openNewTab')}
+                {openBesideLabel}
               </button>
               <button
                 type='button'
@@ -739,7 +745,7 @@ export function SidebarWorkTasks({
                 className='flex w-full items-center gap-3 rounded-xl px-3 py-3 text-start text-sm text-ink hover:bg-interactive-hover'
               >
                 <ExternalLink className='h-4 w-4 shrink-0' />
-                {t('chat.session.openNewTab')}
+                {openBesideLabel}
               </button>
               <button
                 type='button'

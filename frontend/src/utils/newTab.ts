@@ -26,23 +26,33 @@ interface NewTabEnvironment {
   electronAPI?: DesktopBridge;
 }
 
+const here = (): NewTabEnvironment => window as unknown as NewTabEnvironment;
+
+/**
+ * Whether a route opened beside the current view lands in a second window
+ * rather than a tab: the desktop app has no tabs, and one that offers the
+ * call opens a window. The action is labelled to match.
+ */
+export const opensInNewWindow = (
+  environment: Pick<NewTabEnvironment, 'electronAPI'> = here()
+): boolean => typeof environment.electronAPI?.openWindow === 'function';
+
 /**
  * Opens one of the interface's own routes beside the current view: a new tab
  * in a browser, a second window in the desktop app.
  */
 export const openRouteInNewTab = (
   route: string,
-  environment: NewTabEnvironment = window as unknown as NewTabEnvironment
+  environment: NewTabEnvironment = here()
 ): void => {
   // The desktop app's bundled copy runs from file:// with hash routing.
   const address =
     environment.location.protocol === 'file:' ? `#${route}` : route;
-  // The desktop app has no tabs and gives no page a window through
-  // window.open, so the page asks it for one. A desktop app from before that
-  // call existed falls through to the browser's way.
-  const desktop = environment.electronAPI;
-  if (typeof desktop?.openWindow === 'function') {
-    desktop.openWindow(address);
+  // The desktop app gives no page a window through window.open, so the page
+  // asks it for one. A desktop app from before that call existed falls
+  // through to the browser's way.
+  if (opensInNewWindow(environment)) {
+    environment.electronAPI?.openWindow?.(address);
     return;
   }
   environment.open(address, '_blank', 'noopener,noreferrer');
