@@ -1489,6 +1489,90 @@ test('a session that cannot prove its owner is ended', async () => {
   assert.ok(lockouts.some(event => event.target_id === session.sessionId));
 });
 
+test('a token client confirms too, and a wrong password keeps its session', async () => {
+  // What a native client holds: a session token sent in the Authorization
+  // header, with no cookie and no Origin. Its own account, so the attempts
+  // made here are not counted against the administrator the other tests use.
+  const operator = await userModel.createUser({
+    username: 'native_operator',
+    email: 'native-operator@example.test',
+    password: PASSWORD,
+    role: 'admin',
+  });
+  let createdId = null;
+  try {
+    const bearer = await authService.issueSession(operator, {
+      kind: 'password',
+    });
+    const sessionId = decode(bearer).sid;
+    setSession(sessionId, { created_at: Date.now() - 10 * 60_000 });
+    const createUser = () =>
+      call('POST', '/api/users', {
+        bearer,
+        body: {
+          username: 'native_managed',
+          email: 'native-managed@example.test',
+          password: PASSWORD,
+          role: 'user',
+        },
+      });
+
+    const usersBefore = await userModel.getUserCount();
+    const refused = await createUser();
+    assert.equal(refused.status, 403, refused.text);
+    assert.equal(refused.body.code, 'IDENTITY_CONFIRMATION_REQUIRED');
+    assert.deepEqual(refused.body.data.methods, ['password']);
+    assert.equal(refused.body.data.secondFactorRequired, false);
+    assert.equal(await userModel.getUserCount(), usersBefore);
+
+    const state = await call('GET', '/api/auth/identity-confirmation', {
+      bearer,
+    });
+    assert.equal(state.status, 200, state.text);
+    assert.equal(state.body.data.confirmed, false);
+    assert.deepEqual(state.body.data.methods, ['password']);
+
+    // A refused answer carries no code. The code is how a client tells a
+    // session that is over from an answer that was wrong, so a mistyped
+    // password must never look like the first.
+    const wrong = await call('POST', '/api/auth/identity-confirmation', {
+      bearer,
+      body: { password: 'not-the-password' },
+    });
+    assert.equal(wrong.status, 401);
+    assert.deepEqual(Object.keys(wrong.body).sort(), ['message', 'success']);
+    assert.equal(sessionRow(sessionId).revoked_at, null);
+    assert.equal(
+      (await call('GET', '/api/auth/verify', { bearer })).status,
+      200
+    );
+
+    const confirmed = await call('POST', '/api/auth/identity-confirmation', {
+      bearer,
+      body: { password: PASSWORD },
+    });
+    assert.equal(confirmed.status, 200, confirmed.text);
+    assert.equal(confirmed.body.data.confirmed, true);
+
+    // The refused action, repeated as it was, now goes through.
+    const created = await createUser();
+    assert.equal(created.status, 201, created.text);
+    createdId = created.body.data.id;
+
+    // When the session really is over, the answer says so with a code.
+    await sessions.revokeAuthSession(sessionId, 'test');
+    const over = await call('POST', '/api/auth/identity-confirmation', {
+      bearer,
+      body: { password: PASSWORD },
+    });
+    assert.equal(over.status, 401);
+    assert.equal(over.body.code, 'SESSION_ENDED');
+  } finally {
+    if (createdId) await userModel.deleteUser(createdId);
+    await userModel.deleteUser(operator.id);
+  }
+});
+
 test('a passkey outranks a sign-in the provider cannot vouch for', async () => {
   const policy = { mode: 'required', windowSeconds: 300 };
   const now = Date.now();
