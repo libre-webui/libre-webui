@@ -148,6 +148,13 @@ detail.
   could make every viewer's browser fetch an address of its choosing. Only
   embedded images are accepted, and a remote address stored earlier is no
   longer sent to anyone.
+- **Previews of generated content could read the clipboard** (0.11.0 to
+  0.46.3, low): a preview was offered the browser's permission to read the
+  clipboard, which some browsers grant once per site. After one "Allow", every
+  later preview could read what was copied last, after a click inside it.
+  Previews are no longer offered it and the server refuses it for them.
+  Pasting with the keyboard works as before. Anyone who allowed clipboard
+  access for the site can withdraw it in the browser's site settings.
 - **Weak signing secret accepted** (every release up to 0.46.3, high where
   such a secret is in use): `JWT_SECRET` could be of any length, and the value
   from the example configuration worked. Such a secret can be found offline

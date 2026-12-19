@@ -726,6 +726,18 @@ whole remedy and no data was changed by the weakness itself.
   images are accepted now, and a remote address stored earlier is no longer
   sent to anyone: such an account shows its initials until a new image is
   uploaded. _Affected:_ 0.8.6 to 0.46.3. _Severity:_ low.
+- **A preview of generated content could read the clipboard.** Previews were
+  offered the browser's permission to read the clipboard. A browser that keeps
+  that permission per site asks once, in the application's name. After one
+  "Allow", every later preview could read whatever was copied last once the
+  person clicked inside it, and send it away in the address of a window it
+  opened. Previews are no longer offered the permission, and the server
+  refuses it in its own response, so a page from an earlier release that is
+  still open in a tab cannot hand it over either. Pasting with the keyboard
+  works as before. _Affected:_ 0.11.0 to 0.46.3. _Severity:_ low; it needed an
+  earlier "Allow" and a click inside the preview. _Operators:_ upgrade. Anyone
+  who allowed clipboard access for the site can withdraw it in the browser's
+  site settings.
 
 ### Known limits
 
@@ -735,6 +747,11 @@ whole remedy and no data was changed by the weakness itself.
   that is still signed in at the provider passes it without anyone being
   asked. Register a passkey on such accounts: from then on the passkey is the
   only confirmation accepted.
+- A preview of generated content can open a new window after a click inside
+  it, at an address the content chooses, and that address can carry what the
+  content holds. This is what lets a link in a preview work. The browser
+  blocks such a window when nobody clicked. A preview has no access to the
+  session, the application's storage or its pages.
 
 ## Related Docs
 

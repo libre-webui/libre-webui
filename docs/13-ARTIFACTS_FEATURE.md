@@ -82,13 +82,24 @@ production. The sandbox host is fetched over the network instead, so it carries
 its own policy, and the preview frame it creates inherits that one.
 
 The artifact policy allows inline script and `eval`, because that is what an
-artifact is made of, and names no host but this application's own. An artifact
-can render and compute; it cannot fetch from a CDN, and it cannot call home.
+artifact is made of, and names no host at all. An artifact can render and
+compute; it cannot fetch from a CDN or send a request anywhere.
 
 The frame itself allows scripts, forms, modals, popups, pointer lock, and
 downloads, but never `allow-same-origin`, so an artifact runs on an opaque
-origin with no access to the application's cookies, storage, or DOM. Its
-feature policy allows clipboard access, fullscreen, and gamepad input.
+origin with no access to the application's cookies, storage, or DOM. It may
+write to the clipboard, go fullscreen, and read a gamepad.
+
+It may not read the clipboard. A browser that keeps that permission per site
+asks once, in the application's name, so allowing it for one preview would
+allow it for every later one. The frame is not offered the permission, and the
+sandbox host refuses it in its own response. Pasting with the keyboard needs no
+permission and works as before.
+
+Popups are what make a link inside a preview open in a new tab. They are also
+the one way out of the frame: after a click inside a preview, an artifact can
+open a window at an address it chooses, and the address can carry what the
+artifact holds. Without a click the browser blocks the window.
 
 ## The Artifact Runtime
 
