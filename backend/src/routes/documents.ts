@@ -24,6 +24,7 @@ import documentService, {
 import storageService from '../storage.js';
 import { ApiResponse } from '../types/index.js';
 import { createLogger } from '../utils/logger.js';
+import { UNTRUSTED_CONTENT_CSP } from '../utils/filenames.js';
 import { authenticate } from '../middleware/auth.js';
 import { fetchWebpageAsText } from '../utils/webpageFetcher.js';
 import { resolveDocumentFileType } from '../utils/documentExtraction.js';
@@ -553,6 +554,7 @@ router.get('/:documentId/source', async (req, res) => {
       'Content-Length': String(source.range?.length ?? source.descriptor.size),
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'private, no-store',
+      'Content-Security-Policy': UNTRUSTED_CONTENT_CSP,
       'X-Content-Type-Options': 'nosniff',
     });
     if (source.range) {

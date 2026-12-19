@@ -38,6 +38,7 @@ const { createMultipartUpload } = await import(
   dist('utils/multipartUpload.js')
 );
 const {
+  UNTRUSTED_CONTENT_CSP,
   boundFilenameBytes,
   contentDisposition,
   filenameStem,
@@ -218,6 +219,23 @@ test('Content-Disposition carries any filename without tripping Node header vali
     );
     const encoded = value.split("filename*=UTF-8''")[1];
     assert.equal(decodeURIComponent(encoded), name);
+  }
+});
+
+test('files chosen by an uploader are served in a sandbox', () => {
+  // Opened directly, a stored file must not run as a page of this site.
+  assert.equal(UNTRUSTED_CONTENT_CSP, "default-src 'none'; sandbox");
+  for (const file of ['documents.ts', 'channels.ts', 'notes.ts', 'media.ts']) {
+    const source = readFileSync(
+      path.join(repoRoot, 'backend', 'src', 'routes', file),
+      'utf8'
+    );
+    assert.match(
+      source,
+      /Content-Security-Policy['"]?\s*[:,]\s*UNTRUSTED_CONTENT_CSP/,
+      `${file} serves stored content with the sandbox policy`
+    );
+    assert.match(source, /X-Content-Type-Options/);
   }
 });
 

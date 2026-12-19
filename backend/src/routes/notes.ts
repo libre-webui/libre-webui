@@ -18,7 +18,10 @@
 import express from 'express';
 import multer from 'multer';
 import { createMultipartUpload } from '../utils/multipartUpload.js';
-import { contentDisposition } from '../utils/filenames.js';
+import {
+  UNTRUSTED_CONTENT_CSP,
+  contentDisposition,
+} from '../utils/filenames.js';
 import { ApiResponse } from '../types/index.js';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
 import type { AuthzActor } from '../services/authorizationService.js';
@@ -257,6 +260,7 @@ router.get(
         contentDisposition(attachment.filename)
       );
       res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Content-Security-Policy', UNTRUSTED_CONTENT_CSP);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       body.body.on('error', error => {
         logger.error('Attachment stream failed:', error);

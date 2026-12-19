@@ -112,3 +112,11 @@ export const filenameStem = (
     .replace(separator === '_' ? /^_+|_+$/g : /^-+|-+$/g, '');
   return stem || fallback;
 };
+
+/**
+ * Content-Security-Policy for a response whose bytes and type were chosen by
+ * whoever uploaded the file. Opened directly in a browser, such a file would
+ * otherwise run as a page of this site, with the visitor's session. The
+ * sandbox gives it an origin of its own and no script, plugins or requests.
+ */
+export const UNTRUSTED_CONTENT_CSP = "default-src 'none'; sandbox";

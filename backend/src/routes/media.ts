@@ -28,6 +28,7 @@ import {
 } from '../services/pluginTTSService.js';
 import type { GeneratedMediaKind } from '../types/index.js';
 import { createLogger } from '../utils/logger.js';
+import { UNTRUSTED_CONTENT_CSP } from '../utils/filenames.js';
 import {
   IMAGE_EDIT_GLOBAL_MAX_IMAGE_BYTES,
   IMAGE_EDIT_GLOBAL_MAX_REFERENCE_IMAGES,
@@ -1222,7 +1223,7 @@ router.get(
         ),
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'private, max-age=300',
-        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Content-Security-Policy': UNTRUSTED_CONTENT_CSP,
         'X-Content-Type-Options': 'nosniff',
       });
       if (opened.content.range) {

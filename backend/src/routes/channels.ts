@@ -25,7 +25,10 @@
 import express from 'express';
 import multer from 'multer';
 import { createMultipartUpload } from '../utils/multipartUpload.js';
-import { contentDisposition } from '../utils/filenames.js';
+import {
+  UNTRUSTED_CONTENT_CSP,
+  contentDisposition,
+} from '../utils/filenames.js';
 import rateLimit from '../middleware/sharedRateLimit.js';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
 import { MAX_CHANNEL_ATTACHMENT_BYTES } from '../utils/resourceLimits.js';
@@ -340,6 +343,7 @@ router.get(
         'Content-Length': String(attachment.size),
         'Content-Disposition': contentDisposition(attachment.filename),
         'Cache-Control': 'private, no-store',
+        'Content-Security-Policy': UNTRUSTED_CONTENT_CSP,
         'X-Content-Type-Options': 'nosniff',
       });
       body.body.on('error', () => res.destroy());
