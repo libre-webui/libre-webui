@@ -377,6 +377,13 @@ The action that was refused then goes through without being repeated by hand.
 Five failed confirmations end the session, and each account is limited to ten
 attempts in fifteen minutes across all replicas.
 
+A client that signs in with a token confirms the same way: it sends the
+password, and the code where the account needs one, to
+`POST /api/auth/identity-confirmation` and repeats the action. A refused
+confirmation is a `401` without a code and leaves the session in place. A
+`401` that carries a code, such as `SESSION_ENDED` after the fifth failure,
+means the session is over.
+
 The window is five minutes by default. Administrators change it, from one
 minute to one hour, or switch the requirement off, under **Settings → User
 Management → Security**. Changing the policy itself requires a confirmation.
@@ -390,9 +397,13 @@ another key, whatever its scopes. A key with the `admin` scope can manage
 users: it was created behind the confirmation itself and exists for that
 purpose.
 
-The native macOS client does not show the confirmation dialog yet. Its user
-administration works within the window after signing in; later it reports
-the refusal, and the action can be completed from the web interface.
+The native macOS client asks for the account password, and for the
+authenticator code where the account has one, then repeats the action. An
+account that confirms with a passkey or through its sign-in provider completes
+the action from the web interface, because the native client can present
+neither. Releases of that client up to 0.21.1 predate the step: their user
+administration works within the window after signing in, and later they
+report the refusal.
 
 ## Two-Factor Authentication and Passkeys
 
