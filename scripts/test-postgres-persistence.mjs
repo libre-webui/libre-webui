@@ -230,6 +230,63 @@ assert.match(
   /ALTER TABLE auth_sessions\s+ADD COLUMN reauthenticated_at bigint,\s+ADD COLUMN binding_key text,\s+ADD COLUMN token_generation integer NOT NULL DEFAULT 0,\s+ADD COLUMN rotated_at bigint;/
 );
 
+test('the schema inspector reads every registered migration without a database', async () => {
+  // Against an empty database the inspector must still build its expected
+  // model from every migration and report what is missing. A migration it
+  // cannot read would stop every PostgreSQL start after the migration ran.
+  const emptyDatabase = {
+    query: async sql => ({
+      rows: /current_schema\(\)/.test(sql) ? [{ schema_name: 'public' }] : [],
+    }),
+  };
+  const inspection = await inspectPostgresSchema(
+    emptyDatabase,
+    POSTGRES_MIGRATIONS
+  );
+  assert.equal(inspection.compatible, false);
+  // One statement that adds several columns adds exactly those columns.
+  for (const column of [
+    'reauthenticated_at',
+    'binding_key',
+    'token_generation',
+    'rotated_at',
+  ]) {
+    assert.ok(
+      inspection.problems.includes(`missing column auth_sessions.${column}`),
+      `auth_sessions.${column} is part of the expected schema`
+    );
+  }
+  assert.deepEqual(
+    inspection.problems.filter(problem =>
+      /^missing column \w+\.(?:add|column|alter)$/.test(problem)
+    ),
+    []
+  );
+
+  const reads = sql =>
+    inspectPostgresSchema(emptyDatabase, [
+      ...POSTGRES_MIGRATIONS,
+      { ...POSTGRES_MIGRATIONS.at(-1), version: 32, sql },
+    ]);
+  // Anything other than plain ADD COLUMN actions is refused, never guessed.
+  await assert.rejects(
+    reads('ALTER TABLE users ADD COLUMN a text, DROP COLUMN email;'),
+    /Unsupported PostgreSQL ALTER COLUMN in users/
+  );
+  await assert.rejects(
+    reads(
+      'ALTER TABLE users ADD COLUMN a text, ADD COLUMN IF NOT EXISTS b text;'
+    ),
+    /Unsupported PostgreSQL ALTER COLUMN in users/
+  );
+  const several = await reads(
+    "ALTER TABLE users ADD COLUMN a text NOT NULL DEFAULT 'x,y', ADD COLUMN b numeric(10, 2);"
+  );
+  for (const column of ['a', 'b']) {
+    assert.ok(several.problems.includes(`missing column users.${column}`));
+  }
+});
+
 test('PostgreSQL event replay applies stream and subject filters before its limit', async () => {
   let observed;
   const repository = new PostgresDurableJobRepository({

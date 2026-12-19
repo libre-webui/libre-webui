@@ -557,13 +557,23 @@ const expectedStructure = (
     // after parsing CREATE TABLE statements; otherwise exact inspection would
     // silently treat additive columns and replacement constraints as drift.
     for (const match of sql.matchAll(
-      /alter\s+table\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+add\s+column\s+(?!if\s+not\s+exists)([a-zA-Z_][a-zA-Z0-9_]*)\s+([^;]+);/gi
+      /alter\s+table\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+(add\s+column\s+(?!if\s+not\s+exists)[^;]+);/gi
     )) {
       const table = normalize(match[1]!);
-      const before = structure.columns.length;
-      parseTableDefinition(table, `${match[2]} ${match[3]}`, structure);
-      if (structure.columns.length !== before + 1) {
-        throw new Error(`Unsupported PostgreSQL ALTER COLUMN in ${table}`);
+      // One statement may add several columns, each with its own ADD COLUMN.
+      // Every action must be exactly that and yield exactly one column;
+      // anything else is refused instead of being guessed at.
+      for (const action of splitTopLevel(match[2]!)) {
+        const added = action.match(
+          /^add\s+column\s+(?!if\s+not\s+exists)([a-zA-Z_][a-zA-Z0-9_]*)\s+([\s\S]+)$/i
+        );
+        const before = structure.columns.length;
+        if (added) {
+          parseTableDefinition(table, `${added[1]} ${added[2]}`, structure);
+        }
+        if (!added || structure.columns.length !== before + 1) {
+          throw new Error(`Unsupported PostgreSQL ALTER COLUMN in ${table}`);
+        }
       }
     }
     for (const match of sql.matchAll(
