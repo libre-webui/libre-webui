@@ -33,7 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sign-in, so an account that uses them and has a passkey confirms with the
   passkey. The refused action then goes through by itself.
   Administrators set the window, five minutes by default, under Settings →
-  User Management → Security.
+  User Management → Security. A script that manages users with a session
+  token is refused once its sign-in is older than the window: have it send
+  the password to `POST /api/auth/identity-confirmation` first, or give it an
+  API key with the `admin` scope, which needs no confirmation.
 - **API keys expire**: a new key lasts 90 days unless given another lifetime,
   and at most 365 days (`API_TOKEN_DEFAULT_TTL_DAYS`,
   `API_TOKEN_MAX_TTL_DAYS`). Keys created earlier without an expiry keep
