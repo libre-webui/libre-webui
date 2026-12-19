@@ -348,6 +348,18 @@ test(
     });
     const adminToken = signup.data.token;
     assert.equal(signup.data.user.role, 'admin');
+    // Changing who can sign in needs a recent proof of identity, and this
+    // drill outlives the confirmation window. It confirms the way any client
+    // holding a session token does. The proof is kept with the session in the
+    // shared database, so whichever replica answers next honours it.
+    const confirmAdministrator = async () => {
+      const confirmation = await request('/api/auth/identity-confirmation', {
+        token: adminToken,
+        method: 'POST',
+        body: { password: adminPassword },
+      });
+      assert.equal(confirmation.data.confirmed, true);
+    };
 
     // The gateway re-resolves the replica set every few seconds and restarts
     // its round-robin cursor when it does, so two back-to-back requests can
@@ -1399,6 +1411,7 @@ test(
     );
 
     const userPassword = 'Libre-Team-User!2026';
+    await confirmAdministrator();
     const createdUser = await request('/api/users', {
       token: adminToken,
       method: 'POST',
@@ -1679,6 +1692,7 @@ test(
 
     // Keep Redis available for the authorized deletion transaction, but make
     // physical S3 cleanup fail so the owner job must durably retry.
+    await confirmAdministrator();
     command(['stop', 'minio']);
     await request(`/api/users/${userId}`, {
       token: adminToken,
