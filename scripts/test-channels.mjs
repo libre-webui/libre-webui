@@ -105,7 +105,7 @@ const [
 const database = getDatabase();
 const now = Date.now();
 const tokens = new Map();
-const createUser = id => {
+const createUser = async id => {
   database
     .prepare(
       `INSERT INTO users
@@ -116,23 +116,26 @@ const createUser = id => {
     .run(id, id, now, now);
   tokens.set(
     id,
-    authService.generateToken({
-      id,
-      username: id,
-      email: null,
-      role: 'user',
-      status: 'active',
-      avatar: null,
-      createdAt: new Date(now).toISOString(),
-      updatedAt: new Date(now).toISOString(),
-    })
+    await authService.issueSession(
+      {
+        id,
+        username: id,
+        email: null,
+        role: 'user',
+        status: 'active',
+        avatar: null,
+        createdAt: new Date(now).toISOString(),
+        updatedAt: new Date(now).toISOString(),
+      },
+      { kind: 'password' }
+    )
   );
 };
 
 const ALICE = 'channel-alice';
 const BOB = 'channel-bob';
 const CAROL = 'channel-carol';
-for (const id of [ALICE, BOB, CAROL]) createUser(id);
+for (const id of [ALICE, BOB, CAROL]) await createUser(id);
 const alice = { userId: ALICE };
 const bob = { userId: BOB };
 const carol = { userId: CAROL };

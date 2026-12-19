@@ -9,7 +9,7 @@ const authRoute = fs.readFileSync(
   'utf8'
 );
 const loginStart = authRoute.indexOf("router.post('/login'");
-const loginEnd = authRoute.indexOf('/**\n * Logout endpoint', loginStart);
+const loginEnd = authRoute.indexOf('/** Finish a sign-in:', loginStart);
 const loginRoute = authRoute.slice(loginStart, loginEnd);
 
 const modulePath = pathToFileURL(

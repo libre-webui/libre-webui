@@ -83,7 +83,7 @@ test('the authenticated preferences write accepts a base64-encoded 10 MiB wallpa
     password: 'Wallpaper-Test-Password-123',
     role: 'user',
   });
-  const token = authService.generateToken(user);
+  const token = await authService.issueSession(user, { kind: 'password' });
   const imageUrl = `data:image/png;base64,${Buffer.alloc(10 * 1024 * 1024, 0xa5).toString('base64')}`;
   const body = JSON.stringify({
     backgroundSettings: {

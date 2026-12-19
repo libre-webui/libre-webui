@@ -70,6 +70,12 @@ const callAuthenticate = token =>
         this.statusCode = code;
         return this;
       },
+      set() {
+        return this;
+      },
+      clearCookie() {
+        return this;
+      },
       json(body) {
         resolve({ status: this.statusCode, body });
       },
@@ -105,7 +111,10 @@ test('TOTP verification accepts the skew window and nothing beyond it', () => {
   const secret = totp.generateTotpSecret();
   const now = 1_700_000_000_000;
   const step = totp.currentTotpStep(now);
-  assert.equal(totp.verifyTotpCode(secret, totp.totpCodeForStep(secret, step), now), step);
+  assert.equal(
+    totp.verifyTotpCode(secret, totp.totpCodeForStep(secret, step), now),
+    step
+  );
   assert.equal(
     totp.verifyTotpCode(secret, totp.totpCodeForStep(secret, step - 1), now),
     step - 1
@@ -364,7 +373,10 @@ const buildAssertion = (challenge, { origin = ORIGIN, signCount = 1 } = {}) => {
   const clientDataJson = clientData('webauthn.get', challenge, origin);
   const signature = cryptoSign(
     'sha256',
-    Buffer.concat([authData, createHash('sha256').update(clientDataJson).digest()]),
+    Buffer.concat([
+      authData,
+      createHash('sha256').update(clientDataJson).digest(),
+    ]),
     { key: keyPair.privateKey, dsaEncoding: 'der' }
   );
   return {
@@ -557,15 +569,16 @@ test('malformed authenticator payloads fail closed', () => {
   assert.throws(() => webauthnUtils.decodeCbor(Buffer.from([0x5b])), {
     name: 'Error',
   });
-  assert.throws(() =>
-    webauthnUtils.parseAuthenticatorData(Buffer.alloc(10))
-  );
+  assert.throws(() => webauthnUtils.parseAuthenticatorData(Buffer.alloc(10)));
   assert.equal(
     webauthnUtils.originMatchesRpId('https://app.example.com', 'example.com'),
     true
   );
   assert.equal(
-    webauthnUtils.originMatchesRpId('https://example.com.evil.io', 'example.com'),
+    webauthnUtils.originMatchesRpId(
+      'https://example.com.evil.io',
+      'example.com'
+    ),
     false
   );
 });

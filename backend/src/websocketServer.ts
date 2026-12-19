@@ -54,6 +54,7 @@ import {
   ensureSessionRevocationSubscription,
   getValidSession,
   registerSessionRevocationListener,
+  touchSessionThrottled,
 } from './services/authSessionService.js';
 import {
   sendAssistantChunk,
@@ -153,20 +154,35 @@ function positiveInteger(value: string | undefined, fallback: number): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+/**
+ * Whether a browser page at `origin` may open a WebSocket here. A client that
+ * sends no Origin is not a browser page and is judged by its ticket alone. A
+ * page must be served by this very host, or by an origin the operator named;
+ * with nothing configured the answer is "this host only", never "anyone".
+ */
 export const isAllowedWebSocketOrigin = (
   origin: string | undefined,
-  configuredOrigins = [process.env.CORS_ORIGIN, process.env.BASE_URL]
+  configuredOrigins = [process.env.CORS_ORIGIN, process.env.BASE_URL],
+  requestHost?: string
 ): boolean => {
   if (!origin) return true;
   let requestOrigin: string;
   let requestHostname: string;
+  let originHost: string;
   try {
     const requestUrl = new URL(origin);
     requestOrigin = requestUrl.origin;
     requestHostname = requestUrl.hostname;
+    originHost = requestUrl.host;
   } catch {
     return false;
   }
+  const sameHost =
+    typeof requestHost === 'string' &&
+    requestHost.trim() !== '' &&
+    originHost.toLowerCase() === requestHost.trim().toLowerCase() &&
+    (requestOrigin.startsWith('http://') ||
+      requestOrigin.startsWith('https://'));
 
   const allowed = configuredOrigins
     .flatMap(value => value?.split(',') || [])
@@ -190,9 +206,7 @@ export const isAllowedWebSocketOrigin = (
         requestHostname
       ));
   return (
-    allowed.length === 0 ||
-    allowed.includes(requestOrigin) ||
-    developmentNetworkOrigin
+    sameHost || allowed.includes(requestOrigin) || developmentNetworkOrigin
   );
 };
 
@@ -346,9 +360,15 @@ export function registerWebSocketServer(
           ws.close(1008, 'Session expired or account unavailable');
           return;
         }
-        if (sessionId && !(await getValidSession(sessionId))) {
-          ws.close(1008, 'Session revoked');
-          return;
+        if (sessionId) {
+          const session = await getValidSession(sessionId);
+          if (!session) {
+            ws.close(1008, 'Session revoked');
+            return;
+          }
+          // A message is use of the session: it moves the idle deadline, so
+          // a long conversation over the socket is not cut off mid-way.
+          await touchSessionThrottled(session);
         }
 
         const message = JSON.parse(data.toString());
@@ -1263,7 +1283,13 @@ export function registerWebSocketServer(
       return;
     }
     if (pathname === WORK_TERMINAL_WS_PATH) {
-      if (!isAllowedWebSocketOrigin(request.headers.origin)) {
+      if (
+        !isAllowedWebSocketOrigin(
+          request.headers.origin,
+          undefined,
+          request.headers.host
+        )
+      ) {
         rejectUpgrade(socket, 403, 'WebSocket origin is not allowed');
         return;
       }
@@ -1273,7 +1299,13 @@ export function registerWebSocketServer(
       return;
     }
     if (pathname === WORK_SCREEN_WS_PATH || pathname === WORK_AUDIO_WS_PATH) {
-      if (!isAllowedWebSocketOrigin(request.headers.origin)) {
+      if (
+        !isAllowedWebSocketOrigin(
+          request.headers.origin,
+          undefined,
+          request.headers.host
+        )
+      ) {
         rejectUpgrade(socket, 403, 'WebSocket origin is not allowed');
         return;
       }
@@ -1281,7 +1313,13 @@ export function registerWebSocketServer(
       return;
     }
     if (pathname === '/ws') {
-      if (!isAllowedWebSocketOrigin(request.headers.origin)) {
+      if (
+        !isAllowedWebSocketOrigin(
+          request.headers.origin,
+          undefined,
+          request.headers.host
+        )
+      ) {
         rejectUpgrade(socket, 403, 'WebSocket origin is not allowed');
         return;
       }

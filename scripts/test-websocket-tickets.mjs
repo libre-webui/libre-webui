@@ -78,7 +78,9 @@ database
   )
   .run(user.id, user.username, user.role, now, now);
 
-const durableSessionCanary = authService.generateToken(user);
+const durableSessionCanary = await authService.issueSession(user, {
+  kind: 'password',
+});
 const requestLog = [];
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -476,20 +478,14 @@ test('development accepts local network WebSocket origins without widening produ
   const previousNodeEnv = process.env.NODE_ENV;
   try {
     process.env.NODE_ENV = 'development';
-    assert.equal(
-      isAllowedWebSocketOrigin('http://192.168.1.20:8080'),
-      true
-    );
+    assert.equal(isAllowedWebSocketOrigin('http://192.168.1.20:8080'), true);
     assert.equal(
       isAllowedWebSocketOrigin('http://localhost.evil.example:8080'),
       false
     );
 
     process.env.NODE_ENV = 'production';
-    assert.equal(
-      isAllowedWebSocketOrigin('http://192.168.1.20:8080'),
-      false
-    );
+    assert.equal(isAllowedWebSocketOrigin('http://192.168.1.20:8080'), false);
   } finally {
     if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousNodeEnv;

@@ -39,10 +39,7 @@ import {
   generateTotpSecret,
   verifyTotpCode,
 } from '../utils/totp.js';
-import { createLogger } from '../utils/logger.js';
 import type { StoredMfaRecoveryCodeRecord } from '../persistence/securityTypes.js';
-
-const logger = createLogger('services:mfa');
 
 const mfaRepository = () =>
   getPersistence(encryptionService).repositories.security.mfa;
@@ -94,17 +91,15 @@ const parseMode = (value: string | null | undefined): MfaRequiredMode | null =>
 export const mfaRequiredModeLockedByEnv = (): boolean =>
   parseMode(process.env.MFA_REQUIRED_MODE) !== null;
 
+/**
+ * The instance policy. A saved policy that cannot be read is an error for the
+ * caller, never "optional": a storage fault must not let a sign-in skip a
+ * second factor the instance requires.
+ */
 export const getMfaRequiredMode = async (): Promise<MfaRequiredMode> => {
   const pinned = parseMode(process.env.MFA_REQUIRED_MODE);
   if (pinned) return pinned;
-  try {
-    return parseMode(await getSystemSetting('mfa_required_mode')) ?? 'optional';
-  } catch (error) {
-    logger.warn('Failed to read MFA policy; defaulting to optional', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return 'optional';
-  }
+  return parseMode(await getSystemSetting('mfa_required_mode')) ?? 'optional';
 };
 
 export const setMfaRequiredMode = async (

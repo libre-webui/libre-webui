@@ -23,10 +23,11 @@ const importBuilt = file =>
   import(pathToFileURL(path.resolve('backend/dist', file)).href);
 const [
   { authService },
-  { authenticate, requireAdmin },
+  { authenticate, optionalAuth, requireAdmin },
   tokens,
   { getPersistence },
   { encryptionService },
+  coordination,
   database,
 ] = await Promise.all([
   importBuilt('services/authService.js'),
@@ -34,8 +35,12 @@ const [
   importBuilt('services/apiTokenService.js'),
   importBuilt('persistence/index.js'),
   importBuilt('services/encryptionService.js'),
+  importBuilt('platform/coordination/service.js'),
   importBuilt('db.js'),
 ]);
+// The per-key rate limit is counted by the coordinator and refuses requests
+// when it cannot be reached, so the tests run with one, as the server does.
+await coordination.initializeCoordinator();
 
 const callMiddleware = (middleware, req) =>
   new Promise(resolve => {
@@ -43,6 +48,12 @@ const callMiddleware = (middleware, req) =>
       statusCode: 200,
       status(code) {
         this.statusCode = code;
+        return this;
+      },
+      set() {
+        return this;
+      },
+      clearCookie() {
         return this;
       },
       json(body) {
@@ -63,7 +74,8 @@ const tokenRepo = () =>
 
 let admin;
 
-test.after(() => {
+test.after(async () => {
+  await coordination.closeCoordinator();
   database.closeDatabase();
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
@@ -236,4 +248,64 @@ test('toPublicToken never exposes the token hash', async () => {
     assert.equal(projected.tokenPrefix, row.token_prefix);
     assert.ok(Array.isArray(projected.scopes));
   }
+});
+
+test('optional authentication never honours a key that would be refused', async () => {
+  const created = await tokens.createApiToken(admin.id, {
+    name: 'optional-auth-probe',
+    scopes: ['notes'],
+  });
+  const run = requestPath =>
+    callMiddleware(optionalAuth, {
+      headers: { authorization: `Bearer ${created.token}` },
+      originalUrl: requestPath,
+    });
+
+  // On a path its scopes cover, the key identifies the caller.
+  const covered = await run('/api/notes');
+  assert.equal(covered.req.user?.userId, admin.id);
+  assert.equal(covered.req.auth?.kind, 'api-token');
+
+  // On a path they do not cover, the request is anonymous: the key is not
+  // quietly accepted without its scope check.
+  for (const requestPath of ['/api/chat/sessions', '/api/auth/tokens']) {
+    const uncovered = await run(requestPath);
+    assert.equal(uncovered.status, 200, 'optional auth never blocks');
+    assert.equal(uncovered.req.user, undefined, requestPath);
+    assert.equal(uncovered.req.auth, undefined, requestPath);
+  }
+
+  const revoked = await tokens.revokeApiToken(created.record.id);
+  assert.equal(revoked, true);
+  const afterRevocation = await run('/api/notes');
+  assert.equal(afterRevocation.req.user, undefined);
+});
+
+test('a key is refused when its rate limit cannot be counted', async () => {
+  const created = await tokens.createApiToken(admin.id, {
+    name: 'rate-limit-probe',
+    scopes: ['chat'],
+  });
+  assert.equal(
+    (await callAuthenticate(created.token, '/api/chat/sessions')).status,
+    200
+  );
+
+  await coordination.closeCoordinator();
+  try {
+    await assert.rejects(
+      tokens.consumeApiTokenRateLimit(created.record.id),
+      /rate limiting is unavailable/
+    );
+    const outcome = await callAuthenticate(created.token, '/api/chat/sessions');
+    assert.equal(outcome.status, 503, 'an uncounted request is not admitted');
+    assert.equal(outcome.body.code, 'AUTH_UNAVAILABLE');
+    assert.equal(outcome.req.user, undefined);
+  } finally {
+    await coordination.initializeCoordinator();
+  }
+  assert.equal(
+    (await callAuthenticate(created.token, '/api/chat/sessions')).status,
+    200
+  );
 });

@@ -204,7 +204,8 @@ export class OidcOAuthService {
   async getAuthUrl(
     state: string,
     nonce: string,
-    codeChallenge: string
+    codeChallenge: string,
+    options: { forceLogin?: boolean } = {}
   ): Promise<string> {
     const discovery = await this.discover();
     const params = new URLSearchParams({
@@ -217,7 +218,33 @@ export class OidcOAuthService {
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
     });
+    if (options.forceLogin) {
+      // Ask the provider to authenticate the person again rather than reuse
+      // its own session, and to say when it did (`auth_time`).
+      params.set('prompt', 'login');
+      params.set('max_age', '0');
+    }
     return `${discovery.authorization_endpoint}?${params.toString()}`;
+  }
+
+  /**
+   * When the person authenticated at the provider, if the verified ID token
+   * says it happened within `windowSeconds`. Returns epoch milliseconds, or
+   * null when the token carries no `auth_time`, an old one, or one from the
+   * future: only a provider's own statement makes a sign-in an identity
+   * proof.
+   */
+  freshAuthenticationTime(
+    claims: OidcClaims,
+    windowSeconds: number,
+    now = Date.now()
+  ): number | null {
+    const authTime = claims.auth_time;
+    if (typeof authTime !== 'number' || !Number.isFinite(authTime)) return null;
+    const authenticatedAt = authTime * 1000;
+    if (authenticatedAt - now > 60_000) return null;
+    if (now - authenticatedAt > windowSeconds * 1000) return null;
+    return Math.min(authenticatedAt, now);
   }
 
   async exchangeCode(

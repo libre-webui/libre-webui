@@ -24,11 +24,10 @@
  * coordinator topic is an advisory fan-out that lets other replicas and live
  * WebSocket connections react immediately.
  *
- * Tokens issued before this feature carry no `sid`. They stay valid until
- * expiry unless the user (or an administrator) revokes all sessions, which
- * also records a per-user invalid-before timestamp that rejects any token
- * minted earlier — so "sign out everywhere" is complete even for legacy
- * tokens.
+ * A token without a `sid` is not a session token and is never accepted. A
+ * session ends at the earlier of two deadlines, both enforced by the query
+ * that reads the row: an absolute one fixed at sign-in, and an idle one that
+ * moves forward each time the session is used.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -40,7 +39,6 @@ import { getInitializedCoordinator } from '../platform/coordination/service.js';
 import { getPersistence } from '../persistence/index.js';
 import type { StoredAuthSessionRecord } from '../persistence/index.js';
 import { encryptionService } from './encryptionService.js';
-import { getSystemSetting, setSystemSetting } from './systemSettingsService.js';
 import { createLogger } from '../utils/logger.js';
 
 const logger = createLogger('services:auth-sessions');
@@ -60,11 +58,136 @@ export interface SessionIssueMetadata {
 }
 
 const LAST_SEEN_THROTTLE_MS = 60_000;
+
+const DEFAULT_IDLE_TIMEOUT_MS = 3 * 24 * 60 * 60 * 1000;
+const MINIMUM_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+const IDLE_TIMEOUT_UNIT_MS: Record<string, number> = {
+  s: 1000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+  w: 604_800_000,
+};
+
+/**
+ * How long a session may go unused before it stops authenticating.
+ * `SESSION_IDLE_TIMEOUT` takes a duration such as `30m`, `8h` or `3d`, or
+ * `off`. A value that cannot be read stops the process: a typo must never
+ * quietly switch the limit off.
+ */
+export const parseSessionIdleTimeout = (
+  value = process.env.SESSION_IDLE_TIMEOUT
+): number | null => {
+  const normalized = value?.trim().toLowerCase();
+  if (!normalized) return DEFAULT_IDLE_TIMEOUT_MS;
+  if (normalized === 'off') return null;
+  const match = /^(\d+)(s|m|h|d|w)$/.exec(normalized);
+  if (!match) {
+    throw new Error(
+      `SESSION_IDLE_TIMEOUT must be a duration such as 30m, 8h or 3d, or "off"; got "${value}"`
+    );
+  }
+  const unitMs = IDLE_TIMEOUT_UNIT_MS[match[2]];
+  const timeout = Number.parseInt(match[1], 10) * unitMs;
+  if (!Number.isSafeInteger(timeout) || timeout < MINIMUM_IDLE_TIMEOUT_MS) {
+    throw new Error('SESSION_IDLE_TIMEOUT must be at least 5m');
+  }
+  return timeout;
+};
+
+const SESSION_IDLE_TIMEOUT_MS = parseSessionIdleTimeout();
+
+/** The configured idle limit in milliseconds, or null when it is off. */
+export const sessionIdleTimeoutMs = (): number | null =>
+  SESSION_IDLE_TIMEOUT_MS;
+
+const sessionIdleCutoff = (now: number): number | null =>
+  SESSION_IDLE_TIMEOUT_MS === null ? null : now - SESSION_IDLE_TIMEOUT_MS;
+
+export type SessionBindingMode = 'required' | 'preferred' | 'off';
+
+/**
+ * Whether browser sessions are tied to a key held by the browser.
+ * `preferred` binds every browser that can hold a key, `required` also ends
+ * a browser session that has not bound one shortly after sign-in, and `off`
+ * never binds. An unreadable value stops the process.
+ */
+export const parseSessionBindingMode = (
+  value = process.env.SESSION_BINDING
+): SessionBindingMode => {
+  const normalized = value?.trim().toLowerCase();
+  if (!normalized) return 'preferred';
+  if (
+    normalized === 'required' ||
+    normalized === 'preferred' ||
+    normalized === 'off'
+  ) {
+    return normalized;
+  }
+  throw new Error(
+    `SESSION_BINDING must be "required", "preferred" or "off"; got "${value}"`
+  );
+};
+
+/**
+ * Whether a session token may be presented in an Authorization header.
+ * Native clients need it; an instance used only from browsers can switch it
+ * off so a session can never be used outside the browser that holds its
+ * cookie. API keys are not affected. An unreadable value stops the process.
+ */
+export const parseBearerSessionMode = (
+  value = process.env.SESSION_BEARER_MODE
+): boolean => {
+  const normalized = value?.trim().toLowerCase();
+  if (!normalized || normalized === 'on') return true;
+  if (normalized === 'off') return false;
+  throw new Error(`SESSION_BEARER_MODE must be "on" or "off"; got "${value}"`);
+};
+
+const SESSION_BINDING_MODE = parseSessionBindingMode();
+const BEARER_SESSIONS_ENABLED = parseBearerSessionMode();
+
+export const sessionBindingMode = (): SessionBindingMode =>
+  SESSION_BINDING_MODE;
+export const bearerSessionsEnabled = (): boolean => BEARER_SESSIONS_ENABLED;
+
+/**
+ * After a credential is renewed, the one it replaced keeps working for this
+ * long, so requests already on their way are not refused.
+ */
+export const SESSION_ROTATION_GRACE_MS = 60_000;
+
+/**
+ * With SESSION_BINDING=required, how long a browser session may run before it
+ * has bound its key.
+ */
+export const UNBOUND_SESSION_GRACE_MS = 2 * 60_000;
+
+export type CredentialGeneration = 'current' | 'previous' | 'stale';
+
+/**
+ * Where a cookie credential stands against its session. `previous` is the
+ * credential replaced by the last renewal; whether it is still acceptable
+ * depends on who asks, so the caller decides.
+ */
+export const classifyCredentialGeneration = (
+  session: Pick<StoredAuthSessionRecord, 'token_generation'>,
+  generation: number
+): CredentialGeneration => {
+  if (generation === session.token_generation) return 'current';
+  if (generation === session.token_generation - 1) return 'previous';
+  return 'stale';
+};
+
+/** True while the credential replaced by the last renewal is still accepted. */
+export const withinRotationGrace = (
+  session: Pick<StoredAuthSessionRecord, 'rotated_at'>,
+  now = Date.now()
+): boolean =>
+  session.rotated_at !== null &&
+  now - session.rotated_at <= SESSION_ROTATION_GRACE_MS;
 const PURGE_EVERY_N_READS = 1_000;
 let readsSincePurge = 0;
-
-const invalidBeforeKey = (userId: string): string =>
-  `auth_token_invalid_before:${userId}`;
 
 type SessionRevocationListener = (event: SessionRevocationEvent) => void;
 
@@ -162,10 +285,20 @@ const purgeOpportunistically = async (): Promise<void> => {
   }
 };
 
+export interface SessionCreationOptions {
+  /** When the person signed in, if this row continues an earlier session. */
+  createdAt?: number;
+  /** A fresh identity proof attested at sign-in (an OIDC `auth_time`). */
+  reauthenticatedAt?: number | null;
+  /** When this row's first credential was issued, if not at sign-in. */
+  credentialsIssuedAt?: number | null;
+}
+
 export const createAuthSession = async (
   userId: string,
   metadata: SessionIssueMetadata,
-  expiresAt: number
+  expiresAt: number,
+  options: SessionCreationOptions = {}
 ): Promise<StoredAuthSessionRecord> => {
   const now = Date.now();
   const record: StoredAuthSessionRecord = {
@@ -174,11 +307,15 @@ export const createAuthSession = async (
     kind: metadata.kind,
     ip_hash: null,
     user_agent: metadata.userAgent?.slice(0, 256) ?? null,
-    created_at: now,
+    created_at: Math.min(options.createdAt ?? now, now),
     last_seen_at: now,
     expires_at: expiresAt,
     revoked_at: null,
     revoked_by: null,
+    reauthenticated_at: options.reauthenticatedAt ?? null,
+    binding_key: null,
+    token_generation: 0,
+    rotated_at: options.credentialsIssuedAt ?? null,
   };
   if (metadata.ip) {
     const { hashClientIp } = await import('./securityAuditService.js');
@@ -188,27 +325,80 @@ export const createAuthSession = async (
   return record;
 };
 
-/** A session usable for authentication right now, or null. */
+/**
+ * A session usable for authentication right now, or null. The absolute and
+ * idle deadlines are enforced by the query itself, never by this process's
+ * view of a row it read earlier.
+ */
 export const getValidSession = async (
   sessionId: string
 ): Promise<StoredAuthSessionRecord | null> => {
-  const record = await security().authSessions.findById(sessionId);
+  const now = Date.now();
+  const record = await security().authSessions.findUsable(
+    sessionId,
+    now,
+    sessionIdleCutoff(now)
+  );
   await purgeOpportunistically();
-  if (!record) return null;
-  if (record.revoked_at !== null) return null;
-  if (record.expires_at <= Date.now()) return null;
   return record;
 };
 
+/**
+ * Record that the session was used, which moves its idle deadline. Written at
+ * most once a minute per session. The write carries the same conditions as
+ * the read, so it can never revive a session that has ended.
+ */
 export const touchSessionThrottled = async (
   record: StoredAuthSessionRecord
 ): Promise<void> => {
   const now = Date.now();
   if (now - record.last_seen_at < LAST_SEEN_THROTTLE_MS) return;
   await security()
-    .authSessions.touch(record.id, now)
+    .authSessions.touch(record.id, now, sessionIdleCutoff(now))
     .catch(() => undefined);
 };
+
+export type SessionEndReason = 'revoked' | 'expired' | 'idle';
+
+/** Why a stored session no longer authenticates, or null while it does. */
+export const sessionEndReason = (
+  record: Pick<
+    StoredAuthSessionRecord,
+    'revoked_at' | 'expires_at' | 'last_seen_at'
+  >,
+  now = Date.now()
+): SessionEndReason | null => {
+  if (record.revoked_at !== null) return 'revoked';
+  if (record.expires_at <= now) return 'expired';
+  const cutoff = sessionIdleCutoff(now);
+  if (cutoff !== null && record.last_seen_at <= cutoff) return 'idle';
+  return null;
+};
+
+/**
+ * Tie a session to the browser's public key. Succeeds once per session: a
+ * session that already has a key keeps it. Binding also retires the
+ * credential issued before it, so a copy taken earlier stops working.
+ */
+export const bindSessionKey = (
+  sessionId: string,
+  bindingKey: string
+): Promise<boolean> =>
+  security().authSessions.bindKey(sessionId, bindingKey, Date.now());
+
+/**
+ * Move a session to its next credential generation. Compare-and-swap: of two
+ * renewals racing from the same generation, exactly one advances it.
+ */
+export const advanceSessionGeneration = (
+  sessionId: string,
+  expectedGeneration: number
+): Promise<boolean> =>
+  security().authSessions.advanceGeneration(
+    sessionId,
+    expectedGeneration,
+    Date.now()
+  );
 
 export const listSessionsForUser = (
   userId: string
@@ -235,11 +425,7 @@ export const revokeAuthSession = async (
   return revoked;
 };
 
-/**
- * Revoke every session for a user (optionally sparing the current one).
- * Also stamps the invalid-before epoch so legacy tokens without a session
- * id are rejected too.
- */
+/** Revoke every session for a user (optionally sparing the current one). */
 export const revokeAllAuthSessions = async (
   userId: string,
   revokedBy: string,
@@ -251,21 +437,8 @@ export const revokeAllAuthSessions = async (
     revokedBy,
     exceptSessionId
   );
-  if (!exceptSessionId) {
-    // A full sign-out invalidates sid-less legacy tokens as well.
-    await setSystemSetting(invalidBeforeKey(userId), String(Date.now()));
-  }
   if (revokedIds.length > 0) await publishRevocation(userId, revokedIds);
   return revokedIds;
-};
-
-/** Epoch (ms) before which any token for this user is rejected. */
-export const getTokenInvalidBefore = async (
-  userId: string
-): Promise<number> => {
-  const value = await getSystemSetting(invalidBeforeKey(userId));
-  const parsed = Number.parseInt(value ?? '', 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 };
 
 export const closeSessionRevocationSubscription = async (): Promise<void> => {

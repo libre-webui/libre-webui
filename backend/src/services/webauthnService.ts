@@ -122,8 +122,15 @@ interface ChallengeClaims {
   jti?: string;
 }
 
+/**
+ * What a challenge authorizes. Sign-in and identity confirmation are separate
+ * purposes so an assertion produced for one can never be replayed as the other.
+ */
+type PasskeyChallengePurpose =
+  'webauthn-register' | 'webauthn-login' | 'webauthn-confirm';
+
 const issueChallenge = async (
-  purpose: 'webauthn-register' | 'webauthn-login',
+  purpose: PasskeyChallengePurpose,
   userId?: string
 ): Promise<{ token: string; challenge: string }> => {
   const challenge = randomBytes(32).toString('base64url');
@@ -144,7 +151,7 @@ const issueChallenge = async (
 /** Verify and burn a challenge token; each token authorizes one ceremony. */
 const consumeChallenge = async (
   token: string,
-  purpose: 'webauthn-register' | 'webauthn-login'
+  purpose: PasskeyChallengePurpose
 ): Promise<{ userId?: string; challenge: string }> => {
   let claims: ChallengeClaims;
   try {
@@ -355,11 +362,13 @@ export const registerPasskey = async (
   return toPublic(record);
 };
 
-export const loginOptions = async (
-  requestHost: string
+const assertionOptions = async (
+  requestHost: string,
+  purpose: 'webauthn-login' | 'webauthn-confirm',
+  userId?: string
 ): Promise<{ challengeToken: string; publicKey: Record<string, unknown> }> => {
   const { rpId } = resolveRelyingParty(requestHost);
-  const { token, challenge } = await issueChallenge('webauthn-login');
+  const { token, challenge } = await issueChallenge(purpose, userId);
   return {
     challengeToken: token,
     publicKey: {
@@ -370,6 +379,22 @@ export const loginOptions = async (
     },
   };
 };
+
+export const loginOptions = (
+  requestHost: string
+): Promise<{ challengeToken: string; publicKey: Record<string, unknown> }> =>
+  assertionOptions(requestHost, 'webauthn-login');
+
+/**
+ * Ceremony options for re-proving identity inside a signed-in session. The
+ * challenge is bound to that account, and only that account's passkey can
+ * answer it.
+ */
+export const identityConfirmationOptions = (
+  userId: string,
+  requestHost: string
+): Promise<{ challengeToken: string; publicKey: Record<string, unknown> }> =>
+  assertionOptions(requestHost, 'webauthn-confirm', userId);
 
 export interface AssertionSubmission {
   challengeToken: string;
@@ -383,16 +408,17 @@ export interface AssertionSubmission {
   };
 }
 
-/** Verify a passwordless sign-in assertion; returns the credential owner. */
-export const verifyPasskeyLogin = async (
+/**
+ * Verify a user-verifying assertion for one purpose; returns the credential
+ * owner and the account the challenge was issued to, when it named one.
+ */
+const verifyAssertion = async (
   submission: AssertionSubmission,
-  requestHost: string
-): Promise<{ userId: string; passkeyId: string }> => {
+  requestHost: string,
+  purpose: 'webauthn-login' | 'webauthn-confirm'
+): Promise<{ userId: string; passkeyId: string; challengeUserId?: string }> => {
   const { rpId } = resolveRelyingParty(requestHost);
-  const consumed = await consumeChallenge(
-    submission.challengeToken,
-    'webauthn-login'
-  );
+  const consumed = await consumeChallenge(submission.challengeToken, purpose);
 
   const clientDataJson = decodeBase64Url(
     submission.credential?.response?.clientDataJSON,
@@ -471,5 +497,42 @@ export const verifyPasskeyLogin = async (
     Math.max(parsed.signCount, record.sign_count),
     Date.now()
   );
-  return { userId: record.user_id, passkeyId: record.id };
+  return {
+    userId: record.user_id,
+    passkeyId: record.id,
+    ...(consumed.userId ? { challengeUserId: consumed.userId } : {}),
+  };
+};
+
+/** Verify a passwordless sign-in assertion; returns the credential owner. */
+export const verifyPasskeyLogin = async (
+  submission: AssertionSubmission,
+  requestHost: string
+): Promise<{ userId: string; passkeyId: string }> => {
+  const { userId, passkeyId } = await verifyAssertion(
+    submission,
+    requestHost,
+    'webauthn-login'
+  );
+  return { userId, passkeyId };
+};
+
+/**
+ * Verify an identity confirmation for one signed-in account. Both the
+ * challenge and the answering passkey must belong to that account.
+ */
+export const verifyPasskeyIdentityConfirmation = async (
+  userId: string,
+  submission: AssertionSubmission,
+  requestHost: string
+): Promise<{ passkeyId: string }> => {
+  const verified = await verifyAssertion(
+    submission,
+    requestHost,
+    'webauthn-confirm'
+  );
+  if (verified.challengeUserId !== userId || verified.userId !== userId) {
+    throw new PasskeyError('This passkey belongs to another account', 401);
+  }
+  return { passkeyId: verified.passkeyId };
 };

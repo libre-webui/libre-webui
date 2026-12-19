@@ -68,6 +68,25 @@ export interface StoredAuthSessionRecord {
   expires_at: number;
   revoked_at: number | null;
   revoked_by: string | null;
+  /**
+   * When the account holder last re-proved their identity inside this
+   * session. NULL means never since sign-in, in which case `created_at` is
+   * the only identity proof the session carries.
+   */
+  reauthenticated_at: number | null;
+  /**
+   * Public key (a P-256 JWK as JSON) that the browser registered for this
+   * session. A bound session only renews its cookie against a signature from
+   * the matching private key, which never leaves that browser.
+   */
+  binding_key: string | null;
+  /**
+   * How many times the session's cookie credential has been renewed. A
+   * credential names the generation it was minted for.
+   */
+  token_generation: number;
+  /** When the generation last advanced, or NULL if it never has. */
+  rotated_at: number | null;
 }
 
 export interface StoredApiTokenRecord {
@@ -200,8 +219,49 @@ export interface ResourceGrantRepository {
 export interface AuthSessionRepository {
   insert(session: StoredAuthSessionRecord): Promise<void>;
   findById(sessionId: string): Promise<StoredAuthSessionRecord | null>;
+  /**
+   * The session if it may authenticate at `now`: not revoked, before its
+   * absolute deadline and, when `idleCutoff` is given, seen after it. The
+   * deadlines are part of the query, so every replica applies the same rule
+   * to the same row.
+   */
+  findUsable(
+    sessionId: string,
+    now: number,
+    idleCutoff: number | null
+  ): Promise<StoredAuthSessionRecord | null>;
   listByUser(userId: string): Promise<StoredAuthSessionRecord[]>;
-  touch(sessionId: string, lastSeenAt: number): Promise<boolean>;
+  /**
+   * Record activity. The write only lands on a session that is still usable
+   * at `lastSeenAt`, so activity can never revive a revoked, expired or idle
+   * session.
+   */
+  touch(
+    sessionId: string,
+    lastSeenAt: number,
+    idleCutoff: number | null
+  ): Promise<boolean>;
+  /**
+   * Record a fresh identity confirmation. The write only lands on a session
+   * that is still usable at `confirmedAt`, so a confirmation that races a
+   * revocation or an expiry can never elevate a dead session.
+   */
+  markReauthenticated(sessionId: string, confirmedAt: number): Promise<boolean>;
+  /**
+   * Register the browser key for a session that has none. Returns false when
+   * a key is already registered or the session is no longer usable, so a
+   * second registration can never replace the first.
+   */
+  bindKey(sessionId: string, bindingKey: string, now: number): Promise<boolean>;
+  /**
+   * Advance the credential generation by one, but only from
+   * `expectedGeneration`. Two renewals that race each other cannot both win.
+   */
+  advanceGeneration(
+    sessionId: string,
+    expectedGeneration: number,
+    rotatedAt: number
+  ): Promise<boolean>;
   revoke(
     sessionId: string,
     revokedAt: number,

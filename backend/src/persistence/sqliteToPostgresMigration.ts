@@ -1031,10 +1031,22 @@ const TABLE_MAPPINGS: readonly TableMapping[] = Object.freeze([
       'expires_at',
       'revoked_at',
       'revoked_by',
+      'reauthenticated_at',
+      'binding_key',
+      'token_generation',
+      'rotated_at',
     ],
     ['id'],
     {
-      integers: [...timestamps, 'last_seen_at', 'expires_at', 'revoked_at'],
+      integers: [
+        ...timestamps,
+        'last_seen_at',
+        'expires_at',
+        'revoked_at',
+        'reauthenticated_at',
+        'token_generation',
+        'rotated_at',
+      ],
     }
   ),
   table(

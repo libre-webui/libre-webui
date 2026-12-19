@@ -125,8 +125,8 @@ const addressless = await userModel.createUser({
   role: 'user',
 });
 const tokens = {
-  admin: authService.generateToken(admin),
-  subscriber: authService.generateToken(subscriber),
+  admin: await authService.issueSession(admin, { kind: 'password' }),
+  subscriber: await authService.issueSession(subscriber, { kind: 'password' }),
 };
 
 const app = express();

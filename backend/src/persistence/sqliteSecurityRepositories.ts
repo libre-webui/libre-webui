@@ -318,8 +318,9 @@ class SQLiteAuthSessionRepository implements AuthSessionRepository {
       .prepare(
         `INSERT INTO auth_sessions
            (id, user_id, kind, ip_hash, user_agent,
-            created_at, last_seen_at, expires_at, revoked_at, revoked_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            created_at, last_seen_at, expires_at, revoked_at, revoked_by,
+            reauthenticated_at, binding_key, token_generation, rotated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         session.id,
@@ -331,7 +332,11 @@ class SQLiteAuthSessionRepository implements AuthSessionRepository {
         session.last_seen_at,
         session.expires_at,
         session.revoked_at,
-        session.revoked_by
+        session.revoked_by,
+        session.reauthenticated_at,
+        session.binding_key,
+        session.token_generation,
+        session.rotated_at
       );
   }
 
@@ -353,14 +358,87 @@ class SQLiteAuthSessionRepository implements AuthSessionRepository {
       .all(userId) as StoredAuthSessionRecord[];
   }
 
-  async touch(sessionId: string, lastSeenAt: number): Promise<boolean> {
+  async findUsable(
+    sessionId: string,
+    now: number,
+    idleCutoff: number | null
+  ): Promise<StoredAuthSessionRecord | null> {
+    return (
+      (this.database
+        .prepare(
+          `SELECT * FROM auth_sessions
+            WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+              AND (? IS NULL OR last_seen_at > ?)`
+        )
+        .get(sessionId, now, idleCutoff, idleCutoff) as
+        StoredAuthSessionRecord | undefined) ?? null
+    );
+  }
+
+  async touch(
+    sessionId: string,
+    lastSeenAt: number,
+    idleCutoff: number | null
+  ): Promise<boolean> {
     return (
       this.database
         .prepare(
           `UPDATE auth_sessions SET last_seen_at = ?
-            WHERE id = ? AND revoked_at IS NULL`
+            WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+              AND (? IS NULL OR last_seen_at > ?)`
         )
-        .run(lastSeenAt, sessionId).changes > 0
+        .run(lastSeenAt, sessionId, lastSeenAt, idleCutoff, idleCutoff)
+        .changes > 0
+    );
+  }
+
+  async bindKey(
+    sessionId: string,
+    bindingKey: string,
+    now: number
+  ): Promise<boolean> {
+    return (
+      this.database
+        .prepare(
+          `UPDATE auth_sessions
+              SET binding_key = ?,
+                  token_generation = token_generation + 1,
+                  rotated_at = ?
+            WHERE id = ? AND binding_key IS NULL
+              AND revoked_at IS NULL AND expires_at > ?`
+        )
+        .run(bindingKey, now, sessionId, now).changes > 0
+    );
+  }
+
+  async advanceGeneration(
+    sessionId: string,
+    expectedGeneration: number,
+    rotatedAt: number
+  ): Promise<boolean> {
+    return (
+      this.database
+        .prepare(
+          `UPDATE auth_sessions
+              SET token_generation = token_generation + 1, rotated_at = ?
+            WHERE id = ? AND token_generation = ?
+              AND revoked_at IS NULL AND expires_at > ?`
+        )
+        .run(rotatedAt, sessionId, expectedGeneration, rotatedAt).changes > 0
+    );
+  }
+
+  async markReauthenticated(
+    sessionId: string,
+    confirmedAt: number
+  ): Promise<boolean> {
+    return (
+      this.database
+        .prepare(
+          `UPDATE auth_sessions SET reauthenticated_at = ?
+            WHERE id = ? AND revoked_at IS NULL AND expires_at > ?`
+        )
+        .run(confirmedAt, sessionId, confirmedAt).changes > 0
     );
   }
 

@@ -28,7 +28,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { getPersistence } from '../persistence/index.js';
 import type { StoredApiTokenRecord } from '../persistence/index.js';
-import { getInitializedCoordinator } from '../platform/coordination/service.js';
+import { getCoordinator } from '../platform/coordination/service.js';
+import {
+  SHARED_COORDINATION_OPERATION_TIMEOUT_MS,
+  withCoordinationTimeout,
+} from '../platform/coordination/sharedAdmission.js';
 import { encryptionService } from './encryptionService.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -61,6 +65,75 @@ const API_TOKEN_RATE_LIMIT = 600;
 const API_TOKEN_RATE_WINDOW_MS = 60_000;
 const LAST_USED_THROTTLE_MS = 60_000;
 const MAX_TOKENS_PER_USER = 25;
+
+const DEFAULT_TOKEN_TTL_DAYS = 90;
+const DEFAULT_MAX_TOKEN_TTL_DAYS = 365;
+const HARD_MAX_TOKEN_TTL_DAYS = 3650;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const parseTtlDays = (
+  name: string,
+  value: string | undefined
+): number | null => {
+  const normalized = value?.trim();
+  if (!normalized) return null;
+  const days = /^\d+$/.test(normalized) ? Number.parseInt(normalized, 10) : NaN;
+  if (
+    !Number.isSafeInteger(days) ||
+    days < 1 ||
+    days > HARD_MAX_TOKEN_TTL_DAYS
+  ) {
+    throw new Error(
+      `${name} must be a whole number of days from 1 to ${HARD_MAX_TOKEN_TTL_DAYS}; got "${value}"`
+    );
+  }
+  return days;
+};
+
+export interface ApiTokenLifetimePolicy {
+  /** Lifetime given to a key created without one. */
+  defaultDays: number;
+  /** The longest lifetime a key may be created with. */
+  maxDays: number;
+}
+
+/**
+ * Read the lifetime rules for new API keys. Every new key expires: a key
+ * created without a lifetime gets the default, and none may exceed the
+ * maximum. Unreadable configuration stops the process instead of falling
+ * back to keys that never expire.
+ */
+export const parseApiTokenLifetimePolicy = (
+  env: NodeJS.ProcessEnv = process.env
+): ApiTokenLifetimePolicy => {
+  const maxDays =
+    parseTtlDays('API_TOKEN_MAX_TTL_DAYS', env.API_TOKEN_MAX_TTL_DAYS) ??
+    DEFAULT_MAX_TOKEN_TTL_DAYS;
+  const defaultDays =
+    parseTtlDays(
+      'API_TOKEN_DEFAULT_TTL_DAYS',
+      env.API_TOKEN_DEFAULT_TTL_DAYS
+    ) ?? Math.min(DEFAULT_TOKEN_TTL_DAYS, maxDays);
+  if (defaultDays > maxDays) {
+    throw new Error(
+      'API_TOKEN_DEFAULT_TTL_DAYS must not exceed API_TOKEN_MAX_TTL_DAYS'
+    );
+  }
+  return { defaultDays, maxDays };
+};
+
+const LIFETIME_POLICY = parseApiTokenLifetimePolicy();
+
+export const apiTokenLifetimePolicy = (): ApiTokenLifetimePolicy =>
+  LIFETIME_POLICY;
+
+/** A request to create a key that cannot be honoured as asked. */
+export class ApiTokenInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ApiTokenInputError';
+  }
+}
 
 /**
  * Route-prefix to scope mapping. Session management and account routes are
@@ -115,6 +188,13 @@ export class ApiTokenRateLimitError extends Error {
   }
 }
 
+export class ApiTokenRateLimitUnavailableError extends Error {
+  constructor() {
+    super('API token rate limiting is unavailable');
+    this.name = 'ApiTokenRateLimitUnavailableError';
+  }
+}
+
 const tokens = () =>
   getPersistence(encryptionService).repositories.security.apiTokens;
 
@@ -143,22 +223,43 @@ export interface CreatedApiToken {
 
 export const createApiToken = async (
   userId: string,
-  input: { name: string; scopes: ApiTokenScope[]; expiresInDays?: number }
+  input: { name: string; scopes: ApiTokenScope[]; expiresInDays?: unknown }
 ): Promise<CreatedApiToken> => {
   const name = input.name.trim();
   if (!name || name.length > 128) {
-    throw new Error('Token name must be between 1 and 128 characters');
+    throw new ApiTokenInputError(
+      'Token name must be between 1 and 128 characters'
+    );
   }
   const scopes = [...new Set(input.scopes)].filter(isApiTokenScope);
   if (scopes.length === 0) {
-    throw new Error('At least one valid scope is required');
+    throw new ApiTokenInputError('At least one valid scope is required');
+  }
+  const { defaultDays, maxDays } = apiTokenLifetimePolicy();
+  let lifetimeDays = defaultDays;
+  if (input.expiresInDays !== undefined) {
+    // A lifetime that is present but unusable is refused. Quietly ignoring
+    // it would hand back a key with a lifetime nobody asked for.
+    if (
+      typeof input.expiresInDays !== 'number' ||
+      !Number.isSafeInteger(input.expiresInDays) ||
+      input.expiresInDays < 1 ||
+      input.expiresInDays > maxDays
+    ) {
+      throw new ApiTokenInputError(
+        `Token lifetime must be a whole number of days from 1 to ${maxDays}`
+      );
+    }
+    lifetimeDays = input.expiresInDays;
   }
   const existing = await tokens().listByUser(userId);
   if (
     existing.filter(item => item.revoked_at === null).length >=
     MAX_TOKENS_PER_USER
   ) {
-    throw new Error(`A user may hold at most ${MAX_TOKENS_PER_USER} tokens`);
+    throw new ApiTokenInputError(
+      `A user may hold at most ${MAX_TOKENS_PER_USER} tokens`
+    );
   }
   const secret = `${API_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
   const now = Date.now();
@@ -170,10 +271,7 @@ export const createApiToken = async (
     token_prefix: secret.slice(0, 12),
     scopes: JSON.stringify(scopes),
     created_at: now,
-    expires_at:
-      input.expiresInDays && input.expiresInDays > 0
-        ? now + Math.min(input.expiresInDays, 3650) * 24 * 60 * 60 * 1000
-        : null,
+    expires_at: now + lifetimeDays * DAY_MS,
     last_used_at: null,
     revoked_at: null,
   };
@@ -195,25 +293,32 @@ export const resolveApiToken = async (
   return record;
 };
 
-/** Distributed per-token rate limit; skipped when no coordinator exists. */
+/**
+ * Per-key rate limit, counted across every replica. When the shared counter
+ * cannot be reached the request is refused: an uncounted request is an
+ * unlimited one.
+ */
 export const consumeApiTokenRateLimit = async (
   tokenId: string
 ): Promise<void> => {
-  const coordinator = getInitializedCoordinator();
-  if (!coordinator) return;
+  let allowed: boolean;
   try {
-    const result = await coordinator.consumeRateLimit(
-      `api-token:${tokenId}`,
-      API_TOKEN_RATE_LIMIT,
-      API_TOKEN_RATE_WINDOW_MS
+    const result = await withCoordinationTimeout(
+      getCoordinator().consumeRateLimit(
+        `api-token:${tokenId}`,
+        API_TOKEN_RATE_LIMIT,
+        API_TOKEN_RATE_WINDOW_MS
+      ),
+      SHARED_COORDINATION_OPERATION_TIMEOUT_MS
     );
-    if (!result.allowed) throw new ApiTokenRateLimitError();
+    allowed = result.allowed;
   } catch (error) {
-    if (error instanceof ApiTokenRateLimitError) throw error;
-    // Coordinator trouble must not take API access down with it; the shared
-    // HTTP limiters still bound abuse.
-    logger.warn('API token rate limit check failed', { error });
+    logger.warn('API token rate limiting is unavailable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw new ApiTokenRateLimitUnavailableError();
   }
+  if (!allowed) throw new ApiTokenRateLimitError();
 };
 
 export const touchApiTokenUse = async (
@@ -276,6 +381,8 @@ export const toPublicToken = (record: StoredApiTokenRecord) => ({
   expiresAt: record.expires_at
     ? new Date(record.expires_at).toISOString()
     : null,
+  // A key from before lifetimes were mandatory. It keeps working; replace it.
+  neverExpires: record.expires_at === null,
   lastUsedAt: record.last_used_at
     ? new Date(record.last_used_at).toISOString()
     : null,

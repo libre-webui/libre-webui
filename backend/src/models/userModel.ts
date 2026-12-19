@@ -27,6 +27,7 @@ import type {
   Persistence,
 } from '../persistence/index.js';
 import { randomUUID } from 'node:crypto';
+import { displayableAvatar } from '../utils/avatar.js';
 
 export type AccountStatus = IdentityAccountStatus;
 export type User = IdentityUserRecord;
@@ -61,6 +62,19 @@ export interface UserPublic {
   updatedAt: string;
 }
 
+const PASSWORD_HASH_COST = 12;
+
+/**
+ * A hash nobody's password matches, at the production cost. A lookup that
+ * finds no account still spends one comparison against it, so the response
+ * time does not reveal whether a username exists.
+ */
+let absentAccountHash: Promise<string> | undefined;
+const getAbsentAccountHash = (): Promise<string> => {
+  absentAccountHash ??= bcrypt.hash(randomUUID(), PASSWORD_HASH_COST);
+  return absentAccountHash;
+};
+
 export class UserModel {
   constructor(
     private readonly persistenceProvider: () => Persistence = () =>
@@ -79,7 +93,7 @@ export class UserModel {
           ? null
           : new Date(user.approved_at).toISOString(),
       approvedBy: user.approved_by,
-      avatar: user.avatar,
+      avatar: displayableAvatar(user.avatar),
       createdAt: new Date(user.created_at).toISOString(),
       updatedAt: new Date(user.updated_at).toISOString(),
     };
@@ -104,7 +118,10 @@ export class UserModel {
   }
 
   async createUser(userData: UserCreateData): Promise<UserPublic> {
-    const passwordHash = await bcrypt.hash(userData.password, 12);
+    const passwordHash = await bcrypt.hash(
+      userData.password,
+      PASSWORD_HASH_COST
+    );
     const accountStatus = userData.accountStatus ?? 'active';
     return this.insertUser(
       this.persistenceProvider().repositories.identity,
@@ -123,7 +140,10 @@ export class UserModel {
     userData: Omit<UserCreateData, 'role' | 'accountStatus'>,
     allowNonBootstrapRegistration = true
   ): Promise<UserPublic | null> {
-    const passwordHash = await bcrypt.hash(userData.password, 12);
+    const passwordHash = await bcrypt.hash(
+      userData.password,
+      PASSWORD_HASH_COST
+    );
     const persistence = this.persistenceProvider();
     if (persistence.dialect === 'sqlite') {
       return persistence.transaction(({ identity }) => {
@@ -255,7 +275,7 @@ export class UserModel {
     const passwordHash =
       userData.password === undefined
         ? undefined
-        : await bcrypt.hash(userData.password, 12);
+        : await bcrypt.hash(userData.password, PASSWORD_HASH_COST);
     const identity = this.persistenceProvider().repositories.identity;
     const normalizedEmail =
       userData.email === undefined
@@ -302,8 +322,32 @@ export class UserModel {
     password: string
   ): Promise<User | null> {
     const user = await this.getUserByUsername(username);
-    if (!user) return null;
+    if (!user) {
+      await bcrypt.compare(password, await getAbsentAccountHash());
+      return null;
+    }
     return (await bcrypt.compare(password, user.password_hash)) ? user : null;
+  }
+
+  /**
+   * Check a password against one known account. Used to re-prove identity
+   * inside a session, where the account comes from the session and never from
+   * the request.
+   */
+  async verifyPasswordForUserId(
+    userId: string,
+    password: string
+  ): Promise<boolean> {
+    const identity = this.persistenceProvider().repositories.identity;
+    const account = await identity.findPublicById(userId);
+    const user = account
+      ? await identity.findByUsername(account.username)
+      : null;
+    if (!user || user.id !== userId) {
+      await bcrypt.compare(password, await getAbsentAccountHash());
+      return false;
+    }
+    return bcrypt.compare(password, user.password_hash);
   }
 
   usernameExists(username: string): Promise<boolean> {

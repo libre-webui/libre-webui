@@ -4004,6 +4004,23 @@ const WORK_RUN_RESULTS_MIGRATION_CHECKSUM =
 const WORK_RUN_THINK_MIGRATION_CHECKSUM =
   '0797af144de0ed923d560b22c06affb710b0c8c70489f191e7ea058db93654e4';
 
+const AUTH_SESSION_HARDENING_REQUIRED_SCHEMA = {
+  auth_sessions: [
+    'reauthenticated_at',
+    'binding_key',
+    'token_generation',
+    'rotated_at',
+  ],
+} as const;
+
+const collectMissingAuthSessionHardeningSchema = (
+  database: Database.Database
+): string[] =>
+  collectMissingColumns(database, AUTH_SESSION_HARDENING_REQUIRED_SCHEMA);
+
+const AUTH_SESSION_HARDENING_MIGRATION_CHECKSUM =
+  'f7a402203bc5453f9870f66cf5eb3357de71ee58d3ae536df96da86b5cf189c1';
+
 const MIGRATIONS: readonly SQLiteMigration[] = [
   {
     version: 1,
@@ -4566,6 +4583,38 @@ const MIGRATIONS: readonly SQLiteMigration[] = [
       if (missing.length > 0) {
         throw new Error(
           `SQLite work run think schema is incomplete; missing ${missing.join(', ')}`
+        );
+      }
+    },
+  },
+  {
+    version: 32,
+    name: 'auth-session-hardening',
+    checksum: AUTH_SESSION_HARDENING_MIGRATION_CHECKSUM,
+    apply(database) {
+      // A session records when its holder last re-proved their identity, the
+      // browser key it is bound to, and how often its cookie credential has
+      // been renewed. Every column is nullable or defaulted, so rows written
+      // before the migration, and by a replica that has not been replaced
+      // yet, keep their meaning: never confirmed, not bound, never renewed.
+      addColumnIfMissing(
+        database,
+        'auth_sessions',
+        'reauthenticated_at',
+        'INTEGER'
+      );
+      addColumnIfMissing(database, 'auth_sessions', 'binding_key', 'TEXT');
+      addColumnIfMissing(
+        database,
+        'auth_sessions',
+        'token_generation',
+        'INTEGER NOT NULL DEFAULT 0'
+      );
+      addColumnIfMissing(database, 'auth_sessions', 'rotated_at', 'INTEGER');
+      const missing = collectMissingAuthSessionHardeningSchema(database);
+      if (missing.length > 0) {
+        throw new Error(
+          `SQLite auth session hardening schema is incomplete; missing ${missing.join(', ')}`
         );
       }
     },

@@ -75,7 +75,7 @@ const [
 
 const database = getDatabase();
 const now = Date.now();
-const createUser = id => {
+const createUser = async id => {
   database
     .prepare(
       `INSERT INTO users
@@ -84,22 +84,25 @@ const createUser = id => {
        VALUES (?, ?, NULL, 'unused', 'user', 'active', NULL, ?, ?)`
     )
     .run(id, id, now, now);
-  return authService.generateToken({
-    id,
-    username: id,
-    email: null,
-    role: 'user',
-    status: 'active',
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
+  return await authService.issueSession(
+    {
+      id,
+      username: id,
+      email: null,
+      role: 'user',
+      status: 'active',
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
 };
 
 const OWNER = 'skill-owner';
 const STRANGER = 'skill-stranger';
-const ownerToken = createUser(OWNER);
-const strangerToken = createUser(STRANGER);
+const ownerToken = await createUser(OWNER);
+const strangerToken = await createUser(STRANGER);
 const ownerActor = { userId: OWNER, role: 'user', status: 'active' };
 const strangerActor = { userId: STRANGER, role: 'user', status: 'active' };
 

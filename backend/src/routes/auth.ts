@@ -24,6 +24,7 @@ import {
   authenticate,
   requireAdmin,
   AuthenticatedRequest,
+  AUTH_FAILURE_CODES,
 } from '../middleware/auth.js';
 import { encryptionService } from '../services/encryptionService.js';
 import { turnstileService } from '../services/turnstileService.js';
@@ -42,13 +43,22 @@ import {
   websocketTicketService,
 } from '../services/websocketTicketService.js';
 import { coordinatedRateLimit } from '../middleware/coordinatedRateLimit.js';
+import { generalAuthRateLimiter } from '../middleware/authRateLimiters.js';
 import {
   findSessionById,
   listSessionsForUser,
   revokeAllAuthSessions,
   revokeAuthSession,
+  sessionEndReason,
 } from '../services/authSessionService.js';
+import { requireIdentityConfirmation } from '../middleware/identityConfirmation.js';
+import { getIdentityConfirmationPolicy } from '../services/identityConfirmationService.js';
+import { sendSignedIn } from '../services/sessionResponseService.js';
+import { getClientIp } from '../utils/clientIp.js';
+import { mayUseSessionCookie } from '../utils/requestOrigin.js';
 import {
+  ApiTokenInputError,
+  apiTokenLifetimePolicy,
   createApiToken,
   findTokenById,
   isApiTokenScope,
@@ -103,20 +113,6 @@ const pendingApprovalRedirect = (): string =>
 const oauthErrorRedirect = (error: string): string =>
   frontendRedirect(`?error=${encodeURIComponent(error)}`);
 
-const getClientIp = (req: express.Request): string | undefined => {
-  const cfConnectingIp = req.headers['cf-connecting-ip'];
-  if (typeof cfConnectingIp === 'string' && cfConnectingIp.trim()) {
-    return cfConnectingIp.trim();
-  }
-
-  const forwardedFor = req.headers['x-forwarded-for'];
-  if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
-    return forwardedFor.split(',')[0]?.trim();
-  }
-
-  return req.ip || undefined;
-};
-
 // Rate limiter for authentication routes: 5 login attempts per 15 minutes
 const loginRateLimiter = coordinatedRateLimit({
   keyPrefix: 'security.login',
@@ -150,22 +146,6 @@ const passkeyRateLimiter = coordinatedRateLimit({
   message: 'Too many passkey attempts, please try again later',
 });
 
-// Rate limiter for general auth routes. This bucket also serves the session
-// and API-token management endpoints, so it is sized to never starve an
-// interactive user; the credential endpoints keep their own strict
-// coordinated limiters above.
-const generalAuthRateLimiter = rateLimit({
-  keyPrefix: 'auth-general',
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300, // limit each IP to 300 requests per windowMs
-  message: {
-    success: false,
-    message: 'Too many requests, please try again later',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
 // WebSocket tickets get their own bucket: every chat reconnect consumes one,
 // and a reconnect storm competing with sign-in traffic must not lock either
 // out. The ticket service additionally enforces per-user and global quotas.
@@ -182,8 +162,8 @@ const ticketRateLimiter = rateLimit({
 });
 
 /**
- * Exchange the normal Authorization header for a short-lived, one-use
- * WebSocket ticket. This keeps the durable JWT out of URLs, proxy logs, and
+ * Exchange the session for a short-lived, one-use WebSocket ticket. A
+ * WebSocket is never authenticated by the cookie or the session token. This keeps the durable JWT out of URLs, proxy logs, and
  * browser history while retaining browser-compatible WebSocket authentication.
  */
 router.post(
@@ -216,7 +196,8 @@ router.post(
       });
       return;
     }
-    const sessionExpiresAt = (req.user?.exp ?? 0) * 1000;
+    const sessionExpiresAt =
+      req.auth?.kind === 'session' ? req.auth.expiresAt : 0;
     try {
       const ticket = await websocketTicketService.issue(
         req.user!.userId,
@@ -319,16 +300,7 @@ router.post('/login', loginRateLimiter, async (req, res) => {
       return;
     }
 
-    const systemInfo = await authService.getSystemInfo();
-
-    res.json({
-      success: true,
-      data: {
-        user: result.user,
-        token: result.token,
-        systemInfo,
-      },
-    });
+    await sendSignedIn(req, res, { user: result.user, token: result.token });
   } catch (error) {
     logger.error('Login error:', error);
     res.status(500).json({
@@ -358,10 +330,7 @@ const completeSignIn = async (
     ip: getClientIp(req),
     userAgent: req.headers['user-agent'],
   });
-  res.json({
-    success: true,
-    data: { user, token, systemInfo: await authService.getSystemInfo() },
-  });
+  await sendSignedIn(req, res, { user, token });
 };
 
 const handleMfaFailure = (
@@ -504,15 +473,7 @@ router.post('/mfa/activate-challenge', mfaRateLimiter, async (req, res) => {
       ip: getClientIp(req),
       userAgent: req.headers['user-agent'],
     });
-    res.json({
-      success: true,
-      data: {
-        user,
-        token,
-        systemInfo: await authService.getSystemInfo(),
-        recoveryCodes,
-      },
-    });
+    await sendSignedIn(req, res, { user, token, extra: { recoveryCodes } });
   } catch (error) {
     handleMfaFailure(res, error, 'Enrollment failed');
   }
@@ -541,6 +502,7 @@ router.post(
   '/mfa/enroll',
   generalAuthRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const enrollment = await beginTotpEnrollment(
@@ -564,6 +526,7 @@ router.post(
   '/mfa/activate',
   mfaRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const { code } = req.body ?? {};
@@ -589,6 +552,7 @@ router.post(
   '/mfa/recovery-codes',
   mfaRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const { code } = req.body ?? {};
@@ -617,6 +581,7 @@ router.post(
   '/mfa/disable',
   mfaRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const { code } = req.body ?? {};
@@ -666,6 +631,7 @@ router.put(
   generalAuthRateLimiter,
   authenticate,
   requireAdmin,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const { mode } = req.body ?? {};
@@ -695,6 +661,7 @@ router.post(
   '/passkeys/register-options',
   generalAuthRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const options = await passkeyRegistrationOptions(
@@ -713,6 +680,7 @@ router.post(
   '/passkeys/register',
   generalAuthRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const passkey = await registerPasskey(
@@ -753,6 +721,7 @@ router.delete(
   '/passkeys/:id',
   generalAuthRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
       const passkeyId = String(req.params.id);
@@ -813,40 +782,6 @@ router.post('/passkeys/login', passkeyRateLimiter, async (req, res) => {
   }
 });
 
-/**
- * Logout endpoint
- */
-router.post(
-  '/logout',
-  generalAuthRateLimiter,
-  authenticate,
-  async (req: AuthenticatedRequest, res) => {
-    try {
-      // Revoke the server-side session so the JWT stops working everywhere,
-      // not just in this browser.
-      if (req.auth?.kind === 'session' && req.user) {
-        await revokeAuthSession(req.auth.sessionId, req.user.userId);
-      }
-      void recordAuditEvent({
-        action: 'auth.logout',
-        result: 'success',
-        actorUserId: req.user?.userId ?? null,
-      });
-
-      res.json({
-        success: true,
-        message: 'Logged out successfully',
-      });
-    } catch (error) {
-      logger.error('Logout error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-      });
-    }
-  }
-);
-
 /** List this account's sessions, newest activity first. */
 router.get(
   '/sessions',
@@ -869,6 +804,9 @@ router.get(
           revokedAt: session.revoked_at
             ? new Date(session.revoked_at).toISOString()
             : null,
+          // Why the session no longer signs anyone in, or null while it does.
+          endedReason: sessionEndReason(session),
+          boundToDevice: session.binding_key !== null,
           current: session.id === currentSessionId,
         })),
       });
@@ -967,15 +905,9 @@ router.post(
   '/tokens',
   generalAuthRateLimiter,
   authenticate,
+  requireIdentityConfirmation(),
   async (req: AuthenticatedRequest, res) => {
     try {
-      if (req.auth?.kind === 'api-token') {
-        res.status(403).json({
-          success: false,
-          message: 'API tokens cannot create other tokens',
-        });
-        return;
-      }
       const { name, scopes, expiresInDays } = req.body ?? {};
       const requestedScopes = Array.isArray(scopes)
         ? scopes.filter(isApiTokenScope)
@@ -990,7 +922,9 @@ router.post(
       const created = await createApiToken(req.user!.userId, {
         name: typeof name === 'string' ? name : '',
         scopes: requestedScopes,
-        ...(typeof expiresInDays === 'number' ? { expiresInDays } : {}),
+        ...(expiresInDays !== undefined && expiresInDays !== null
+          ? { expiresInDays }
+          : {}),
       });
       void recordAuditEvent({
         action: 'token.create',
@@ -998,17 +932,37 @@ router.post(
         actorUserId: req.user!.userId,
         targetType: 'api-token',
         targetId: created.record.id,
-        details: { name: created.record.name, scopes: requestedScopes },
+        details: {
+          name: created.record.name,
+          scopes: requestedScopes,
+          expiresAt: created.record.expires_at,
+        },
       });
+      res.set('Cache-Control', 'no-store');
       res.status(201).json({
         success: true,
         data: { token: created.token, record: toPublicToken(created.record) },
       });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Internal server error';
-      res.status(400).json({ success: false, message });
+      if (error instanceof ApiTokenInputError) {
+        res.status(400).json({ success: false, message: error.message });
+        return;
+      }
+      logger.error('Token creation error:', error);
+      res
+        .status(500)
+        .json({ success: false, message: 'Internal server error' });
     }
+  }
+);
+
+/** The lifetime rules new API tokens are created under. */
+router.get(
+  '/tokens/policy',
+  generalAuthRateLimiter,
+  authenticate,
+  (_req: AuthenticatedRequest, res) => {
+    res.json({ success: true, data: apiTokenLifetimePolicy() });
   }
 );
 
@@ -1046,20 +1000,20 @@ router.delete(
 );
 
 /**
- * Verify token endpoint
+ * Verify the presented credential and return the account it belongs to.
  */
 router.get(
   '/verify',
   generalAuthRateLimiter,
   authenticate,
   async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
-      const user = await authService.getUserFromToken(
-        req.headers.authorization!.substring(7)
-      );
-      if (!user) {
+      const user = await userModel.getUserById(req.user!.userId);
+      if (!user || user.status !== 'active') {
         res.status(401).json({
           success: false,
+          code: 'SESSION_ENDED',
           message: 'Invalid token',
         });
         return;
@@ -1107,7 +1061,9 @@ router.get(
   generalAuthRateLimiter,
   authenticate,
   requireAdmin,
+  requireIdentityConfirmation(),
   async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
       const systemInfo = await authService.getSystemInfo();
 
@@ -1229,14 +1185,7 @@ router.post('/signup', signupRateLimiter, async (req, res) => {
       return;
     }
 
-    res.json({
-      success: true,
-      data: {
-        user: result.user,
-        token: result.token,
-        systemInfo,
-      },
-    });
+    await sendSignedIn(req, res, { user: result.user, token: result.token });
   } catch (error) {
     logger.error('Signup error:', error);
     res.status(500).json({
@@ -1461,10 +1410,13 @@ router.get('/oauth/oidc', generalAuthRateLimiter, async (req, res) => {
       verifier: pkce.verifier,
       nonce,
     });
+    // `confirm=1` asks the provider to make the person sign in again, which
+    // is how an OIDC account proves its identity before a sensitive action.
     const authUrl = await oidcOAuthService.getAuthUrl(
       state,
       nonce,
-      pkce.challenge
+      pkce.challenge,
+      { forceLogin: req.query.confirm === '1' }
     );
     res.redirect(authUrl);
   } catch (error) {
@@ -1513,11 +1465,23 @@ router.get('/oauth/oidc/callback', generalAuthRateLimiter, async (req, res) => {
       return res.redirect(pendingApprovalRedirect());
     }
 
-    const token = await authService.issueSession(user, {
-      kind: 'oidc',
-      ip: getClientIp(req),
-      userAgent: req.headers['user-agent'],
-    });
+    // The provider may have signed the browser in without asking anything.
+    // The sign-in counts as an identity proof only when the verified ID token
+    // says the person authenticated just now.
+    const { windowSeconds } = await getIdentityConfirmationPolicy();
+    const authenticatedAt = oidcOAuthService.freshAuthenticationTime(
+      claims,
+      windowSeconds
+    );
+    const token = await authService.issueSession(
+      user,
+      {
+        kind: 'oidc',
+        ip: getClientIp(req),
+        userAgent: req.headers['user-agent'],
+      },
+      { reauthenticatedAt: authenticatedAt }
+    );
     void recordAuditEvent({
       action: 'auth.login',
       result: 'success',
@@ -1560,11 +1524,24 @@ router.get('/oauth/oidc/status', generalAuthRateLimiter, (req, res) => {
 });
 
 /**
- * Exchange the short-lived HttpOnly OAuth transfer cookie for the application's
- * normal bearer-token response. The cookie is cleared even when it is invalid.
+ * Finish a provider sign-in: trade the short-lived HttpOnly transfer cookie
+ * for the browser session. This flow only exists in a browser, so it answers
+ * with the session cookie and never with a token. Were it to return one, any
+ * script in the page could run the provider flow silently and walk away with
+ * a credential that works outside the browser.
  */
 router.post('/oauth/exchange', generalAuthRateLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
+  // The transfer cookie is a credential the browser attaches by itself, so
+  // the same exact-origin rule as for the session cookie decides who may
+  // spend it. A refused request leaves it for the page it was meant for.
+  if (!mayUseSessionCookie(req)) {
+    return res.status(403).json({
+      success: false,
+      code: AUTH_FAILURE_CODES.crossOrigin,
+      message: 'This request did not come from this site',
+    });
+  }
   const token = consumeOAuthSessionCookie(req, res);
   if (!token) {
     return res.status(401).json({
@@ -1581,41 +1558,24 @@ router.post('/oauth/exchange', generalAuthRateLimiter, async (req, res) => {
     });
   }
 
-  return res.json({
-    success: true,
-    data: {
-      user,
-      token,
-      systemInfo: await authService.getSystemInfo(),
-    },
-  });
+  await sendSignedIn(req, res, { user, token, browserOnly: true });
 });
 
 /**
- * Get current user info (works with both regular JWT and GitHub OAuth JWT)
+ * The signed-in account.
  */
 router.get(
   '/me',
   generalAuthRateLimiter,
-  // We can't use the existing authenticate middleware due to type conflicts
-  // So we'll do manual JWT verification
-  async (req, res) => {
+  authenticate,
+  async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
-      const token = req.headers.authorization?.startsWith('Bearer ')
-        ? req.headers.authorization.substring(7)
-        : null;
-
-      if (!token) {
+      const user = await userModel.getUserById(req.user!.userId);
+      if (!user || user.status !== 'active') {
         return res.status(401).json({
           success: false,
-          message: 'No token provided',
-        });
-      }
-
-      const user = await authService.getUserFromToken(token);
-      if (!user) {
-        return res.status(401).json({
-          success: false,
+          code: 'SESSION_ENDED',
           message: 'Invalid token',
         });
       }

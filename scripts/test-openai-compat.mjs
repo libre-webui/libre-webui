@@ -88,16 +88,19 @@ getDatabase()
   )
   .run('compat-user', 'compat-user', now, now);
 
-const jwt = authService.generateToken({
-  id: 'compat-user',
-  username: 'compat-user',
-  email: null,
-  role: 'user',
-  status: 'active',
-  avatar: null,
-  createdAt: new Date(now).toISOString(),
-  updatedAt: new Date(now).toISOString(),
-});
+const jwt = await authService.issueSession(
+  {
+    id: 'compat-user',
+    username: 'compat-user',
+    email: null,
+    role: 'user',
+    status: 'active',
+    avatar: null,
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString(),
+  },
+  { kind: 'password' }
+);
 
 const app = express();
 app.use(express.json());
@@ -274,7 +277,10 @@ test('a streaming completion emits OpenAI chunk frames and [DONE]', async () => 
     }),
   });
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/);
+  assert.match(
+    response.headers.get('content-type') ?? '',
+    /text\/event-stream/
+  );
   const body = await response.text();
   const frames = body
     .split('\n\n')
@@ -285,9 +291,7 @@ test('a streaming completion emits OpenAI chunk frames and [DONE]', async () => 
   assert.ok(parsed.every(chunk => chunk.object === 'chat.completion.chunk'));
   assert.deepEqual(parsed[0].choices[0].delta, { role: 'assistant' });
   assert.equal(
-    parsed
-      .map(chunk => chunk.choices[0].delta.content ?? '')
-      .join(''),
+    parsed.map(chunk => chunk.choices[0].delta.content ?? '').join(''),
     'Hello'
   );
   assert.equal(parsed.at(-1).choices[0].finish_reason, 'stop');

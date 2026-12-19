@@ -67,7 +67,7 @@ database
   )
   .run(user.id, user.username, user.role, now, now);
 
-const token = authService.generateToken(user);
+const token = await authService.issueSession(user, { kind: 'password' });
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 app.use('/api/notes', notesRouter);
@@ -227,13 +227,7 @@ test('every document picker advertises the shared upload contract', () => {
   // it instead of hand-rolling an accept list, and the backend must gate
   // uploads through the same type resolver the extractors use.
   const shared = fs.readFileSync(
-    path.join(
-      repoRoot,
-      'frontend',
-      'src',
-      'utils',
-      'documentUploadTypes.ts'
-    ),
+    path.join(repoRoot, 'frontend', 'src', 'utils', 'documentUploadTypes.ts'),
     'utf8'
   );
   for (const extension of ['pdf', 'txt', 'md', 'docx', 'pptx', 'xlsx', 'csv']) {

@@ -36,13 +36,19 @@ process.env.ENCRYPTION_KEY ||= '0'.repeat(64);
 
 const importBuilt = file =>
   import(pathToFileURL(path.resolve('backend/dist', file)).href);
-const [{ authService, JWT_SECRET }, { userModel }, { authenticate }, database] =
-  await Promise.all([
-    importBuilt('services/authService.js'),
-    importBuilt('models/userModel.js'),
-    importBuilt('middleware/auth.js'),
-    importBuilt('db.js'),
-  ]);
+const [
+  { authService, JWT_SECRET },
+  { userModel },
+  { authenticate },
+  database,
+  { createAuthSession },
+] = await Promise.all([
+  importBuilt('services/authService.js'),
+  importBuilt('models/userModel.js'),
+  importBuilt('middleware/auth.js'),
+  importBuilt('db.js'),
+  importBuilt('services/authSessionService.js'),
+]);
 
 test('public registrations require administrator approval before authentication', async () => {
   try {
@@ -113,38 +119,74 @@ test('public registrations require administrator approval before authentication'
       /inactive account/
     );
 
-    const forgedPendingToken = jwt.sign(
-      {
-        userId: registration.user.id,
-        username: registration.user.username,
-        role: registration.user.role,
-      },
-      JWT_SECRET,
-      { expiresIn: '5m' }
+    // Even a correctly signed token for a real server-side session does not
+    // admit an account that is still waiting for approval.
+    const pendingSession = await createAuthSession(
+      registration.user.id,
+      { kind: 'password' },
+      Date.now() + 5 * 60_000
     );
-    let responseStatus = 200;
-    let responseBody;
-    let nextCalled = false;
-    const response = {
-      status(status) {
-        responseStatus = status;
-        return this;
-      },
-      json(body) {
-        responseBody = body;
-        return this;
-      },
+    const present = async claims => {
+      const outcome = { status: 200, body: undefined, nextCalled: false };
+      const response = {
+        set() {
+          return this;
+        },
+        setHeader() {
+          return this;
+        },
+        getHeader() {
+          return undefined;
+        },
+        append() {
+          return this;
+        },
+        clearCookie() {
+          return this;
+        },
+        status(status) {
+          outcome.status = status;
+          return this;
+        },
+        json(body) {
+          outcome.body = body;
+          return this;
+        },
+      };
+      const token = jwt.sign(
+        {
+          userId: registration.user.id,
+          username: registration.user.username,
+          role: registration.user.role,
+          ...claims,
+        },
+        JWT_SECRET,
+        { algorithm: 'HS256', expiresIn: '5m' }
+      );
+      await authenticate(
+        {
+          method: 'GET',
+          originalUrl: '/api/chat',
+          headers: { authorization: `Bearer ${token}` },
+        },
+        response,
+        () => {
+          outcome.nextCalled = true;
+        }
+      );
+      return outcome;
     };
-    await authenticate(
-      { headers: { authorization: `Bearer ${forgedPendingToken}` } },
-      response,
-      () => {
-        nextCalled = true;
-      }
-    );
-    assert.equal(nextCalled, false);
-    assert.equal(responseStatus, 403);
-    assert.equal(responseBody.code, 'ACCOUNT_PENDING');
+    const pending = await present({ sid: pendingSession.id });
+    assert.equal(pending.nextCalled, false);
+    assert.equal(pending.status, 403);
+    assert.equal(pending.body.code, 'ACCOUNT_PENDING');
+
+    // A signed token that names no server-side session is not a session at
+    // all, for a pending account as for any other.
+    const sessionless = await present({});
+    assert.equal(sessionless.nextCalled, false);
+    assert.equal(sessionless.status, 401);
+    assert.equal(sessionless.body.code, 'SESSION_ENDED');
 
     assert.deepEqual(await userModel.getPendingApprovalSummary(), {
       count: 1,

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-const { createCorsMiddleware } = await import(
+const { createApplicationCors, createCorsMiddleware } = await import(
   pathToFileURL(path.resolve('backend/dist/middleware/cors.js')).href
+);
+const requestOrigin = await import(
+  pathToFileURL(path.resolve('backend/dist/utils/requestOrigin.js')).href
 );
 const { createCorsOriginPolicy } = await import(
   pathToFileURL(path.resolve('backend/dist/utils/corsOriginPolicy.js')).href
@@ -349,4 +353,116 @@ test('middleware rejects unexpected Origin types before invoking a permissive ca
     assert.equal(policyCalls, 0);
     assert.match(rejection.message, /Not allowed by CORS/);
   }
+});
+
+test('cookies are offered only to this server and to origins named exactly', async () => {
+  const previous = {
+    CORS_ORIGIN: process.env.CORS_ORIGIN,
+    BASE_URL: process.env.BASE_URL,
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  process.env.CORS_ORIGIN = `${ALLOWED},*`;
+  delete process.env.BASE_URL;
+  process.env.NODE_ENV = 'production';
+  requestOrigin.resetTrustedOriginsForTests();
+
+  const app = express();
+  // The Docker and development configuration: "*" listed and private-network
+  // origins accepted. Neither may ever receive the cookie.
+  app.use(
+    createApplicationCors({
+      listedOrigins: [ALLOWED, '*'],
+      allowNetworkOrigins: true,
+    })
+  );
+  app.get('/ping', (_req, res) => res.json({ ok: true }));
+  app.use((error, _req, res, _next) => {
+    res.status(500).json({ error: error.message });
+  });
+  const server = await new Promise(resolve => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const own = `http://127.0.0.1:${server.address().port}`;
+  const probe = async (origin, init = {}) => {
+    const response = await fetch(`${own}/ping`, {
+      ...init,
+      headers: { ...(origin ? { Origin: origin } : {}), ...init.headers },
+    });
+    return {
+      status: response.status,
+      origin: response.headers.get('access-control-allow-origin'),
+      credentials: response.headers.get('access-control-allow-credentials'),
+      headers: response.headers.get('access-control-allow-headers'),
+      exposed: response.headers.get('access-control-expose-headers'),
+    };
+  };
+  try {
+    // This server's own origin and an exactly named one may send the cookie.
+    for (const trusted of [own, ALLOWED]) {
+      const result = await probe(trusted);
+      assert.equal(result.status, 200, trusted);
+      assert.equal(result.origin, trusted);
+      assert.equal(result.credentials, 'true', trusted);
+    }
+    // Readable, but never with the cookie: the wildcard, a private-network
+    // origin, and another port of this very host.
+    for (const readable of [
+      'https://anywhere.example.test',
+      'http://192.168.1.20:3000',
+      'http://localhost:5173',
+      `http://127.0.0.1:${server.address().port + 1}`,
+    ]) {
+      const result = await probe(readable);
+      assert.equal(result.status, 200, readable);
+      assert.equal(result.origin, readable);
+      assert.equal(result.credentials, null, readable);
+    }
+    const opaque = await probe('null');
+    assert.equal(opaque.credentials, null);
+
+    // A page on another origin can read the mark that tells this server's
+    // own answers from those of a proxy in front of it, and nothing else.
+    for (const reader of [own, ALLOWED, 'https://anywhere.example.test']) {
+      assert.equal((await probe(reader)).exposed, 'X-Libre-Auth', reader);
+    }
+    assert.equal(
+      (await probe(undefined)).exposed,
+      null,
+      'a request without an Origin is not a cross-origin read'
+    );
+
+    const preflight = await probe(own, {
+      method: 'OPTIONS',
+      headers: {
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'x-libre-client',
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.credentials, 'true');
+    assert.match(preflight.headers, /X-Libre-Client/);
+    assert.equal(preflight.exposed, null);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    requestOrigin.resetTrustedOriginsForTests();
+  }
+});
+
+test('production names no foreign origin unless CORS_ORIGIN does', () => {
+  const source = fs.readFileSync(path.resolve('backend/src/index.ts'), 'utf8');
+  const start = source.indexOf('const corsOrigins =');
+  const block = source.slice(start, source.indexOf(');', start));
+  assert.match(block, /isProduction\s*\?\s*\[\]/);
+  assert.equal(
+    requestOrigin.namedTrustedOrigins({ NODE_ENV: 'production' }).size,
+    0
+  );
+  assert.deepEqual(
+    [...requestOrigin.namedTrustedOrigins({ NODE_ENV: 'development' })].sort(),
+    ['http://127.0.0.1:5173', 'http://localhost:5173']
+  );
 });

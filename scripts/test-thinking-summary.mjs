@@ -419,16 +419,19 @@ for (const id of ['summary-owner', 'summary-other']) {
     )
     .run(id, id, now, now);
 }
-const token = authService.generateToken({
-  id: 'summary-owner',
-  username: 'summary-owner',
-  email: null,
-  role: 'user',
-  status: 'active',
-  avatar: null,
-  createdAt: new Date(now).toISOString(),
-  updatedAt: new Date(now).toISOString(),
-});
+const token = await authService.issueSession(
+  {
+    id: 'summary-owner',
+    username: 'summary-owner',
+    email: null,
+    role: 'user',
+    status: 'active',
+    avatar: null,
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString(),
+  },
+  { kind: 'password' }
+);
 const ownSession = await chatService.createSession(
   'chat-model',
   'Unchanged title',
@@ -616,4 +619,3 @@ test('an explicitly selected task persona can summarize with its backing plugin'
   assert.equal(item.calls.plugin[0][4], 'persona-provider');
   assert.equal(item.calls.ollama.length + item.calls.dsh.length, 0);
 });
-

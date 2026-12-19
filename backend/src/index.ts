@@ -58,8 +58,8 @@ import {
   requestContext,
   requestLogger,
 } from './middleware/index.js';
-import { createCorsMiddleware } from './middleware/cors.js';
-import { createCorsOriginPolicy } from './utils/corsOriginPolicy.js';
+import { createApplicationCors } from './middleware/cors.js';
+import { announceSessionProtocol } from './services/sessionCookieService.js';
 import {
   authenticate,
   optionalAuth,
@@ -84,6 +84,7 @@ import promptsRoutes from './routes/prompts.js';
 import skillsRoutes from './routes/skills.js';
 import toolsRoutes from './routes/tools.js';
 import authRoutes from './routes/auth.js';
+import authSessionRoutes from './routes/authSession.js';
 import usersRoutes from './routes/users.js';
 import personaRoutes from './routes/personas.js';
 import ttsRoutes from './routes/tts.js';
@@ -243,25 +244,23 @@ const port = process.env.PORT || (isProduction ? 8080 : 3001);
 const host =
   process.env.WEBUI_HOST?.trim() ||
   (process.env.DOCKER_ENV === 'true' ? '0.0.0.0' : '127.0.0.1');
-const corsOrigins = process.env.CORS_ORIGIN?.split(',') || [
-  'http://localhost:5173',
-  'http://localhost:3000',
-  'http://localhost:8080',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:8080',
-  `http://localhost:${port}`, // Allow same-origin when serving frontend
-  `http://127.0.0.1:${port}`,
-];
-
-// Multi-user safe CORS configuration: the browser origin must be listed in
-// CORS_ORIGIN (or CORS_ORIGIN must be "*"), with private-network origins
-// accepted outside production or inside Docker so LAN access keeps working.
-const isOriginAllowed = createCorsOriginPolicy({
-  allowedOrigins: corsOrigins,
-  allowNetworkOrigins:
-    process.env.NODE_ENV !== 'production' || process.env.DOCKER_ENV === 'true',
-});
+// Without CORS_ORIGIN, a production server names no foreign origin at all:
+// the page it serves is its own origin and needs no entry. Development keeps
+// the usual local dev-server ports.
+const corsOrigins =
+  process.env.CORS_ORIGIN?.split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean) ||
+  (isProduction
+    ? []
+    : [
+        'http://localhost:5173',
+        'http://localhost:3000',
+        'http://localhost:8080',
+        'http://127.0.0.1:5173',
+        'http://127.0.0.1:3000',
+        'http://127.0.0.1:8080',
+      ]);
 
 /**
  * Hashes of the inline scripts in the served page.
@@ -406,14 +405,17 @@ app.use(
   }
 }
 
-// CORS configuration
+// CORS configuration. The browser origin must be this server's own, be listed
+// in CORS_ORIGIN (or CORS_ORIGIN must be "*"), or be a private-network origin
+// outside production or inside Docker so LAN access keeps working. Being
+// allowed to read responses is not being trusted with the session cookie.
+app.use(announceSessionProtocol);
 app.use(
-  createCorsMiddleware({
-    isOriginAllowed,
-    rejection: () => new Error('Not allowed by CORS'),
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true,
+  createApplicationCors({
+    listedOrigins: corsOrigins,
+    allowNetworkOrigins:
+      process.env.NODE_ENV !== 'production' ||
+      process.env.DOCKER_ENV === 'true',
   })
 );
 
@@ -609,7 +611,11 @@ const pluginRouteRateLimiter = rateLimit({
 });
 
 // API routes
-app.use('/api/auth', authRateLimiter, optionalAuth, authRoutes);
+// One rate limit and one optional identity lookup for every /api/auth
+// request, then the two routers that share the path.
+app.use('/api/auth', authRateLimiter, optionalAuth);
+app.use('/api/auth', authSessionRoutes);
+app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRateLimiter, optionalAuth, usersRoutes);
 app.use('/api/ollama', ollamaRateLimiter, ollamaRoutes);
 app.use('/api/chat', chatRateLimiter, optionalAuth, chatRoutes);

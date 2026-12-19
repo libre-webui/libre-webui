@@ -78,6 +78,16 @@ const authSession = (row: NumericRow): StoredAuthSessionRecord => ({
   last_seen_at: number(row.last_seen_at, 'session last_seen_at'),
   expires_at: number(row.expires_at, 'session expires_at'),
   revoked_at: nullableNumber(row.revoked_at, 'session revoked_at'),
+  reauthenticated_at: nullableNumber(
+    row.reauthenticated_at,
+    'session reauthenticated_at'
+  ),
+  binding_key:
+    typeof row.binding_key === 'string' && row.binding_key
+      ? row.binding_key
+      : null,
+  token_generation: number(row.token_generation, 'session token_generation'),
+  rotated_at: nullableNumber(row.rotated_at, 'session rotated_at'),
 });
 
 const apiToken = (row: NumericRow): StoredApiTokenRecord => ({
@@ -381,8 +391,9 @@ class PostgresAuthSessionRepository implements AuthSessionRepository {
     await this.database.query(
       `INSERT INTO auth_sessions
          (id, user_id, kind, ip_hash, user_agent,
-          created_at, last_seen_at, expires_at, revoked_at, revoked_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          created_at, last_seen_at, expires_at, revoked_at, revoked_by,
+          reauthenticated_at, binding_key, token_generation, rotated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         session.id,
         session.user_id,
@@ -394,6 +405,10 @@ class PostgresAuthSessionRepository implements AuthSessionRepository {
         session.expires_at,
         session.revoked_at,
         session.revoked_by,
+        session.reauthenticated_at,
+        session.binding_key,
+        session.token_generation,
+        session.rotated_at,
       ]
     );
   }
@@ -416,11 +431,74 @@ class PostgresAuthSessionRepository implements AuthSessionRepository {
     return result.rows.map(authSession);
   }
 
-  async touch(sessionId: string, lastSeenAt: number): Promise<boolean> {
+  async findUsable(
+    sessionId: string,
+    now: number,
+    idleCutoff: number | null
+  ): Promise<StoredAuthSessionRecord | null> {
+    const result = await this.database.query(
+      `SELECT * FROM auth_sessions
+        WHERE id = $1 AND revoked_at IS NULL AND expires_at > $2
+          AND ($3::bigint IS NULL OR last_seen_at > $3::bigint)`,
+      [sessionId, now, idleCutoff]
+    );
+    return result.rows[0] ? authSession(result.rows[0]) : null;
+  }
+
+  async touch(
+    sessionId: string,
+    lastSeenAt: number,
+    idleCutoff: number | null
+  ): Promise<boolean> {
     const result = await this.database.query(
       `UPDATE auth_sessions SET last_seen_at = $1
-        WHERE id = $2 AND revoked_at IS NULL`,
-      [lastSeenAt, sessionId]
+        WHERE id = $2 AND revoked_at IS NULL AND expires_at > $1
+          AND ($3::bigint IS NULL OR last_seen_at > $3::bigint)`,
+      [lastSeenAt, sessionId, idleCutoff]
+    );
+    return changes(result.rowCount) > 0;
+  }
+
+  async bindKey(
+    sessionId: string,
+    bindingKey: string,
+    now: number
+  ): Promise<boolean> {
+    const result = await this.database.query(
+      `UPDATE auth_sessions
+          SET binding_key = $1,
+              token_generation = token_generation + 1,
+              rotated_at = $3
+        WHERE id = $2 AND binding_key IS NULL
+          AND revoked_at IS NULL AND expires_at > $3`,
+      [bindingKey, sessionId, now]
+    );
+    return changes(result.rowCount) > 0;
+  }
+
+  async advanceGeneration(
+    sessionId: string,
+    expectedGeneration: number,
+    rotatedAt: number
+  ): Promise<boolean> {
+    const result = await this.database.query(
+      `UPDATE auth_sessions
+          SET token_generation = token_generation + 1, rotated_at = $1
+        WHERE id = $2 AND token_generation = $3
+          AND revoked_at IS NULL AND expires_at > $1`,
+      [rotatedAt, sessionId, expectedGeneration]
+    );
+    return changes(result.rowCount) > 0;
+  }
+
+  async markReauthenticated(
+    sessionId: string,
+    confirmedAt: number
+  ): Promise<boolean> {
+    const result = await this.database.query(
+      `UPDATE auth_sessions SET reauthenticated_at = $1
+        WHERE id = $2 AND revoked_at IS NULL AND expires_at > $1`,
+      [confirmedAt, sessionId]
     );
     return changes(result.rowCount) > 0;
   }

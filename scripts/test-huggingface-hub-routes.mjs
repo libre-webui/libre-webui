@@ -76,21 +76,24 @@ for (const user of userRecords) {
   });
 }
 
-const tokenFor = user =>
-  authService.generateToken({
-    id: user.id,
-    username: user.username,
-    email: null,
-    role: user.role,
-    status: 'active',
-    approvedAt: new Date(now).toISOString(),
-    approvedBy: null,
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
-const userToken = tokenFor(userRecords[0]);
-const adminToken = tokenFor(userRecords[1]);
+const tokenFor = async user =>
+  await authService.issueSession(
+    {
+      id: user.id,
+      username: user.username,
+      email: null,
+      role: user.role,
+      status: 'active',
+      approvedAt: new Date(now).toISOString(),
+      approvedBy: null,
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
+const userToken = await tokenFor(userRecords[0]);
+const adminToken = await tokenFor(userRecords[1]);
 
 const app = express();
 app.use(express.json());
@@ -118,6 +121,7 @@ test('Hugging Face Hub task discovery is authenticated route behavior', async ()
   assert.equal(unauthenticated.status, 401);
   assert.deepEqual(await unauthenticated.json(), {
     success: false,
+    code: 'AUTH_REQUIRED',
     message: 'No authorization token provided',
   });
 

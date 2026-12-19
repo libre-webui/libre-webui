@@ -124,7 +124,7 @@ const automationJobsFor = automationId =>
 
 const database = getDatabase();
 const now = Date.now();
-const createUser = id => {
+const createUser = async id => {
   database
     .prepare(
       `INSERT INTO users
@@ -133,20 +133,23 @@ const createUser = id => {
        VALUES (?, ?, NULL, 'unused', 'user', 'active', NULL, ?, ?)`
     )
     .run(id, id, now, now);
-  return authService.generateToken({
-    id,
-    username: id,
-    email: null,
-    role: 'user',
-    status: 'active',
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
+  return await authService.issueSession(
+    {
+      id,
+      username: id,
+      email: null,
+      role: 'user',
+      status: 'active',
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
 };
 
-const ownerToken = createUser('automation-owner');
-const strangerToken = createUser('automation-stranger');
+const ownerToken = await createUser('automation-owner');
+const strangerToken = await createUser('automation-stranger');
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));

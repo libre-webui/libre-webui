@@ -3,7 +3,7 @@
  *
  * Covers: signup issuing a sid-bound token backed by an auth_sessions row,
  * middleware acceptance, single-session revocation, revoke-others sparing the
- * current session, legacy (sid-less) tokens and the invalid-before epoch,
+ * current session, refusal of tokens that name no session,
  * session listing with revocation metadata, and revocation listeners.
  */
 import assert from 'node:assert/strict';
@@ -11,7 +11,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+
+const jwt = createRequire(path.resolve('backend/package.json'))('jsonwebtoken');
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-auth-sessions-'));
 process.env.DATA_DIR = dataDir;
@@ -42,6 +45,12 @@ const callAuthenticate = (token, requestPath = '/api/chat/sessions') =>
       statusCode: 200,
       status(code) {
         this.statusCode = code;
+        return this;
+      },
+      set() {
+        return this;
+      },
+      clearCookie() {
         return this;
       },
       json(body) {
@@ -121,24 +130,35 @@ test('revoke-others spares the current session and kills the rest', async () => 
   assert.equal((await callAuthenticate(drop.token)).status, 401);
 });
 
-test('legacy sid-less tokens work until the revoke-all epoch passes', async () => {
+test('a token that names no server-side session is never a session', async () => {
   const login = await authService.login('session_admin', password);
-  const legacyToken = authService.generateToken(login.user);
-  assert.equal(decodePayload(legacyToken).sid, undefined);
+  assert.equal(login?.status, 'authenticated');
 
-  let outcome = await callAuthenticate(legacyToken);
-  assert.equal(outcome.status, 200, 'legacy token accepted before epoch');
-  assert.equal(outcome.req.auth?.kind, 'legacy-token');
+  // The service refuses to mint one.
+  assert.throws(
+    () => authService.generateToken(login.user),
+    /needs a server-side session/
+  );
 
-  // Ensure the revocation epoch lands strictly after the token's iat second.
-  await new Promise(resolve => setTimeout(resolve, 5));
+  // One signed with the real secret, as releases before server-side sessions
+  // issued them, is refused: nothing could ever revoke it.
+  const sidless = jwt.sign(
+    {
+      userId: login.user.id,
+      username: login.user.username,
+      role: login.user.role,
+    },
+    process.env.JWT_SECRET,
+    { algorithm: 'HS256', expiresIn: '7d' }
+  );
+  assert.equal(authService.verifyToken(sidless), null);
+  const outcome = await callAuthenticate(sidless);
+  assert.equal(outcome.status, 401);
+  assert.equal(outcome.body.code, 'SESSION_ENDED');
+  assert.equal(await authService.getUserFromToken(sidless), null);
+
   await sessions.revokeAllAuthSessions(admin.id, admin.id);
-  const epoch = await sessions.getTokenInvalidBefore(admin.id);
-  assert.ok(epoch > 0, 'invalid-before epoch stamped');
-  assert.ok(decodePayload(legacyToken).iat * 1000 < epoch);
-
-  outcome = await callAuthenticate(legacyToken);
-  assert.equal(outcome.status, 401, 'legacy token rejected after epoch');
+  assert.equal((await callAuthenticate(login.token)).status, 401);
 });
 
 test('listSessionsForUser exposes revocation metadata', async () => {

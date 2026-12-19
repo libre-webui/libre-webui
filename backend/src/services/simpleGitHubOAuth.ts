@@ -165,38 +165,6 @@ export class GitHubOAuthService {
   }
 
   /**
-   * Process GitHub OAuth callback
-   */
-  async processCallback(
-    code: string
-  ): Promise<{ user: UserPublic; token: string } | null> {
-    try {
-      // Exchange code for access token
-      const accessToken = await this.exchangeCodeForToken(code);
-      if (!accessToken) return null;
-
-      // Get user profile
-      const profile = await this.getUserProfile(accessToken);
-      if (!profile) return null;
-
-      // Create or find user
-      const user = await this.createOrFindUser(profile);
-      if (!user) return null;
-      if (user.status !== 'active') return null;
-
-      // Issue a revocable session-bound JWT
-      const jwtToken = await authService.issueSession(user, {
-        kind: 'oauth:github',
-      });
-
-      return { user, token: jwtToken };
-    } catch (error) {
-      logger.error('GitHub OAuth callback error:', error);
-      return null;
-    }
-  }
-
-  /**
    * Process user from GitHub profile (alias for createOrFindUser)
    */
   async processUser(profile: GitHubProfile): Promise<UserPublic | null> {

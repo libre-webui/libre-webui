@@ -58,19 +58,22 @@ const insertUser = getDatabase().prepare(
 );
 insertUser.run('catalog-admin', 'catalog-admin', 'admin', now, now);
 insertUser.run('catalog-member', 'catalog-member', 'user', now, now);
-const tokenFor = (id, role) =>
-  authService.generateToken({
-    id,
-    username: id,
-    email: null,
-    role,
-    status: 'active',
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
-const adminToken = tokenFor('catalog-admin', 'admin');
-const memberToken = tokenFor('catalog-member', 'user');
+const tokenFor = async (id, role) =>
+  await authService.issueSession(
+    {
+      id,
+      username: id,
+      email: null,
+      role,
+      status: 'active',
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
+const adminToken = await tokenFor('catalog-admin', 'admin');
+const memberToken = await tokenFor('catalog-member', 'user');
 
 const app = express();
 app.use(express.json({ limit: '5mb' }));

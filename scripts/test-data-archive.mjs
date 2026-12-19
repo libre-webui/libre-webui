@@ -101,16 +101,19 @@ for (const userId of [
     .run(userId, userId, now, now);
 }
 
-const token = authService.generateToken({
-  id: ROUTE_USER,
-  username: ROUTE_USER,
-  email: null,
-  role: 'user',
-  status: 'active',
-  avatar: null,
-  createdAt: new Date(now).toISOString(),
-  updatedAt: new Date(now).toISOString(),
-});
+const token = await authService.issueSession(
+  {
+    id: ROUTE_USER,
+    username: ROUTE_USER,
+    email: null,
+    role: 'user',
+    status: 'active',
+    avatar: null,
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString(),
+  },
+  { kind: 'password' }
+);
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use('/api/preferences', preferencesRouter);

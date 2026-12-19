@@ -60,7 +60,10 @@ Hostnames merely beginning with those strings, such as
 `localhost.attacker.example`, are not local addresses. IPv6 origins require an
 explicit entry or `*`; they are not automatically included in the network
 exception. Native production deployments use only the explicit origin list or
-wildcard. CORS does not replace the API's bearer-token authentication.
+wildcard. CORS decides who may read responses; it does not replace
+authentication. The session cookie is offered only to the server's own origin
+and to origins named exactly in `CORS_ORIGIN` or `BASE_URL`, never to `*`, a
+network range or `null`.
 
 Source launches anchor relative `DATA_DIR`, `PLUGINS_DIR`, and
 `PLATFORM_PREFLIGHT_TMP_DIR` values at the backend directory, independent of
@@ -228,21 +231,28 @@ pre-created directory in a `ReadWritePaths=` service drop-in; see
 
 ## Authentication and Security
 
-| Variable                      | Default                           | Purpose                                                   |
-| ----------------------------- | --------------------------------- | --------------------------------------------------------- |
-| `ENABLE_SIGNUP`               | `false`                           | Allow registration after the first local administrator    |
-| `JWT_SECRET`                  | generated/fallback in development | JWT signing secret; set explicitly in production          |
-| `JWT_EXPIRES_IN`              | `7d`                              | Session-token lifetime                                    |
-| `ENCRYPTION_KEY`              | auto-generated                    | 64-character hex key for encrypted values                 |
-| `DEBUG_ENCRYPTION`            | unset                             | Logs encryption debug output when set                     |
-| `TURNSTILE_SITE_KEY`          | unset                             | Cloudflare Turnstile site key for login and signup        |
-| `TURNSTILE_SECRET_KEY`        | unset                             | Cloudflare Turnstile secret key for backend verification  |
-| `TURNSTILE_EXPECTED_HOSTNAME` | hostname from `BASE_URL`          | Required hostname in Cloudflare's verification response   |
-| `MFA_REQUIRED_MODE`           | unset (admin toggle, `optional`)  | Pin the two-factor policy to `optional` or `required`     |
-| `WEBAUTHN_RP_ID`              | request hostname                  | Fixed relying-party id for passkeys behind many hostnames |
-| `VAPID_PUBLIC_KEY`            | generated and stored encrypted    | Pin the Web Push VAPID public key (base64url P-256 point) |
-| `VAPID_PRIVATE_KEY`           | generated and stored encrypted    | Pin the Web Push VAPID private key (base64url scalar)     |
-| `VAPID_SUBJECT`               | `mailto:admin@localhost`          | Contact claim inside signed Web Push authorizations       |
+| Variable                               | Default                           | Purpose                                                       |
+| -------------------------------------- | --------------------------------- | ------------------------------------------------------------- |
+| `ENABLE_SIGNUP`                        | `false`                           | Allow registration after the first local administrator        |
+| `JWT_SECRET`                           | generated/fallback in development | JWT signing secret; set explicitly in production              |
+| `JWT_EXPIRES_IN`                       | `7d`                              | Absolute session lifetime; at most `90d`                      |
+| `SESSION_IDLE_TIMEOUT`                 | `3d`                              | Idle limit of a session; at least `5m`, or `off`              |
+| `SESSION_BINDING`                      | `preferred`                       | Tie browser sessions to a key: `preferred`, `required`, `off` |
+| `SESSION_BEARER_MODE`                  | `on`                              | `off` refuses session tokens in the `Authorization` header    |
+| `IDENTITY_CONFIRMATION_MODE`           | unset (admin setting, `required`) | Pin identity confirmation to `required` or `off`              |
+| `IDENTITY_CONFIRMATION_WINDOW_SECONDS` | unset (admin setting, `300`)      | Pin how long a confirmation counts, 60 to 3600 seconds        |
+| `API_TOKEN_DEFAULT_TTL_DAYS`           | `90`                              | Lifetime of an API key created without one                    |
+| `API_TOKEN_MAX_TTL_DAYS`               | `365`                             | Longest lifetime an API key may be given                      |
+| `ENCRYPTION_KEY`                       | auto-generated                    | 64-character hex key for encrypted values                     |
+| `DEBUG_ENCRYPTION`                     | unset                             | Logs encryption debug output when set                         |
+| `TURNSTILE_SITE_KEY`                   | unset                             | Cloudflare Turnstile site key for login and signup            |
+| `TURNSTILE_SECRET_KEY`                 | unset                             | Cloudflare Turnstile secret key for backend verification      |
+| `TURNSTILE_EXPECTED_HOSTNAME`          | hostname from `BASE_URL`          | Required hostname in Cloudflare's verification response       |
+| `MFA_REQUIRED_MODE`                    | unset (admin toggle, `optional`)  | Pin the two-factor policy to `optional` or `required`         |
+| `WEBAUTHN_RP_ID`                       | request hostname                  | Fixed relying-party id for passkeys behind many hostnames     |
+| `VAPID_PUBLIC_KEY`                     | generated and stored encrypted    | Pin the Web Push VAPID public key (base64url P-256 point)     |
+| `VAPID_PRIVATE_KEY`                    | generated and stored encrypted    | Pin the Web Push VAPID private key (base64url scalar)         |
+| `VAPID_SUBJECT`                        | `mailto:admin@localhost`          | Contact claim inside signed Web Push authorizations           |
 
 Turnstile is enabled only when both Turnstile keys are present.
 
@@ -250,10 +260,18 @@ Turnstile is enabled only when both Turnstile keys are present.
 database, then blocks additional local and OAuth accounts. Protect a remotely
 reachable bootstrap route with an outer identity boundary before first start.
 
-Every issued JWT is bound to a server-side session (`sid` claim), so signing
-out or revoking a session from Settings → Sessions invalidates the token
-immediately on every replica and closes live WebSocket connections. Security
-audit retention is configurable:
+Every session is a record on the server, so signing out or revoking a
+session from Settings → Sessions takes effect immediately on every replica
+and closes live WebSocket connections. In a browser the session is an
+`HttpOnly` cookie honoured only for the server's own pages; native clients
+send a session token in the `Authorization` header unless
+`SESSION_BEARER_MODE=off`. A session ends at its idle limit or its absolute
+deadline, whichever comes first. `SESSION_IDLE_TIMEOUT`, `SESSION_BINDING`,
+`SESSION_BEARER_MODE` and the API key lifetimes stop the server at start-up
+when they cannot be read; an unreadable `JWT_EXPIRES_IN` falls back to `7d`
+and a longer value than `90d` is shortened to `90d`. See
+[Authentication & Security](./12-AUTHENTICATION.md#sessions) for the details.
+Security audit retention is configurable:
 
 | Variable               | Default | Purpose                                             |
 | ---------------------- | ------- | --------------------------------------------------- |
@@ -292,14 +310,14 @@ Chat WebSocket admission can be tuned without weakening authentication:
 | `CHAT_WS_MAX_CONNECTIONS_PER_USER`        | `5`     | Concurrent authenticated sockets per account            |
 | `WEBSOCKET_TICKET_TTL_MS`                 | `30000` | One-use Chat/Work ticket lifetime; capped at 60 seconds |
 
-The browser exchanges its normal Authorization header for an opaque ticket and
+The browser exchanges its session for an opaque ticket and
 puts only that short-lived value in the WebSocket upgrade URL. Tickets are
 single use, protocol-bound, session-bounded, and stored only as hashes. This
 keeps durable session tokens out of reverse-proxy request-target logs.
-When `CORS_ORIGIN` or `BASE_URL` is configured, browser upgrades with an
-`Origin` header must match one of those configured origins. Set at least one on
-a remotely reachable deployment; with neither configured, the Origin filter
-is permissive for local-development compatibility.
+A browser upgrade with an `Origin` header must come from the host the request
+was addressed to, or from an origin named in `CORS_ORIGIN` or `BASE_URL`. With
+neither configured, only the server's own host is accepted. Development mode
+also accepts local and private-network origins.
 Originless upgrades remain supported intentionally for Electron and
 non-browser clients, where browsers' Origin control is unavailable; they still
 need a valid one-use ticket and receive the same current account, Work-access,

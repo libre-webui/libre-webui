@@ -381,7 +381,7 @@ test('GET /api/plugins returns the refreshed catalog after a reload', async () =
   app.use('/api/plugins', authenticate, pluginRoutes);
   const server = await listen(app);
   const headers = {
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
     'Content-Type': 'application/json',
   };
 

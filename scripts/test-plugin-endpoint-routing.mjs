@@ -526,7 +526,7 @@ test('pre-upgrade writable definitions stay quarantined across every execution p
   app.use('/api/plugins', authenticate, pluginRoutes);
   const server = await listen(app);
   const userHeaders = {
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
     'Content-Type': 'application/json',
   };
 
@@ -731,7 +731,7 @@ test('plugin credential checks await lookup results and report lookup failures',
   const server = await listen(app);
   const user = upsertTestUser('plugin-credential-check-user', 'user');
   const headers = {
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
   };
   const url = `${server.baseUrl}/api/plugins/openai/credentials/check`;
 
@@ -827,7 +827,9 @@ test('plugin routes require authentication and preserve non-admin generation set
     }
 
     const normalUser = upsertTestUser('plugin-route-normal-user', 'user');
-    const normalToken = authService.generateToken(normalUser);
+    const normalToken = await authService.issueSession(normalUser, {
+      kind: 'password',
+    });
     const normalHeaders = {
       Authorization: `Bearer ${normalToken}`,
       'Content-Type': 'application/json',
@@ -1008,7 +1010,9 @@ test('plugin routes require authentication and preserve non-admin generation set
     );
 
     const adminUser = upsertTestUser('plugin-route-admin-user', 'admin');
-    const adminToken = authService.generateToken(adminUser);
+    const adminToken = await authService.issueSession(adminUser, {
+      kind: 'password',
+    });
     const adminHeaders = {
       Authorization: `Bearer ${adminToken}`,
       'Content-Type': 'application/json',
@@ -1234,7 +1238,7 @@ test('plugin routes require authentication and preserve non-admin generation set
     assert.equal(selectorInstall.status, 200);
     const selectorUser = upsertTestUser('dynamic-selector-normal-user', 'user');
     const selectorUserHeaders = {
-      Authorization: `Bearer ${authService.generateToken(selectorUser)}`,
+      Authorization: `Bearer ${await authService.issueSession(selectorUser, { kind: 'password' })}`,
       'Content-Type': 'application/json',
     };
     const selectorDisplay = await (
@@ -3386,7 +3390,7 @@ test('TTS routes preserve configured output formats and provider clone errors', 
   app.use('/api/tts', ttsRoutes);
   const server = await listen(app);
   const headers = {
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
   };
 
   try {
@@ -3511,7 +3515,7 @@ test('TTS and media routes translate provider authentication failures to 502', a
   app.use('/api/media', mediaRoutes);
   const server = await listen(app);
   const headers = {
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
     'Content-Type': 'application/json',
   };
   let providerStatus = 401;
@@ -3573,7 +3577,7 @@ test('sound and video routes apply the correct transport lifetime', async () => 
   app.use('/api/media', mediaRoutes);
   const server = await listen(app);
   const headers = {
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
     'Content-Type': 'application/json',
   };
   const observed = [];
@@ -3681,8 +3685,15 @@ test('durably queued video jobs survive response disconnects and stay user-scope
   const server = await listen(app);
   const publicationCommitted = Promise.withResolvers();
   const releaseResponse = Promise.withResolvers();
+  const sessionTokens = new Map();
+  for (const user of [owner, other]) {
+    sessionTokens.set(
+      user.id,
+      await authService.issueSession(user, { kind: 'password' })
+    );
+  }
   const auth = user => ({
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${sessionTokens.get(user.id)}`,
     'Content-Type': 'application/json',
   });
 
@@ -3814,7 +3825,7 @@ test('video job deletion waits for provider cancellation confirmation', async ()
           {
             method: 'DELETE',
             headers: {
-              Authorization: `Bearer ${authService.generateToken(user)}`,
+              Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
             },
           }
         );
@@ -3844,7 +3855,7 @@ test('concurrent video resume requests save one gallery result', async () => {
   app.use('/api/media', mediaRoutes);
   const server = await listen(app);
   const headers = {
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
     'Content-Type': 'application/json',
   };
   let polls = 0;
@@ -3938,7 +3949,7 @@ test('media disconnect aborts provider work and suppresses an abort-ignoring lat
               {
                 method: 'POST',
                 headers: {
-                  Authorization: `Bearer ${authService.generateToken(user)}`,
+                  Authorization: `Bearer ${await authService.issueSession(user, { kind: 'password' })}`,
                   'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
@@ -3995,8 +4006,15 @@ test('voice-clone uploads have a dedicated request and 10 MiB memory limit', asy
   app.use(express.json());
   app.use('/api/tts', ttsRoutes);
   const server = await listen(app);
+  const sessionTokens = new Map();
+  for (const user of [cloneUser, oversizedUser]) {
+    sessionTokens.set(
+      user.id,
+      await authService.issueSession(user, { kind: 'password' })
+    );
+  }
   const tokenFor = user => ({
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${sessionTokens.get(user.id)}`,
   });
   const cloneForm = audio => {
     const form = new FormData();
@@ -4459,9 +4477,14 @@ test('image routes require authentication before exposing provider or gallery da
   let statusCode = 200;
   let responseBody;
   let continued = false;
+  const responseHeaders = new Map();
   await authLayer.handle(
-    { headers: {} },
+    { method: 'GET', originalUrl: '/api/image-gen/plugins', headers: {} },
     {
+      set(name, value) {
+        responseHeaders.set(String(name).toLowerCase(), value);
+        return this;
+      },
       status(value) {
         statusCode = value;
         return this;
@@ -4478,8 +4501,10 @@ test('image routes require authentication before exposing provider or gallery da
 
   assert.equal(continued, false);
   assert.equal(statusCode, 401);
+  assert.equal(responseHeaders.get('cache-control'), 'no-store');
   assert.deepEqual(responseBody, {
     success: false,
+    code: 'AUTH_REQUIRED',
     message: 'No authorization token provided',
   });
 });

@@ -356,7 +356,7 @@ test('saved voice use fails closed after provider routing changes', async () => 
         const response = await fetch(`${server.baseUrl}/api/tts/generate`, {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${authService.generateToken(owner)}`,
+            Authorization: `Bearer ${await authService.issueSession(owner, { kind: 'password' })}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -485,10 +485,10 @@ test('HTTP routes require consent, redact secrets, isolate owners, and bind prof
   const owner = upsertUser('voice-profile-route-owner');
   const attacker = upsertUser('voice-profile-route-attacker');
   const ownerHeaders = {
-    Authorization: `Bearer ${authService.generateToken(owner)}`,
+    Authorization: `Bearer ${await authService.issueSession(owner, { kind: 'password' })}`,
   };
   const attackerHeaders = {
-    Authorization: `Bearer ${authService.generateToken(attacker)}`,
+    Authorization: `Bearer ${await authService.issueSession(attacker, { kind: 'password' })}`,
   };
   const plugin = clonePlugin();
   const cloneCalls = [];
@@ -694,8 +694,15 @@ test('saved-voice generation caps in-flight batches per user and globally across
   app.use(express.json());
   app.use('/api/tts', ttsRoutes);
   const server = await listen(app);
+  const sessionTokens = new Map();
+  for (const user of [owner, peer, third]) {
+    sessionTokens.set(
+      user.id,
+      await authService.issueSession(user, { kind: 'password' })
+    );
+  }
   const headersFor = user => ({
-    Authorization: `Bearer ${authService.generateToken(user)}`,
+    Authorization: `Bearer ${sessionTokens.get(user.id)}`,
     'Content-Type': 'application/json',
   });
   const generate = (user, profileId, index, base64 = false) =>
@@ -863,9 +870,8 @@ test('consent lifecycle: expiry and revocation block use, receipts count transfe
 
 test('voice access modes gate features centrally and honor env pins', async () => {
   const { authorize } = await import(
-    pathToFileURL(
-      path.join(distRoot, 'services', 'authorizationService.js')
-    ).href
+    pathToFileURL(path.join(distRoot, 'services', 'authorizationService.js'))
+      .href
   );
   const voiceAccess = await import(
     pathToFileURL(path.join(distRoot, 'services', 'voiceAccessService.js')).href

@@ -10,7 +10,7 @@ image: /img/social/12.png
 
 # Authentication & Security
 
-Libre WebUI uses local user accounts with JWT sessions. A fresh installation
+Libre WebUI uses local user accounts and server-side sessions. A fresh installation
 always permits one local administrator bootstrap. Public registration for every
 later local or OAuth account is closed by default.
 
@@ -194,25 +194,195 @@ defaults to 180 days (`AUDIT_RETENTION_DAYS`).
 
 ## Sessions
 
-The backend signs JWTs with `JWT_SECRET`. Set a stable secret in production:
+Every sign-in creates a session record on the server. The record is the
+authority: it holds the deadlines, the sign-in method and whether the session
+was ended, and every request is checked against it. Signing out or revoking a
+session takes effect at once on every replica and closes its live WebSocket
+connections.
+
+### Where the session lives
+
+In a browser the session is an `HttpOnly` cookie. Script running in the page
+cannot read it, so a flaw in page content or a hostile browser extension
+cannot copy the session and use it somewhere else. The page holds no
+credential at all: a sign-in answers with the account and the session's
+deadlines, never with a token.
+
+- The cookie is `__Host-libre_session` over HTTPS (`Secure`, host-only) and
+  `libre_session` over plain HTTP. It is `SameSite=Strict` with `Path=/`.
+- The server honours the cookie only for requests made by its own pages. A
+  request that carries an `Origin` header must come from the server's own
+  origin, or from an origin named exactly in `CORS_ORIGIN` or `BASE_URL`.
+  `*`, private-network ranges and the opaque origin `null` never qualify. A
+  request that changes something must always say where it came from; one that
+  does not is refused with `403 CROSS_ORIGIN_REQUEST`.
+- A native client (the macOS app, a script that signs in with a password) has
+  no page and no cookie jar tied to one. It receives a session token in the
+  sign-in response and sends it in the `Authorization` header. An instance
+  that is only used from browsers can refuse those tokens with
+  `SESSION_BEARER_MODE=off`. API keys are not affected by that setting.
+- An interface hosted on a different origin than the API cannot hold the
+  cookie and keeps signing in with a token in page storage. Serve the
+  interface from the API's own origin, which every packaged deployment does,
+  to get the cookie. `SESSION_BEARER_MODE=off` requires it.
+- A WebSocket connection never carries the session. The page exchanges the
+  session for a short-lived, one-use ticket, and the connection closes when
+  the session ends.
+
+The server marks its own responses with the header `X-Libre-Auth: 1`. The
+interface uses it to tell the server's own `401` from one written by a proxy
+or by a replica that is still being updated. After an unmarked `401` it asks
+again, three times over about four seconds, and a cookie session is never
+ended by one. A stored token has no such assurance, because an instance that
+predates the mark refuses an expired token the same way: when the refusal
+lasts through the retries and the browser holds no cookie session, the token
+is dropped and the sign-in page is shown. Reverse proxies must pass the
+header through: without it the interface cannot tell that a cookie session
+has ended and keeps asking instead of showing the sign-in page.
+
+### Deadlines
+
+A session ends at whichever deadline comes first.
+
+| Deadline | Setting                | Default | Accepted values                                            |
+| -------- | ---------------------- | ------- | ---------------------------------------------------------- |
+| Idle     | `SESSION_IDLE_TIMEOUT` | `3d`    | A duration such as `30m`, `8h`, `3d`; at least `5m`; `off` |
+| Absolute | `JWT_EXPIRES_IN`       | `7d`    | A duration such as `12h` or `30d`; at most `90d`           |
+
+Both deadlines are part of the database query that admits a request, so every
+replica agrees and no clock on the client plays a part. Using the session
+moves the idle deadline. Nothing moves the absolute one: it is fixed when the
+person signs in.
+
+A `SESSION_IDLE_TIMEOUT` that cannot be read stops the server at start-up
+rather than switching the limit off. A `JWT_EXPIRES_IN` that cannot be read,
+or is zero, falls back to `7d`, and a value above `90d` is shortened to `90d`.
+Both cases are logged.
+
+### Sessions tied to the browser
+
+When the browser can hold a key (any HTTPS page, or `localhost`), the
+interface creates a P-256 key pair that cannot be exported from the browser
+and registers its public half with the session. From then on the cookie is
+valid for 30 minutes at a time and is renewed only by proving possession of
+the key: the server sends a challenge and the browser signs it. A cookie
+copied out of the browser, from a backup, a proxy log or malware reading the
+cookie store, stops working within 30 minutes because the key does not leave
+with it.
+
+- Renewal runs in the background shortly before the cookie expires and when a
+  tab becomes visible again. Tabs coordinate, so only one of them renews.
+- After a renewal the previous cookie is accepted for 60 more seconds, so
+  requests already on their way are not refused. One presented later is
+  refused and recorded in the audit log as `auth.session.stale-credential`:
+  either a copy is in use, or a browser was restored from a backup.
+- `SESSION_BINDING` selects the policy. `preferred` (the default) ties every
+  browser that can hold a key. `required` also ends a browser session that
+  has not registered a key within two minutes of signing in; use it only
+  where every browser reaches the server over HTTPS or `localhost`, because a
+  page on plain HTTP cannot create the key. `off` never ties sessions.
+
+Settings → Sessions marks a session that is tied to its browser.
+
+### Upgrading from an earlier release
+
+The upgrade signs nobody out. A browser that still holds a token from an
+earlier release trades it for the cookie the first time it loads the new
+interface, and the token's session is ended once the cookie session exists.
+During a rolling update, while old and new replicas answer side by side, the
+interface keeps the token until a new replica has confirmed the trade.
+
+### Several tabs, and coming back
+
+Signing in or out in one tab applies to the other tabs at once. When a session
+ends while a page is open, the page is remembered: after signing in again the
+interface returns to it. A deliberate sign-out forgets it.
+
+### Reviewing sessions
+
+Settings → Sessions lists each session with its sign-in method, first and last
+activity and expiry, and says of an ended session whether it was signed out,
+expired or went idle. Revoking a session there, or choosing "Sign out other
+sessions", ends it immediately. A new password ends every session that was
+opened with the old one; an administrator who changes their own password
+keeps only the session they are using.
+
+### The signing secret
+
+Session credentials are signed with `JWT_SECRET`. Set a long random value in
+production:
 
 ```env
-JWT_SECRET=replace-with-a-long-random-secret
+JWT_SECRET=replace-with-the-output-of-openssl-rand-hex-64
 ```
 
-Changing `JWT_SECRET` invalidates existing sessions. Local and OAuth login
-tokens use `JWT_EXPIRES_IN`, which defaults to `7d`; changing that value affects
-new sessions. WebSocket connections exchange the durable token for a
-short-lived, one-use ticket and close when the underlying session expires.
+Changing `JWT_SECRET` signs everyone out. When it is not set, the server
+generates one each time it starts: every restart ends all sessions, and two
+replicas cannot share a session. That is acceptable only for a single local
+process. A secret shorter than 32 characters is reported at start-up.
 
-Every login also creates a server-side session record bound into the JWT.
-Settings → Sessions lists each device with its sign-in method, first and last
-activity, and expiry. Revoking a session there (or "Sign out other sessions")
-invalidates its token immediately on every replica and closes its live
-WebSocket connections; logout revokes the current session the same way.
-Tokens issued before this feature carry no session id and remain valid until
-expiry, except that "sign out other sessions" from a fresh login also stamps
-a per-account cutoff that rejects them.
+### Session settings
+
+| Variable               | Default     | Purpose                                                                                   |
+| ---------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| `JWT_SECRET`           | generated   | Signs session credentials; set a stable long random value                                 |
+| `JWT_EXPIRES_IN`       | `7d`        | Absolute session lifetime, at most `90d`                                                  |
+| `SESSION_IDLE_TIMEOUT` | `3d`        | Idle limit; a duration of at least `5m`, or `off`                                         |
+| `SESSION_BINDING`      | `preferred` | Tie browser sessions to a key in the browser: `preferred`, `required` or `off`            |
+| `SESSION_BEARER_MODE`  | `on`        | `off` refuses session tokens in the `Authorization` header; the cookie is the only way in |
+
+## Confirming Identity for Sensitive Actions
+
+A signed-in session proves who signed in, not who is using it now. Actions
+that create lasting access or change who can sign in therefore ask for a
+recent proof of identity: the sign-in itself, or a confirmation made inside
+the session. The proof is a timestamp on the server's session record; nothing
+the client holds can extend it.
+
+These actions ask for it:
+
+- creating an API key;
+- enrolling, activating or disabling an authenticator app, and creating new
+  recovery codes;
+- registering or removing a passkey;
+- creating, changing, approving or deleting a user, and resetting a user's
+  two-factor enrollment;
+- changing the two-factor policy or the identity confirmation policy;
+- revealing the database encryption key during first-time setup.
+
+When the proof is older than the confirmation window, the server answers
+`403 IDENTITY_CONFIRMATION_REQUIRED` and the interface shows a dialog. The
+person confirms with whatever the account has:
+
+- the account password, together with a code from the authenticator app when
+  two-factor authentication is on;
+- a passkey;
+- signing in again through the provider the session came from. An OpenID
+  Connect provider is asked to authenticate the person again and must report
+  that it did. GitHub and Hugging Face cannot report that, so for those a
+  completed sign-in is accepted as the proof; give such accounts a passkey
+  where a stronger proof is wanted.
+
+The action that was refused then goes through without being repeated by hand.
+Five failed confirmations end the session, and each account is limited to ten
+attempts in fifteen minutes across all replicas.
+
+The window is five minutes by default. Administrators change it, from one
+minute to one hour, or switch the requirement off, under **Settings → User
+Management → Security**. Changing the policy itself requires a confirmation.
+`IDENTITY_CONFIRMATION_MODE` (`required` or `off`) and
+`IDENTITY_CONFIRMATION_WINDOW_SECONDS` (60 to 3600) pin either value so it
+cannot be changed from the interface. If the saved policy cannot be read, the
+requirement applies.
+
+An API key can never perform an account-security action such as creating
+another key, whatever its scopes. A key with the `admin` scope can manage
+users: it was created behind the confirmation itself and exists for that
+purpose.
+
+The native macOS client does not show the confirmation dialog yet. Its user
+administration works within the window after signing in; later it reports
+the refusal, and the action can be completed from the web interface.
 
 ## Two-Factor Authentication and Passkeys
 
@@ -241,12 +411,15 @@ Settings → Sessions manages both second factors and passwordless sign-in:
 The MFA challenge token issued after a correct password is signed with a
 secret derived from (but distinct from) `JWT_SECRET`: it can never
 authenticate an API request, is bound to one account and one purpose, and is
-consumed on success.
+consumed on success. A passkey answer is likewise bound to its purpose: one
+given to sign in cannot confirm identity for a sensitive action, and the
+reverse.
 
 Administrators can require a second factor for every account (**Settings → User
 Management → Security**, or pin it with `MFA_REQUIRED_MODE=required`). Users
 without one are walked through enrollment at their next sign-in before a
-session is issued. Administrators can also reset a user's TOTP enrollment
+session is issued. If the saved policy cannot be read, sign-in fails rather
+than proceed as if the policy were optional. Administrators can also reset a user's TOTP enrollment
 from the user list for account recovery; passkeys are left in place because
 the user manages them from settings. Enrollment, activation, verification
 failures, disabling, policy changes, passkey registration/removal, and admin
@@ -263,12 +436,27 @@ programmatic use. The secret is shown once and stored only as a hash. Each
 token carries an explicit scope list (`chat`, `models`, `documents`, `notes`,
 `personas`, `media`, `work`, `admin`); the backend maps every route family to
 a required scope, so a notes-only token cannot touch chats or administration,
-and session management is never reachable with a token. Tokens support
-optional expiry, track last use, can be revoked at any time, and are
-rate-limited per token across replicas. Admin-scoped tokens can be minted
-only by administrators and still require the account to hold the admin role
-when used. A `chat`-scoped token is also the key for the OpenAI-compatible
-[public `/v1` API](./53-PUBLIC_API.md).
+and session management is never reachable with a token. A token is checked
+against its scopes and its rate limit on every route, including those that
+also answer without authentication. Tokens track last use, can be revoked at
+any time, and are rate-limited per token across replicas; when the limit
+cannot be counted the request is refused with `503` rather than let through.
+Admin-scoped tokens can be minted only by administrators and still require
+the account to hold the admin role when used. A `chat`-scoped token is also
+the key for the OpenAI-compatible [public `/v1` API](./53-PUBLIC_API.md).
+
+Every new key expires. A key created without a lifetime lasts 90 days, and no
+key can be created for longer than 365 days. Creating a key asks for a recent
+proof of identity (see above).
+
+| Variable                     | Default | Purpose                                                           |
+| ---------------------------- | ------- | ----------------------------------------------------------------- |
+| `API_TOKEN_DEFAULT_TTL_DAYS` | `90`    | Lifetime of a key created without one                             |
+| `API_TOKEN_MAX_TTL_DAYS`     | `365`   | Longest lifetime a key may be given; the default cannot exceed it |
+
+Keys created by earlier releases without an expiry keep working and are
+marked "never expires" in Settings → API keys. Replace them with expiring
+keys and revoke them.
 
 ## Cloudflare Turnstile
 
@@ -313,24 +501,54 @@ The Hugging Face OAuth flow creates local users with `hf_`-prefixed usernames an
 
 Both OAuth providers use a cryptographically random `state` value bound to a
 short-lived HttpOnly, SameSite cookie. The callback rejects missing or mismatched
-state. After a successful callback, the JWT crosses back to the frontend in a
-60-second HttpOnly cookie that is exchanged and cleared immediately; bearer
-tokens are never placed in callback URLs, browser history, or referrer headers.
+state. After a successful callback, the new session crosses back to the
+interface in a 60-second HttpOnly hand-off cookie, which the interface trades
+for the session cookie at once. The page never receives a token from this
+flow, and nothing is placed in callback URLs, browser history, or referrer
+headers. The hand-off is honoured only for a page on the server's own origin
+or on an origin named exactly in `CORS_ORIGIN` or `BASE_URL`; an interface
+hosted on such a named origin receives the token it signs in with, because it
+cannot hold the server's cookie.
 
 ## Redirects and CORS
 
-Set `BASE_URL` for callback defaults and `CORS_ORIGIN` for browser access:
+Set `BASE_URL` for callback defaults. Set `CORS_ORIGIN` only when a browser
+page on another origin must reach the API:
 
 ```env
 BASE_URL=https://your-domain.example
 CORS_ORIGIN=https://your-domain.example
 ```
 
-For local development, include the Vite dev origin:
+Two questions are kept apart:
+
+- **Who may read responses.** The server's own origin, every origin listed
+  in `CORS_ORIGIN`, any origin when the list contains `*`, and
+  private-network origins in Docker and development modes.
+- **Who may act as the signed-in person.** Only the server's own origin and
+  origins named exactly in `CORS_ORIGIN` or `BASE_URL`. `*`, network ranges
+  and `null` never qualify, so widening who can read never widens who can use
+  the session cookie.
+
+A production server with no `CORS_ORIGIN` names no foreign origin at all: the
+interface it serves is its own origin and needs no entry. Development keeps
+the usual local dev-server origins:
 
 ```env
 CORS_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
 ```
+
+A browser page may open a WebSocket only from the host the request was
+addressed to, or from an origin named in `CORS_ORIGIN` or `BASE_URL`. A
+connection without an `Origin` header is not a browser page and is judged by
+its one-use ticket alone. Development mode also accepts local and
+private-network origins.
+
+Files that people upload (knowledge documents, note and channel attachments,
+gallery media) are served with `Content-Security-Policy: default-src 'none';
+sandbox` and `X-Content-Type-Options: nosniff`, and note and channel
+attachments are sent as downloads. An uploaded HTML or SVG file therefore
+cannot run script on the application's origin.
 
 ## Demo Mode
 
@@ -338,7 +556,17 @@ Demo mode is a frontend preview mode. It pre-fills disabled demo credentials and
 
 ## Security Checklist
 
-- Set a strong `JWT_SECRET`.
+- Set a strong `JWT_SECRET` of at least 32 random characters.
+- Serve the interface from the API's own origin, over HTTPS, so sessions
+  live in an `HttpOnly` cookie tied to the browser.
+- Set `SESSION_BEARER_MODE=off` when nobody uses a native client.
+- Keep `SESSION_IDLE_TIMEOUT` on, and `JWT_EXPIRES_IN` as short as people can
+  work with.
+- Keep identity confirmation required, and give accounts that sign in through
+  GitHub or Hugging Face a passkey.
+- Replace API keys marked "never expires" with expiring ones.
+- Name foreign origins exactly in `CORS_ORIGIN`; avoid `*` on a server that
+  can be reached from other networks.
 - Keep `DATA_DIR` on persistent, access-controlled storage.
 - Back up `ENCRYPTION_KEY` with the database.
 - Configure Turnstile for public signup.
@@ -347,6 +575,127 @@ Demo mode is a frontend preview mode. It pre-fills disabled demo credentials and
 - Keep OAuth callback URLs exact.
 - Grant Work access (administrator accounts, or the open-to-all-users mode)
   only to people trusted to operate the backend's container runtime.
+
+## Weaknesses Fixed After 0.46.3
+
+Each weakness below is closed in the release that follows 0.46.3. Severity is
+the project's own assessment. Unless an entry says otherwise, upgrading is the
+whole remedy and no data was changed by the weakness itself.
+
+### Sessions
+
+- **The session token could be read by script in the page.** The web
+  interface kept the session token in the browser's local storage. Any script
+  that ran in the page, through a flaw in rendered content or a browser
+  extension, could copy it and use the account from anywhere until the token
+  expired. _Affected:_ every release up to 0.46.3. _Severity:_ high.
+  _Operators:_ upgrade, and serve the interface from the API's own origin so
+  the session becomes an `HttpOnly` cookie. Existing browser sessions move
+  over by themselves. Where a copied token is suspected, use "Sign out other
+  sessions" or change `JWT_SECRET`.
+- **A provider sign-in handed the page a token, to any page that asked.**
+  After a GitHub, Hugging Face or OpenID Connect sign-in, the hand-off cookie
+  was traded for a token returned in the response body, and the trade did not
+  check which origin asked. _Affected:_ 0.19.0 to 0.46.3. _Severity:_ medium.
+  _Operators:_ upgrade.
+- **Sessions had no idle limit and no upper bound.** A session lasted until
+  its token expired, used or not, and `JWT_EXPIRES_IN` accepted any length
+  (`999y` made sessions permanent) while a value that could not be read was
+  ignored silently. _Affected:_ every release up to 0.46.3. _Severity:_
+  medium. _Operators:_ review `JWT_EXPIRES_IN`, now at most `90d`, and
+  `SESSION_IDLE_TIMEOUT`, now `3d` unless set.
+- **A new password did not end existing sessions.** Someone who already held
+  a session kept it after the account's password was changed. _Affected:_
+  every release up to 0.46.3. _Severity:_ medium. _Operators:_ for an account
+  whose password was changed because of a suspected compromise, also revoke
+  its sessions once.
+- **A signed-out session could still read the profile.** `GET /api/auth/me`
+  and `GET /api/auth/verify` checked the token's signature but not the
+  session record, so a revoked session's token still returned the username,
+  e-mail address and role until it expired. _Affected:_ 0.23.0 to 0.46.3.
+  _Severity:_ low.
+- **Tokens without a session record stayed valid.** A token issued before
+  0.23.0 named no server-side session, could not be revoked on its own, and
+  was still accepted; an unused helper in the code could mint such tokens.
+  _Affected:_ 0.23.0 to 0.46.3. _Severity:_ low. _Operators:_ nothing, unless
+  `JWT_EXPIRES_IN` was set to many months before 0.23.0; a browser still
+  holding such a token signs in again.
+- **The session token did not name its signing algorithm.** Verification
+  accepted whatever HMAC variant the token claimed. It could not be exploited
+  without the secret; the algorithm is now fixed on both sides. _Affected:_
+  every release up to 0.46.3. _Severity:_ low.
+
+### Sensitive actions and API keys
+
+- **Sensitive account actions needed only a live session.** Creating an API
+  key, enrolling an authenticator app, registering a passkey, administering
+  users, changing the two-factor policy and reading the encryption key during
+  first-time setup asked for nothing more than a session. A stolen session or
+  an unattended device could create access that outlived the session.
+  _Affected:_ every release up to 0.46.3 (API keys from 0.23.0, authenticator
+  apps and passkeys from 0.27.0). _Severity:_ high. _Operators:_ upgrade;
+  review API keys, passkeys and administrator accounts created recently that
+  nobody recognises.
+- **API keys never expired unless asked to.** _Affected:_ 0.23.0 to 0.46.3.
+  _Severity:_ medium. _Operators:_ replace keys marked "never expires".
+- **An API key was accepted without its scope check on some routes.** Routes
+  that also answer without authentication identified the caller from an API
+  key without checking the key's scopes or counting its rate limit.
+  _Affected:_ 0.23.0 to 0.46.3. _Severity:_ low.
+- **API key rate limiting failed open.** When the shared counter could not be
+  reached, requests were let through uncounted. They are now refused with
+  `503`. _Affected:_ 0.23.0 to 0.46.3. _Severity:_ low.
+- **An unreadable two-factor policy counted as "optional".** If the saved
+  policy could not be read, sign-in continued as though no second factor was
+  required. _Affected:_ 0.27.0 to 0.46.3. _Severity:_ medium.
+- **User administration was missing from the audit log.** Creating, changing,
+  approving and deleting users left no audit record although this page said
+  they did. _Affected:_ 0.23.0 to 0.46.3. _Severity:_ low. _Operators:_ the
+  log has no such entries from before the upgrade.
+- **Sign-in timing revealed whether a username exists.** An unknown username
+  was refused faster than a wrong password. _Affected:_ every release up to
+  0.46.3. _Severity:_ low.
+
+### Origins and content
+
+- **Uploaded files ran as pages of the application.** Knowledge documents and
+  note and channel attachments were served with the content type chosen by
+  the uploader and no sandbox. A member could upload an HTML or SVG file that
+  ran script in the browser of whoever opened it, with that person's access.
+  _Affected:_ every release up to 0.46.3 (note attachments from 0.19.0,
+  channel attachments from 0.26.0). _Severity:_ high on an instance with more
+  than one account. _Operators:_ upgrade; no stored file needs changing.
+- **Browser credentials were offered to every allowed origin.** The CORS
+  answer allowed credentials for any origin that was allowed to read,
+  including private-network origins in Docker mode and the development
+  origins that remained allowed in production. _Affected:_ 0.6.1 to 0.46.3.
+  _Severity:_ low, because those releases kept no session in a cookie.
+  _Operators:_ list in `CORS_ORIGIN` only the origins that host the
+  interface.
+- **A WebSocket could be opened from any origin when none was configured.**
+  With neither `CORS_ORIGIN` nor `BASE_URL` set, the default, every `Origin`
+  was accepted. A one-use ticket was still required. _Affected:_ 0.18.0 to
+  0.46.3. _Severity:_ low.
+- **An artifact title written by a model was parsed as HTML.** A title such
+  as an image tag with an error handler ran script where no content security
+  policy header applies: the development server and the desktop app's bundled
+  interface. _Affected:_ every release up to 0.46.3. _Severity:_ medium for
+  those two, none behind the production server's policy.
+- **An avatar could be a remote address.** The avatar was stored as given, so
+  an account could make every viewer's browser, administrators included,
+  fetch an address of its choosing. Only embedded PNG, JPEG, WebP or GIF
+  images are accepted now, and a remote address stored earlier is no longer
+  sent to anyone: such an account shows its initials until a new image is
+  uploaded. _Affected:_ 0.8.6 to 0.46.3. _Severity:_ low.
+
+### Known limits
+
+- GitHub and Hugging Face cannot tell the server that a person has just
+  authenticated, so a repeated sign-in through them is the only confirmation
+  they offer.
+- When `JWT_SECRET` is not set, sessions end at every restart. The server
+  reports a secret shorter than 32 characters but still starts, because
+  refusing it would sign every existing deployment out.
 
 ## Related Docs
 

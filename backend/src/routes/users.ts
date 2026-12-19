@@ -23,13 +23,46 @@ import {
   requireAdmin,
   AuthenticatedRequest,
 } from '../middleware/auth.js';
+import { requireIdentityConfirmation } from '../middleware/identityConfirmation.js';
+import { revokeAllAuthSessions } from '../services/authSessionService.js';
+import {
+  hashClientIp,
+  recordAuditEvent,
+} from '../services/securityAuditService.js';
 import workAgentService from '../services/workAgentService.js';
+import { readAvatarInput } from '../utils/avatar.js';
+import { getClientIp } from '../utils/clientIp.js';
 import { createLogger } from '../utils/logger.js';
 import { validatePasswordStrength } from '../utils/hash.js';
 
 const logger = createLogger('routes:users');
 
 const router = express.Router();
+
+/**
+ * Changing who exists, who they are, or how they sign in needs a recent
+ * identity proof from the administrator. An admin-scoped API key may act
+ * without one: it was created behind the same gate.
+ */
+const confirmedAdmin = requireIdentityConfirmation({ allowApiToken: true });
+
+const auditUserChange = (
+  req: AuthenticatedRequest,
+  action: string,
+  targetId: string,
+  details: Record<string, unknown> = {}
+): void => {
+  void recordAuditEvent({
+    action,
+    result: 'success',
+    actorUserId: req.user!.userId,
+    actorKind: req.auth?.kind === 'api-token' ? 'api-token' : 'user',
+    targetType: 'user',
+    targetId,
+    ipHash: hashClientIp(getClientIp(req)),
+    details,
+  });
+};
 
 // Rate limiter for user management routes: 30 requests per 15 minutes
 const userRateLimiter = rateLimit({
@@ -101,6 +134,7 @@ router.post(
   userRateLimiter,
   authenticate,
   requireAdmin,
+  confirmedAdmin,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { username, email, password, role } = req.body;
@@ -151,14 +185,22 @@ router.post(
         return;
       }
 
-      const { avatar } = req.body;
+      const avatar = readAvatarInput(req.body.avatar);
+      if (!avatar.ok) {
+        res.status(400).json({ success: false, message: avatar.message });
+        return;
+      }
 
       const user = await userModel.createUser({
         username,
         email,
         password,
         role,
-        avatar,
+        avatar: avatar.avatar,
+      });
+      auditUserChange(req, 'admin.user.create', user.id, {
+        username: user.username,
+        role: user.role,
       });
 
       res.status(201).json({
@@ -193,9 +235,16 @@ router.patch(
         return;
       }
 
-      const { avatar } = req.body;
+      const current = await userModel.getUserById(userId);
+      const avatar = readAvatarInput(req.body?.avatar, current?.avatar);
+      if (!avatar.ok) {
+        res.status(400).json({ success: false, message: avatar.message });
+        return;
+      }
 
-      const user = await userModel.updateUser(userId, { avatar });
+      const user = await userModel.updateUser(userId, {
+        avatar: avatar.avatar,
+      });
 
       if (!user) {
         res.status(404).json({
@@ -227,6 +276,7 @@ router.patch(
   userRateLimiter,
   authenticate,
   requireAdmin,
+  confirmedAdmin,
   async (req: AuthenticatedRequest, res) => {
     try {
       const id = req.params.id as string;
@@ -255,6 +305,9 @@ router.patch(
         return;
       }
 
+      auditUserChange(req, 'admin.user.approve', user.id, {
+        username: user.username,
+      });
       logger.info(
         `Administrator ${req.user!.username} approved account ${user.username}`
       );
@@ -280,6 +333,7 @@ router.post(
   userRateLimiter,
   authenticate,
   requireAdmin,
+  confirmedAdmin,
   async (req: AuthenticatedRequest, res) => {
     try {
       const id = req.params.id as string;
@@ -290,8 +344,6 @@ router.post(
       }
       const { adminResetMfa } = await import('../services/mfaService.js');
       const removed = await adminResetMfa(id);
-      const { recordAuditEvent } =
-        await import('../services/securityAuditService.js');
       void recordAuditEvent({
         action: 'admin.mfa.reset',
         result: 'success',
@@ -321,10 +373,11 @@ router.patch(
   userRateLimiter,
   authenticate,
   requireAdmin,
+  confirmedAdmin,
   async (req: AuthenticatedRequest, res) => {
     try {
       const id = req.params.id as string;
-      const { username, email, password, role, avatar } = req.body;
+      const { username, email, password, role } = req.body;
       const existingUser = await userModel.getUserById(id);
       if (!existingUser) {
         res.status(404).json({
@@ -333,6 +386,13 @@ router.patch(
         });
         return;
       }
+
+      const avatarInput = readAvatarInput(req.body.avatar, existingUser.avatar);
+      if (!avatarInput.ok) {
+        res.status(400).json({ success: false, message: avatarInput.message });
+        return;
+      }
+      const avatar = avatarInput.avatar;
 
       if (password !== undefined) {
         const passwordValidation = validatePasswordStrength(password);
@@ -402,6 +462,37 @@ router.patch(
         return;
       }
 
+      // A new password ends every session that was opened with the old one.
+      // The administrator's own current session survives a change to their
+      // own password; every other session of that account does not.
+      let sessionsRevoked = 0;
+      if (password !== undefined) {
+        const keep =
+          id === req.user!.userId && req.auth?.kind === 'session'
+            ? req.auth.sessionId
+            : undefined;
+        sessionsRevoked = (
+          await revokeAllAuthSessions(id, req.user!.userId, keep)
+        ).length;
+      }
+      auditUserChange(req, 'admin.user.update', id, {
+        changed: [
+          ...(username !== undefined && username !== existingUser.username
+            ? ['username']
+            : []),
+          ...(email !== undefined && email !== existingUser.email
+            ? ['email']
+            : []),
+          ...(password !== undefined ? ['password'] : []),
+          ...(role !== undefined && role !== existingUser.role ? ['role'] : []),
+          ...(avatar !== undefined ? ['avatar'] : []),
+        ],
+        ...(role !== undefined && role !== existingUser.role
+          ? { previousRole: existingUser.role, role }
+          : {}),
+        ...(password !== undefined ? { sessionsRevoked } : {}),
+      });
+
       res.json({
         success: true,
         data: user,
@@ -424,6 +515,7 @@ router.delete(
   userRateLimiter,
   authenticate,
   requireAdmin,
+  confirmedAdmin,
   async (req: AuthenticatedRequest, res) => {
     try {
       const id = req.params.id as string;
@@ -437,7 +529,8 @@ router.delete(
         return;
       }
 
-      if (!(await userModel.getUserById(id))) {
+      const target = await userModel.getUserById(id);
+      if (!target) {
         res.status(404).json({
           success: false,
           message: 'User not found',
@@ -459,6 +552,10 @@ router.delete(
         });
         return;
       }
+      auditUserChange(req, 'admin.user.delete', id, {
+        username: target.username,
+        role: target.role,
+      });
       res.json({
         success: true,
         message: 'User deleted successfully',

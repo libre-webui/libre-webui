@@ -3465,7 +3465,7 @@
           "name": "public registrations require administrator approval before authentication",
           "behaviorPatterns": [
             "registration\\?\\.status, 'pending'",
-            "responseBody\\.code, 'ACCOUNT_PENDING'"
+            "pending\\.body\\.code, 'ACCOUNT_PENDING'"
           ]
         }
       ],
@@ -3553,7 +3553,7 @@
         {
           "file": "docs/12-AUTHENTICATION.md",
           "patterns": [
-            "Every login also creates a server-side session record bound into the JWT",
+            "Every sign-in creates a session record on the server",
             "Settings → API keys mints personal access tokens"
           ]
         },
@@ -3563,6 +3563,14 @@
             "confirming the first 6-digit",
             "recovery codes are stored only as keyed one-way",
             "Challenges are one-use and expire after five minutes"
+          ]
+        },
+        {
+          "file": "docs/12-AUTHENTICATION.md",
+          "patterns": [
+            "In a browser the session is an `HttpOnly` cookie",
+            "403 IDENTITY_CONFIRMATION_REQUIRED",
+            "Every new key expires"
           ]
         }
       ],
@@ -3620,6 +3628,30 @@
           "runner": "test:e2e",
           "name": "the signup password field grades strength live against the real policy",
           "behaviorPatterns": ["password-strength-label", "At least one number"]
+        },
+        {
+          "file": "scripts/test-session-hardening.mjs",
+          "runner": "test:package",
+          "name": "the web application receives an HttpOnly cookie and no token",
+          "behaviorPatterns": [
+            "; HttpOnly",
+            "response\\.body\\.data\\.token, undefined"
+          ]
+        },
+        {
+          "file": "scripts/test-session-hardening.mjs",
+          "runner": "test:package",
+          "name": "sensitive actions demand a recent identity proof",
+          "behaviorPatterns": [
+            "IDENTITY_CONFIRMATION_REQUIRED",
+            "Nothing happened behind the refusals"
+          ]
+        },
+        {
+          "file": "scripts/test-session-hardening.mjs",
+          "runner": "test:package",
+          "name": "a bound session is renewed only by its own key",
+          "behaviorPatterns": ["KEY_PROOF_INVALID", "CREDENTIAL_STALE"]
         }
       ],
       "backendRoutes": [
@@ -3636,7 +3668,7 @@
           "path": "/login"
         },
         {
-          "file": "backend/src/routes/auth.ts",
+          "file": "backend/src/routes/authSession.ts",
           "mount": "/api/auth",
           "method": "POST",
           "path": "/logout"
@@ -3862,6 +3894,72 @@
           "mount": "/api/auth",
           "method": "POST",
           "path": "/passkeys/login"
+        },
+        {
+          "file": "backend/src/routes/auth.ts",
+          "mount": "/api/auth",
+          "method": "GET",
+          "path": "/tokens/policy"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "GET",
+          "path": "/session"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "POST",
+          "path": "/session/adopt"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "POST",
+          "path": "/session/bind"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "POST",
+          "path": "/session/rotate"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "GET",
+          "path": "/identity-confirmation"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "POST",
+          "path": "/identity-confirmation"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "POST",
+          "path": "/identity-confirmation/passkey-options"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "POST",
+          "path": "/identity-confirmation/passkey"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "GET",
+          "path": "/identity-confirmation/policy"
+        },
+        {
+          "file": "backend/src/routes/authSession.ts",
+          "mount": "/api/auth",
+          "method": "PUT",
+          "path": "/identity-confirmation/policy"
         }
       ],
       "contractSurfaces": {

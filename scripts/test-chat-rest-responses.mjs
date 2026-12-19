@@ -84,16 +84,19 @@ getDatabase()
   )
   .run('chat-rest-user', 'chat-rest-user', now, now);
 
-const token = authService.generateToken({
-  id: 'chat-rest-user',
-  username: 'chat-rest-user',
-  email: null,
-  role: 'user',
-  status: 'active',
-  avatar: null,
-  createdAt: new Date(now).toISOString(),
-  updatedAt: new Date(now).toISOString(),
-});
+const token = await authService.issueSession(
+  {
+    id: 'chat-rest-user',
+    username: 'chat-rest-user',
+    email: null,
+    role: 'user',
+    status: 'active',
+    avatar: null,
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString(),
+  },
+  { kind: 'password' }
+);
 
 const app = express();
 app.use(express.json());

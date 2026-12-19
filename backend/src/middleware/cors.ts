@@ -16,6 +16,9 @@
  */
 
 import type { NextFunction, Request, Response } from 'express';
+import { createCorsOriginPolicy } from '../utils/corsOriginPolicy.js';
+import { SESSION_PROTOCOL_HEADER } from '../services/sessionCookieService.js';
+import { isCredentialedOrigin } from '../utils/requestOrigin.js';
 
 /**
  * Cross-origin resource sharing without the `cors` package.
@@ -30,18 +33,24 @@ import type { NextFunction, Request, Response } from 'express';
  *   origin the policy did not accept;
  * - a refused origin fails the request through `rejection`, which the error
  *   handler turns into a response;
- * - `credentials` adds `Access-Control-Allow-Credentials: true`;
+ * - `credentials` adds `Access-Control-Allow-Credentials: true`. Given a
+ *   function, it decides per request: an origin may be allowed to read
+ *   responses without being trusted to send the browser's cookies;
+ * - `exposedHeaders` lets a cross-origin page read the named response
+ *   headers;
  * - every OPTIONS request is treated as a preflight and answered with 204,
  *   the configured methods and headers, and an empty body.
  */
 
 export interface CorsOptions {
-  isOriginAllowed: (origin: string | undefined) => boolean;
+  isOriginAllowed: (origin: string | undefined, req: Request) => boolean;
   /** Error raised for a refused origin. Default: "Not allowed by CORS". */
   rejection?: (origin: string | undefined) => Error;
   methods?: string[];
   allowedHeaders?: string[];
-  credentials?: boolean;
+  credentials?: boolean | ((origin: string, req: Request) => boolean);
+  /** Response headers a cross-origin page may read. */
+  exposedHeaders?: string[];
 }
 
 const appendVary = (res: Response, field: string) => {
@@ -65,6 +74,7 @@ export const createCorsMiddleware = (options: CorsOptions) => {
     options.methods || ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE']
   ).join(',');
   const allowedHeaders = options.allowedHeaders?.join(',');
+  const exposedHeaders = options.exposedHeaders?.join(',');
   const rejection =
     options.rejection || (() => new Error('Not allowed by CORS'));
 
@@ -75,7 +85,7 @@ export const createCorsMiddleware = (options: CorsOptions) => {
     if (requestOrigin !== undefined && typeof requestOrigin !== 'string') {
       return next(rejection(undefined));
     }
-    if (options.isOriginAllowed(requestOrigin)) {
+    if (options.isOriginAllowed(requestOrigin, req)) {
       // Echo the origin only once the policy accepted this exact value.
       if (requestOrigin !== undefined) {
         res.setHeader('Access-Control-Allow-Origin', requestOrigin);
@@ -84,11 +94,20 @@ export const createCorsMiddleware = (options: CorsOptions) => {
       return next(rejection(requestOrigin));
     }
     appendVary(res, 'Origin');
-    if (options.credentials) {
+    const offerCredentials =
+      typeof options.credentials === 'function'
+        ? requestOrigin !== undefined && options.credentials(requestOrigin, req)
+        : options.credentials === true;
+    if (offerCredentials) {
       res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
 
-    if (req.method !== 'OPTIONS') return next();
+    if (req.method !== 'OPTIONS') {
+      if (exposedHeaders && requestOrigin !== undefined) {
+        res.setHeader('Access-Control-Expose-Headers', exposedHeaders);
+      }
+      return next();
+    }
 
     res.setHeader('Access-Control-Allow-Methods', methods);
     if (allowedHeaders) {
@@ -104,4 +123,43 @@ export const createCorsMiddleware = (options: CorsOptions) => {
     res.setHeader('Content-Length', '0');
     res.end();
   };
+};
+
+export interface ApplicationCorsOptions {
+  /** Origins from CORS_ORIGIN, or the development defaults. */
+  listedOrigins: readonly string[];
+  /** Accept private-network origins (development and Docker LAN access). */
+  allowNetworkOrigins: boolean;
+}
+
+/**
+ * The application's CORS middleware.
+ *
+ * Two questions are kept apart. Whether an origin may read responses at all:
+ * this server's own origin, a listed origin, "*", or a private-network
+ * origin where those are accepted. And whether the browser may attach the
+ * session cookie for it: only this server's own origin and origins named
+ * exactly in CORS_ORIGIN or BASE_URL. "*" and network ranges never qualify,
+ * so widening who can read never widens who can act as a signed-in user.
+ */
+export const createApplicationCors = ({
+  listedOrigins,
+  allowNetworkOrigins,
+}: ApplicationCorsOptions) => {
+  const isListedOrigin = createCorsOriginPolicy({
+    allowedOrigins: listedOrigins,
+    allowNetworkOrigins,
+  });
+  return createCorsMiddleware({
+    isOriginAllowed: (origin, req) =>
+      (typeof origin === 'string' && isCredentialedOrigin(req, origin)) ||
+      isListedOrigin(origin),
+    rejection: () => new Error('Not allowed by CORS'),
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Libre-Client'],
+    credentials: (origin, req) => isCredentialedOrigin(req, origin),
+    // A page on another origin must be able to tell this server's own 401
+    // from one a proxy in front of it produced.
+    exposedHeaders: [SESSION_PROTOCOL_HEADER],
+  });
 };

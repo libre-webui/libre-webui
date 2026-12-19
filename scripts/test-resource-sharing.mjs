@@ -102,7 +102,7 @@ jobsModule.initializeDurableJobRuntime({
 
 const database = getDatabase();
 const now = Date.now();
-const createUser = id => {
+const createUser = async id => {
   database
     .prepare(
       `INSERT INTO users
@@ -111,24 +111,27 @@ const createUser = id => {
        VALUES (?, ?, NULL, 'unused', 'user', 'active', NULL, ?, ?)`
     )
     .run(id, id, now, now);
-  return authService.generateToken({
-    id,
-    username: id,
-    email: null,
-    role: 'user',
-    status: 'active',
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
+  return await authService.issueSession(
+    {
+      id,
+      username: id,
+      email: null,
+      role: 'user',
+      status: 'active',
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
 };
 
 const OWNER = 'share-owner';
 const FRIEND = 'share-friend';
 const STRANGER = 'share-stranger';
-const ownerToken = createUser(OWNER);
-createUser(FRIEND);
-createUser(STRANGER);
+const ownerToken = await createUser(OWNER);
+await createUser(FRIEND);
+await createUser(STRANGER);
 const ownerActor = { userId: OWNER, role: 'user' };
 const friendActor = { userId: FRIEND, role: 'user' };
 const strangerActor = { userId: STRANGER, role: 'user' };
@@ -167,7 +170,10 @@ test('shared chats are readable, listed, and strictly read-only', async () => {
   );
 
   // Before any grant the session does not exist for other users.
-  assert.equal(await chatService.getSessionShared(session.id, friendActor), undefined);
+  assert.equal(
+    await chatService.getSessionShared(session.id, friendActor),
+    undefined
+  );
 
   const grant = await grantService.createGrant(ownerActor, {
     resourceType: 'session',
@@ -364,8 +370,7 @@ test('shared knowledge collections join listing, retrieval, and the vector ACL',
     {
       id: chunkId,
       documentId,
-      content:
-        'Rotate the pager schedule after every incident retrospective.',
+      content: 'Rotate the pager schedule after every incident retrospective.',
       chunkIndex: 0,
       startChar: 0,
       endChar: 61,
@@ -415,22 +420,18 @@ test('shared knowledge collections join listing, retrieval, and the vector ACL',
        WHERE vector_id = ?`
     )
     .all(chunkId);
-  assert.deepEqual(aclRows, [
-    { principal_type: 'user', principal_id: FRIEND },
-  ]);
+  assert.deepEqual(aclRows, [{ principal_type: 'user', principal_id: FRIEND }]);
 
   // Collections and documents list for the grantee with shared metadata.
-  const collections = await documentService.listCollectionsWithShared(
-    friendActor
-  );
+  const collections =
+    await documentService.listCollectionsWithShared(friendActor);
   const sharedCollection = collections.find(item => item.id === collectionId);
   assert.ok(sharedCollection);
   assert.equal(sharedCollection.shared.ownerUserId, OWNER);
   assert.equal(sharedCollection.name, 'Playbooks');
 
-  const sharedDocuments = await documentService.listSharedDocuments(
-    friendActor
-  );
+  const sharedDocuments =
+    await documentService.listSharedDocuments(friendActor);
   assert.equal(sharedDocuments.length, 1);
   assert.equal(sharedDocuments[0].document.id, documentId);
 
@@ -470,12 +471,14 @@ test('shared knowledge collections join listing, retrieval, and the vector ACL',
   await grantService.deleteGrant(ownerActor, grant.id);
   assert.equal(
     database
-      .prepare('SELECT COUNT(*) AS count FROM platform_vector_acl WHERE vector_id = ?')
+      .prepare(
+        'SELECT COUNT(*) AS count FROM platform_vector_acl WHERE vector_id = ?'
+      )
       .get(chunkId).count,
     0
   );
   assert.equal(
-    (await documentService.getDocumentShared(documentId, friendActor)),
+    await documentService.getDocumentShared(documentId, friendActor),
     undefined
   );
   search = await documentService.searchDocuments(

@@ -84,16 +84,19 @@ db.prepare(
       created_at, updated_at)
    VALUES (?, ?, NULL, 'unused', 'admin', 'active', NULL, ?, ?)`
 ).run(ADMIN, ADMIN, now, now);
-const adminToken = authModule.authService.generateToken({
-  id: ADMIN,
-  username: ADMIN,
-  email: null,
-  role: 'admin',
-  status: 'active',
-  avatar: null,
-  createdAt: new Date(now).toISOString(),
-  updatedAt: new Date(now).toISOString(),
-});
+const adminToken = await authModule.authService.issueSession(
+  {
+    id: ADMIN,
+    username: ADMIN,
+    email: null,
+    role: 'admin',
+    status: 'active',
+    avatar: null,
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString(),
+  },
+  { kind: 'password' }
+);
 
 // === Mock authorization server ===
 

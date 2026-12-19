@@ -85,17 +85,20 @@ addTaskAndRun('task-a', 'run-a', 'admin-a');
 addTaskAndRun('task-b', 'run-b', 'admin-b');
 addTaskAndRun('task-terminal', 'run-terminal', 'admin-a', 'completed');
 
-const tokenFor = (id, role) =>
-  authService.generateToken({
-    id,
-    username: id,
-    email: null,
-    role,
-    status: 'active',
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
+const tokenFor = async (id, role) =>
+  await authService.issueSession(
+    {
+      id,
+      username: id,
+      email: null,
+      role,
+      status: 'active',
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
 
 const app = express();
 app.use(express.json());
@@ -244,7 +247,9 @@ test('Work SSE authenticates, emits a snapshot, streams events, and cleans up', 
   const response = await fetch(
     `${baseUrl}/tasks/task-a/runs/run-a/events?after=0`,
     {
-      headers: { Authorization: `Bearer ${tokenFor('admin-a', 'admin')}` },
+      headers: {
+        Authorization: `Bearer ${await tokenFor('admin-a', 'admin')}`,
+      },
       signal: controller.signal,
     }
   );
@@ -293,7 +298,9 @@ test('Work SSE sends a current terminal snapshot and closes on done', async () =
   const response = await fetch(
     `${baseUrl}/tasks/task-a/runs/run-a/events?after=0`,
     {
-      headers: { Authorization: `Bearer ${tokenFor('admin-a', 'admin')}` },
+      headers: {
+        Authorization: `Bearer ${await tokenFor('admin-a', 'admin')}`,
+      },
     }
   );
   assert.equal(response.status, 200);
@@ -319,7 +326,9 @@ test('Work SSE advances a recreated active stream beyond the resume cursor', asy
   const response = await fetch(
     `${baseUrl}/tasks/task-a/runs/run-a/events?after=50`,
     {
-      headers: { Authorization: `Bearer ${tokenFor('admin-a', 'admin')}` },
+      headers: {
+        Authorization: `Bearer ${await tokenFor('admin-a', 'admin')}`,
+      },
       signal: controller.signal,
     }
   );
@@ -372,7 +381,7 @@ test('Work SSE force disconnects clients that exceed the pending byte budget', a
       [
         `GET ${requestPath} HTTP/1.1`,
         `Host: 127.0.0.1:${address.port}`,
-        `Authorization: Bearer ${tokenFor('admin-a', 'admin')}`,
+        `Authorization: Bearer ${await tokenFor('admin-a', 'admin')}`,
         'Connection: keep-alive',
         '',
         '',
@@ -404,7 +413,9 @@ test('Work SSE closes a terminal database run after an expired event stream', as
   const response = await fetch(
     `${baseUrl}/tasks/task-terminal/runs/run-terminal/events?after=73`,
     {
-      headers: { Authorization: `Bearer ${tokenFor('admin-a', 'admin')}` },
+      headers: {
+        Authorization: `Bearer ${await tokenFor('admin-a', 'admin')}`,
+      },
     }
   );
   assert.equal(response.status, 200);
@@ -424,29 +435,29 @@ test('Work SSE enforces admin role, ownership, run identity, and cursor input', 
   const cases = [
     {
       path: '/tasks/task-a/runs/run-a/events',
-      token: tokenFor('regular-user', 'user'),
+      token: await tokenFor('regular-user', 'user'),
       status: 403,
     },
     {
       path: '/tasks/task-a/runs/run-a/events',
-      token: tokenFor('admin-b', 'admin'),
+      token: await tokenFor('admin-b', 'admin'),
       status: 404,
     },
     {
       path: '/tasks/task-a/runs/run-b/events',
-      token: tokenFor('admin-a', 'admin'),
+      token: await tokenFor('admin-a', 'admin'),
       status: 404,
     },
     {
       path: '/tasks/task-a/runs/run-a/events?after=-1',
-      token: tokenFor('admin-a', 'admin'),
+      token: await tokenFor('admin-a', 'admin'),
       status: 400,
     },
     {
       path: `/tasks/task-a/runs/run-a/events?after=${
         WORK_EVENT_MAX_RESUME_CURSOR + 1
       }`,
-      token: tokenFor('admin-a', 'admin'),
+      token: await tokenFor('admin-a', 'admin'),
       status: 400,
     },
   ];
@@ -484,7 +495,9 @@ test('solo Work SSE snapshots an event published during snapshot construction', 
     const response = await fetch(
       `${baseUrl}/tasks/task-a/runs/run-a/events?after=0`,
       {
-        headers: { Authorization: `Bearer ${tokenFor('admin-a', 'admin')}` },
+        headers: {
+          Authorization: `Bearer ${await tokenFor('admin-a', 'admin')}`,
+        },
         signal: controller.signal,
       }
     );
@@ -558,7 +571,9 @@ test('durable Work SSE compacts more than 512 events and replays the checkpoint 
     const response = await fetch(
       `${baseUrl}/tasks/task-a/runs/run-a/events?after=0`,
       {
-        headers: { Authorization: `Bearer ${tokenFor('admin-a', 'admin')}` },
+        headers: {
+          Authorization: `Bearer ${await tokenFor('admin-a', 'admin')}`,
+        },
         signal: controller.signal,
       }
     );

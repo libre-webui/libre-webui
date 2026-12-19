@@ -63,19 +63,22 @@ const insertUser = getDatabase().prepare(
 insertUser.run('compaction-user', 'compaction-user', 'user', now, now);
 insertUser.run('compaction-admin', 'compaction-admin', 'admin', now, now);
 
-const tokenFor = (id, role) =>
-  authService.generateToken({
-    id,
-    username: id,
-    email: null,
-    role,
-    status: 'active',
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
-const userToken = tokenFor('compaction-user', 'user');
-const adminToken = tokenFor('compaction-admin', 'admin');
+const tokenFor = async (id, role) =>
+  await authService.issueSession(
+    {
+      id,
+      username: id,
+      email: null,
+      role,
+      status: 'active',
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
+const userToken = await tokenFor('compaction-user', 'user');
+const adminToken = await tokenFor('compaction-admin', 'admin');
 
 const app = express();
 app.use(express.json());

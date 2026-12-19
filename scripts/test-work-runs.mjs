@@ -117,17 +117,20 @@ addRun('run-malformed', 'runs-other-task', now - 400, {
   exitState: 'completed',
 });
 
-const tokenFor = id =>
-  authService.generateToken({
-    id,
-    username: id,
-    email: null,
-    role: 'admin',
-    status: 'active',
-    avatar: null,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-  });
+const tokenFor = async id =>
+  await authService.issueSession(
+    {
+      id,
+      username: id,
+      email: null,
+      role: 'admin',
+      status: 'active',
+      avatar: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    },
+    { kind: 'password' }
+  );
 
 const app = express();
 app.use(express.json());
@@ -145,7 +148,7 @@ const baseUrl = `http://127.0.0.1:${address.port}/api/work`;
 
 const get = async (pathname, userId) => {
   const response = await fetch(`${baseUrl}${pathname}`, {
-    headers: { Authorization: `Bearer ${tokenFor(userId)}` },
+    headers: { Authorization: `Bearer ${await tokenFor(userId)}` },
   });
   const body = await response.json().catch(() => null);
   return { status: response.status, body };
@@ -263,4 +266,3 @@ test('run reads stay readable while Work is fail-closed on recovery', () => {
     assert.ok(at < gateAt);
   }
 });
-
