@@ -35,6 +35,7 @@ import { useSidebarMenu } from './useSidebarMenu';
 import type { Persona } from '@/types';
 import type { WorkTaskSummary } from '@/types/work';
 import { cn, formatTimestamp } from '@/utils';
+import { openRouteInNewTab } from '@/utils/newTab';
 import {
   getPersonaAvatarFallback,
   getPersonaAvatarSrc,
@@ -246,12 +247,7 @@ export function SidebarWorkTasks({
   };
 
   const openTaskInNewTab = (task: WorkTaskSummary) => {
-    // Electron serves the app from file:// with hash routing.
-    const isElectron = window.location.protocol === 'file:';
-    const url = isElectron
-      ? `${window.location.pathname}#/work/${task.id}`
-      : `/work/${task.id}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    openRouteInNewTab(`/work/${task.id}`);
   };
 
   const taskDisplayTitle = (task: WorkTaskSummary) =>

@@ -45,6 +45,7 @@ import { compactSidebarButtonClass } from './compactSidebarStyles';
 import { useSidebarMenu } from './useSidebarMenu';
 import type { ChatSession, Persona, SessionFolder } from '@/types';
 import { cn, formatTimestamp, truncateText } from '@/utils';
+import { openRouteInNewTab } from '@/utils/newTab';
 
 interface SidebarSessionsProps {
   sessions: ChatSession[];
@@ -317,12 +318,7 @@ export function SidebarSessions({
   };
 
   const openSessionInNewTab = (session: ChatSession) => {
-    // Electron serves the app from file:// with hash routing.
-    const isElectron = window.location.protocol === 'file:';
-    const url = isElectron
-      ? `${window.location.pathname}#/c/${session.id}`
-      : `/c/${session.id}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    openRouteInNewTab(`/c/${session.id}`);
   };
 
   const toggleFolderCollapsed = (folderId: string) => {
