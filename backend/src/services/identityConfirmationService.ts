@@ -244,6 +244,16 @@ export const sessionIdentityProvider = (
 ): IdentityProvider | null => PROVIDER_BY_SESSION_KIND[kind] ?? null;
 
 /**
+ * Sign-ins through a provider that cannot say whether the person has just
+ * authenticated: the browser may have been signed in there without anyone
+ * being asked anything.
+ */
+const UNATTESTED_SIGN_IN_KINDS: ReadonlySet<string> = new Set([
+  'oauth:github',
+  'oauth:huggingface',
+]);
+
+/**
  * Whether the sign-in that created a session is itself an identity proof.
  *
  * A password or passkey sign-in is: the person just presented the
@@ -251,16 +261,20 @@ export const sessionIdentityProvider = (
  * browser in without asking anything, so it counts only when the provider
  * attested a fresh authentication, which is recorded as a confirmation when
  * the session is created. GitHub and Hugging Face sign-in cannot attest
- * anything; signing in again through them is the only proof they offer, and
- * it is accepted as such. Any other kind is not a proof.
+ * anything. For an account without a passkey, signing in again through them
+ * is the only proof there is, and it is accepted as such. Once the account
+ * holds a passkey, that is a proof this server checks for itself, and the
+ * unattested sign-in stops counting. Any other kind is not a proof.
  */
-export const signInProvesIdentity = (kind: string): boolean =>
+export const signInProvesIdentity = (
+  kind: string,
+  holdsPasskey = false
+): boolean =>
   kind === 'password' ||
   kind.startsWith('password+') ||
   kind === 'passkey' ||
   kind === 'signup' ||
-  kind === 'oauth:github' ||
-  kind === 'oauth:huggingface';
+  (UNATTESTED_SIGN_IN_KINDS.has(kind) && !holdsPasskey);
 
 /**
  * Whether a session carries a recent identity proof. The proof is the later
@@ -272,11 +286,14 @@ export const evaluateIdentityConfirmation = (
     'kind' | 'created_at' | 'reauthenticated_at'
   >,
   policy: Pick<IdentityConfirmationPolicy, 'mode' | 'windowSeconds'>,
-  now = Date.now()
+  now = Date.now(),
+  holdsPasskey = false
 ): IdentityConfirmationState => {
   const windowMs = policy.windowSeconds * 1000;
   const provenAt = [
-    signInProvesIdentity(session.kind) ? session.created_at : null,
+    signInProvesIdentity(session.kind, holdsPasskey)
+      ? session.created_at
+      : null,
     session.reauthenticated_at,
   ]
     .filter(
@@ -297,6 +314,25 @@ export const evaluateIdentityConfirmation = (
   };
 };
 
+/**
+ * `evaluateIdentityConfirmation` for a stored session, with the one fact it
+ * needs from the account: whether a passkey outranks an unattested sign-in.
+ */
+export const getIdentityConfirmationState = async (
+  session: Pick<
+    StoredAuthSessionRecord,
+    'kind' | 'created_at' | 'reauthenticated_at' | 'user_id'
+  >,
+  policy: Pick<IdentityConfirmationPolicy, 'mode' | 'windowSeconds'>
+): Promise<IdentityConfirmationState> =>
+  evaluateIdentityConfirmation(
+    session,
+    policy,
+    Date.now(),
+    UNATTESTED_SIGN_IN_KINDS.has(session.kind) &&
+      (await listPasskeys(session.user_id)).length > 0
+  );
+
 export interface IdentityConfirmationOptions {
   methods: IdentityConfirmationMethod[];
   /** A password confirmation must also carry an authenticator code. */
@@ -308,7 +344,9 @@ export interface IdentityConfirmationOptions {
 /**
  * How this session's owner can confirm their identity. An account that signs
  * in through an external provider has no password it knows, so it confirms by
- * signing in again there, or with a passkey.
+ * signing in again there, or with a passkey. Where the provider cannot attest
+ * a fresh authentication and the account holds a passkey, the passkey is the
+ * only way.
  */
 export const getIdentityConfirmationOptions = async (
   userId: string,
@@ -318,13 +356,18 @@ export const getIdentityConfirmationOptions = async (
     getMfaStatus(userId),
     listPasskeys(userId),
   ]);
-  const provider = sessionIdentityProvider(sessionKind);
+  const holdsPasskey = passkeys.length > 0;
+  const passkeyOnly = holdsPasskey && UNATTESTED_SIGN_IN_KINDS.has(sessionKind);
+  const provider = passkeyOnly ? null : sessionIdentityProvider(sessionKind);
   return {
     methods: [
-      provider ? 'provider' : 'password',
-      ...(passkeys.length > 0 ? ['passkey' as const] : []),
+      ...(passkeyOnly
+        ? []
+        : [provider ? ('provider' as const) : ('password' as const)]),
+      ...(holdsPasskey ? ['passkey' as const] : []),
     ],
-    secondFactorRequired: provider === null && mfa.totpEnabled,
+    secondFactorRequired:
+      sessionIdentityProvider(sessionKind) === null && mfa.totpEnabled,
     provider,
   };
 };

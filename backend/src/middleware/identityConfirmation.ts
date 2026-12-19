@@ -19,7 +19,7 @@ import type { NextFunction, Response } from 'express';
 import { getValidSession } from '../services/authSessionService.js';
 import {
   IDENTITY_CONFIRMATION_REQUIRED_CODE,
-  evaluateIdentityConfirmation,
+  getIdentityConfirmationState,
   getIdentityConfirmationOptions,
   getIdentityConfirmationPolicy,
 } from '../services/identityConfirmationService.js';
@@ -85,7 +85,7 @@ export const requireIdentityConfirmation =
         });
         return;
       }
-      if (evaluateIdentityConfirmation(session, policy).confirmed) {
+      if ((await getIdentityConfirmationState(session, policy)).confirmed) {
         next();
         return;
       }

@@ -1489,6 +1489,89 @@ test('a session that cannot prove its owner is ended', async () => {
   assert.ok(lockouts.some(event => event.target_id === session.sessionId));
 });
 
+test('a passkey outranks a sign-in the provider cannot vouch for', async () => {
+  const policy = { mode: 'required', windowSeconds: 300 };
+  const now = Date.now();
+  const confirmed = (session, holdsPasskey) =>
+    identity.evaluateIdentityConfirmation(session, policy, now, holdsPasskey)
+      .confirmed;
+  for (const kind of ['oauth:github', 'oauth:huggingface']) {
+    const session = { kind, created_at: now, reauthenticated_at: null };
+    // Without a passkey, signing in again is the only proof there is.
+    assert.equal(confirmed(session, false), true, kind);
+    // With one, the sign-in the provider cannot vouch for stops counting.
+    assert.equal(confirmed(session, true), false, kind);
+    assert.equal(
+      confirmed({ ...session, reauthenticated_at: now - 1000 }, true),
+      true,
+      kind
+    );
+  }
+  // A sign-in that presented a credential is not affected by a passkey.
+  for (const kind of ['password', 'password+totp', 'passkey', 'signup']) {
+    assert.equal(
+      confirmed({ kind, created_at: now, reauthenticated_at: null }, true),
+      true,
+      kind
+    );
+  }
+
+  // Over HTTP, for an account that signed in through GitHub.
+  const bearer = await authService.issueSession(admin, {
+    kind: 'oauth:github',
+  });
+  const state = async () =>
+    (await call('GET', '/api/auth/identity-confirmation', { bearer })).body
+      .data;
+  const createKey = () =>
+    call('POST', '/api/auth/tokens', {
+      bearer,
+      body: { name: 'unvouched-probe', scopes: ['chat'] },
+    });
+
+  let current = await state();
+  assert.equal(current.confirmed, true);
+  assert.deepEqual(current.methods, ['provider']);
+  assert.equal(current.provider, 'github');
+
+  db()
+    .prepare(
+      `INSERT INTO webauthn_credentials
+         (id, user_id, credential_lookup, credential_data, name, sign_count, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?)`
+    )
+    .run(
+      'unvouched-passkey',
+      admin.id,
+      'unvouched-passkey-lookup',
+      'unused-in-this-test',
+      'Security key',
+      now
+    );
+  try {
+    current = await state();
+    assert.equal(current.confirmed, false);
+    assert.deepEqual(current.methods, ['passkey']);
+    assert.equal(current.provider, null);
+
+    const refused = await createKey();
+    assert.equal(refused.status, 403, refused.text);
+    assert.equal(refused.body.code, 'IDENTITY_CONFIRMATION_REQUIRED');
+    assert.deepEqual(refused.body.data.methods, ['passkey']);
+    assert.equal(refused.body.data.provider, null);
+    assert.equal(
+      (await apiTokens.listTokensForUser(admin.id)).some(
+        token => token.name === 'unvouched-probe'
+      ),
+      false
+    );
+  } finally {
+    db()
+      .prepare('DELETE FROM webauthn_credentials WHERE id = ?')
+      .run('unvouched-passkey');
+  }
+});
+
 test('a provider sign-in counts only when the provider vouches for it', async () => {
   const policy = { mode: 'required', windowSeconds: 300 };
   const now = Date.now();

@@ -52,7 +52,7 @@ import {
   beginPasskeyIdentityConfirmation,
   confirmIdentityWithPasskey,
   confirmIdentityWithPassword,
-  evaluateIdentityConfirmation,
+  getIdentityConfirmationState,
   getIdentityConfirmationOptions,
   getIdentityConfirmationPolicy,
   setIdentityConfirmationPolicy,
@@ -158,7 +158,7 @@ router.get(
             req.auth.transport,
             req.auth.transport === 'cookie' ? cookieCredentialExpiry(req) : null
           ),
-          identity: evaluateIdentityConfirmation(session, policy),
+          identity: await getIdentityConfirmationState(session, policy),
         },
       });
     } catch (error) {
@@ -592,7 +592,7 @@ const handleConfirmationFailure = (
 const confirmationState = async (session: StoredAuthSessionRecord) => {
   const policy = await getIdentityConfirmationPolicy();
   return {
-    ...evaluateIdentityConfirmation(session, policy),
+    ...(await getIdentityConfirmationState(session, policy)),
     ...(await getIdentityConfirmationOptions(session.user_id, session.kind)),
   };
 };
