@@ -9,11 +9,155 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ New Features
 
+- **Sessions in an HttpOnly cookie**: in the browser the session is now a
+  cookie that page script cannot read, honoured only for requests made by the
+  server's own pages. The page holds no credential at all. Nobody is signed
+  out by the upgrade: a browser that still holds a token from an earlier
+  release trades it for the cookie on its next visit, and rolling updates keep
+  working while old and new replicas answer side by side. Native clients keep
+  signing in with a token, which `SESSION_BEARER_MODE=off` can refuse.
+- **Sessions tied to the browser**: a browser that can hold a key registers a
+  non-exportable key with its session. The cookie is then valid for 30 minutes
+  at a time and is renewed in the background only by that key, so a cookie
+  copied out of the browser stops working within 30 minutes.
+  `SESSION_BINDING` selects `preferred` (the default), `required` or `off`.
+- **Idle and absolute session deadlines**: a session ends after three days
+  without use (`SESSION_IDLE_TIMEOUT`) and at a fixed deadline set when
+  signing in (`JWT_EXPIRES_IN`, seven days by default and at most 90). Both are
+  enforced in the database on every request.
+- **Identity confirmation before sensitive actions**: creating an API key,
+  changing an authenticator app or passkey, administering users and changing
+  security policies ask for a recent proof of identity: the password (with a
+  code when two-factor authentication is on), a passkey, or signing in again
+  through the provider. The refused action then goes through by itself.
+  Administrators set the window, five minutes by default, under Settings →
+  User Management → Security.
+- **API keys expire**: a new key lasts 90 days unless given another lifetime,
+  and at most 365 days (`API_TOKEN_DEFAULT_TTL_DAYS`,
+  `API_TOKEN_MAX_TTL_DAYS`). Keys created earlier without an expiry keep
+  working and are marked "never expires".
+
 ### 🔧 Improvements
+
+- **Tabs stay in step**: signing in or out in one tab applies to the other
+  tabs at once.
+- **Sessions settings**: the list says whether a session is tied to its
+  browser, and whether an ended one was signed out, expired or went idle.
+- **Changing a password ends other sessions**: every session opened with the
+  old password ends; an administrator changing their own password keeps the
+  session in use.
+- **User administration in the audit log**: creating, changing, approving and
+  deleting users is recorded, with the acting session or API key.
 
 ### 🐛 Bug Fixes
 
+- **Back to where you were**: when a session ended while a chat or page was
+  open, signing in again started from the home page. The interface now returns
+  to the page that was open. A deliberate sign-out does not.
+- **No sign-out while the server restarts**: a `401` written by a proxy or by
+  a replica that is still starting no longer ends a cookie session. The
+  interface asks again and keeps the page. A stored token is still dropped
+  when the refusal lasts, because an instance that has not been updated
+  refuses an expired token the same way.
+
+### 🔒 Security
+
+Every weakness closed in this release is listed here with the releases it
+affected, the project's own severity rating, and what operators should do.
+Where nothing is said, upgrading is the whole remedy. The
+[authentication guide](docs/12-AUTHENTICATION.md) has the same list with more
+detail.
+
+- **Session token readable by page script** (every release up to 0.46.3,
+  high): the web interface kept the session token in local storage, where any
+  script in the page or a browser extension could copy it and use the account
+  from elsewhere. The session is now an HttpOnly cookie. Serve the interface
+  from the API's own origin to get it; where a copied token is suspected, use
+  "Sign out other sessions" or change `JWT_SECRET`.
+- **Uploaded files ran as pages of the application** (every release up to
+  0.46.3, high with more than one account): knowledge documents and note and
+  channel attachments were served with the uploader's content type and no
+  sandbox, so an uploaded HTML or SVG file ran script with the access of
+  whoever opened it. They are now served sandboxed, and attachments as
+  downloads.
+- **Sensitive actions needed only a live session** (every release up to
+  0.46.3, high): a stolen session or an unattended device could create API
+  keys, passkeys, authenticator enrollments and administrator accounts that
+  outlived the session. These now need a recent proof of identity. Review
+  recently created keys, passkeys and administrator accounts nobody
+  recognises.
+- **Provider sign-in handed the page a token** (0.19.0 to 0.46.3, medium):
+  the hand-off after a GitHub, Hugging Face or OpenID Connect sign-in returned
+  a token in the response body and did not check which origin asked. It now
+  sets the cookie, and only for the server's own pages or an origin named
+  exactly in `CORS_ORIGIN`.
+- **No idle limit and no upper bound on sessions** (every release up to
+  0.46.3, medium): a session lasted until its token expired, `JWT_EXPIRES_IN`
+  accepted any length, and a value that could not be read was ignored
+  silently. Review `JWT_EXPIRES_IN` and `SESSION_IDLE_TIMEOUT`.
+- **A new password did not end existing sessions** (every release up to
+  0.46.3, medium): for an account whose password was changed because of a
+  suspected compromise, revoke its sessions once.
+- **API keys never expired unless asked to** (0.23.0 to 0.46.3, medium):
+  replace keys marked "never expires".
+- **An unreadable two-factor policy counted as "optional"** (0.27.0 to
+  0.46.3, medium): sign-in now fails instead.
+- **Artifact title parsed as HTML** (every release up to 0.46.3, medium in the
+  desktop app's bundled interface and the development server, none behind the
+  production content security policy): a title written by a model could carry
+  an image tag whose error handler ran script.
+- **API key accepted without its scope check on some routes** (0.23.0 to
+  0.46.3, low): routes that also answer without authentication identified the
+  caller from a key without checking its scopes or counting its rate limit.
+- **API key rate limiting failed open** (0.23.0 to 0.46.3, low): when the
+  shared counter could not be reached, requests went through uncounted. They
+  are now refused with `503`.
+- **A signed-out session could still read the profile** (0.23.0 to 0.46.3,
+  low): `GET /api/auth/me` and `GET /api/auth/verify` did not consult the
+  session record.
+- **Tokens without a session record stayed valid** (0.23.0 to 0.46.3, low):
+  tokens issued before 0.23.0 could not be revoked on their own and were
+  still accepted, and unused code could mint such tokens. Both are gone.
+- **Signing algorithm not named** (every release up to 0.46.3, low): token
+  verification accepted any HMAC variant the token claimed. It is fixed to
+  one. Not exploitable without the secret.
+- **Browser credentials offered to every allowed origin** (0.6.1 to 0.46.3,
+  low): the CORS answer allowed credentials for any origin allowed to read,
+  including private-network origins in Docker mode and development origins
+  that stayed allowed in production. Credentials now go only to the server's
+  own origin and origins named exactly; a production server without
+  `CORS_ORIGIN` names no foreign origin. List in `CORS_ORIGIN` only the
+  origins that host the interface.
+- **WebSocket open to any origin when none was configured** (0.18.0 to
+  0.46.3, low): a page must now come from the server's own host or a named
+  origin. A one-use ticket was required throughout.
+- **User administration missing from the audit log** (0.23.0 to 0.46.3,
+  low): the log has no such entries from before the upgrade.
+- **Sign-in timing revealed whether a username exists** (every release up to
+  0.46.3, low): an unknown username was refused faster than a wrong password.
+- **Avatar could be a remote address** (0.8.6 to 0.46.3, low): an account
+  could make every viewer's browser fetch an address of its choosing. Only
+  embedded images are accepted, and a remote address stored earlier is no
+  longer sent to anyone.
+- **Dependency advisory**: semver moves to 6.3.2 and 7.8.6
+  (GHSA-rfgr-cjwv-66j6, moderate). The 7.x copy ships with the backend
+  through jsonwebtoken; the 6.x copies are development tooling. `npm audit`
+  reports no vulnerabilities.
+
+Two limits remain and are documented: GitHub and Hugging Face cannot attest a
+fresh authentication, so a repeated sign-in is the only confirmation they
+offer; and a server started without `JWT_SECRET` generates one per process,
+so its sessions end at every restart.
+
 ### 📚 Documentation
+
+- **Authentication guide**: sessions, deadlines, browser-tied sessions,
+  identity confirmation, API key expiry, the origin rules and the list of
+  weaknesses fixed in this release.
+- **Environment variables**: `SESSION_IDLE_TIMEOUT`, `SESSION_BINDING`,
+  `SESSION_BEARER_MODE`, `IDENTITY_CONFIRMATION_MODE`,
+  `IDENTITY_CONFIRMATION_WINDOW_SECONDS`, `API_TOKEN_DEFAULT_TTL_DAYS` and
+  `API_TOKEN_MAX_TTL_DAYS`, and the 90-day cap on `JWT_EXPIRES_IN`.
 
 ## [0.46.3] - 2026-12-11
 
