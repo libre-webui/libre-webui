@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 const dataDir = await mkdtemp(path.join(os.tmpdir(), 'libre-work-runs-'));
 process.env.DATA_DIR = dataDir;
-process.env.JWT_SECRET = 'work-runs-test-secret';
+process.env.JWT_SECRET = 'work-runs-test-secret-of-at-least-32-characters';
 process.env.ENCRYPTION_KEY ||= '0'.repeat(64);
 
 const distModule = relativePath =>

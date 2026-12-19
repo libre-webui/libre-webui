@@ -12,7 +12,7 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-plugin-usage-'));
 process.env.ENCRYPTION_KEY ||= '0'.repeat(64);
 process.env.DATA_DIR = tempDir;
 process.env.PLUGINS_DIR = path.join(tempDir, 'plugins');
-process.env.JWT_SECRET ||= 'plugin-usage-test-jwt-secret';
+process.env.JWT_SECRET ||= 'plugin-usage-test-jwt-secret-of-at-least-32-characters';
 
 const usageModule = await import(
   pathToFileURL(

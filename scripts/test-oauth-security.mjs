@@ -5,7 +5,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 process.env.ENCRYPTION_KEY ||= '0'.repeat(64);
-process.env.JWT_SECRET ||= 'oauth-security-test-secret';
+process.env.JWT_SECRET ||= 'oauth-security-test-secret-of-at-least-32-characters';
 
 const importBuilt = file =>
   import(pathToFileURL(path.resolve('backend/dist', file)).href);

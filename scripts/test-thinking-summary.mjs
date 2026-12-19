@@ -377,7 +377,7 @@ const dataDir = await mkdtemp(
   path.join(os.tmpdir(), 'libre-thinking-summary-')
 );
 process.env.DATA_DIR = dataDir;
-process.env.JWT_SECRET = 'thinking-summary-test-secret';
+process.env.JWT_SECRET = 'thinking-summary-test-secret-of-at-least-32-characters';
 process.env.ENCRYPTION_KEY ||= '1'.repeat(64);
 const { encryptionService } = await distModule('services/encryptionService.js');
 const persistenceModule = await distModule('persistence/index.js');

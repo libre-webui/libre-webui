@@ -203,7 +203,7 @@ test('a complete team configuration selects every shared adapter without exposin
     JOB_WORKER_MODE: 'external',
     S3_BUCKET: 'libre-team-test',
     S3_REGION: 'us-east-1',
-    JWT_SECRET: 'shared-team-jwt-secret',
+    JWT_SECRET: 'shared-team-jwt-secret-of-at-least-32-characters',
     AGENT_CLI_MODELS_ENABLED: 'false',
     CODEX_OAUTH_MODELS_ENABLED: 'false',
   });
@@ -226,7 +226,7 @@ test('team profile rejects node-local durable chat provider credentials', () => 
     JOB_WORKER_MODE: 'external',
     S3_BUCKET: 'libre-team-test',
     S3_REGION: 'us-east-1',
-    JWT_SECRET: 'shared-team-jwt-secret',
+    JWT_SECRET: 'shared-team-jwt-secret-of-at-least-32-characters',
   };
   for (const env of [
     complete,

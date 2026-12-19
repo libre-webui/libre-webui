@@ -30,7 +30,7 @@ const repoRoot = path.resolve(
 );
 const dataDir = await mkdtemp(path.join(os.tmpdir(), 'libre-automations-'));
 process.env.DATA_DIR = dataDir;
-process.env.JWT_SECRET = 'automations-test-secret';
+process.env.JWT_SECRET = 'automations-test-secret-of-at-least-32-characters';
 process.env.ENCRYPTION_KEY ||= '1'.repeat(64);
 
 const distModule = relativePath =>

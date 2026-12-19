@@ -9,7 +9,7 @@ import express from 'express';
 import { initializeSQLitePlatformStorageFixture } from './lib/platform-storage-fixture.mjs';
 
 process.env.ENCRYPTION_KEY ||= '0'.repeat(64);
-process.env.JWT_SECRET ||= 'plugin-routing-test-jwt-secret';
+process.env.JWT_SECRET ||= 'plugin-routing-test-jwt-secret-of-at-least-32-characters';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

@@ -45,6 +45,7 @@ import {
 } from '../platform/storage/storageFactory.js';
 import { VectorStoreError } from '../platform/storage/vectorStore.js';
 import { loadAppPackage } from '../utils/packagePaths.js';
+import { dataDirectoryKeepsSigningSecret } from './signingSecret.js';
 import {
   BACKEND_DIRECTORY,
   PROJECT_DIRECTORY,
@@ -1287,6 +1288,9 @@ export class RecoveryInventoryService {
         );
       }
     }
+    const signingSecretKept =
+      Boolean(env.JWT_SECRET?.trim()) ||
+      dataDirectoryKeepsSigningSecret(dataDir);
     const dataStat = safeStat(dataDir);
     const dataPresent = Boolean(dataStat?.isDirectory());
     const dataReadable = dataPresent && canAccess(dataDir, fs.constants.R_OK);
@@ -1352,12 +1356,16 @@ export class RecoveryInventoryService {
         );
       }
     }
-    if (env.NODE_ENV === 'production' && !env.JWT_SECRET?.trim()) {
-      blockers.push(
-        'JWT_SECRET is not configured persistently; restored sessions would not survive a restart.'
-      );
-    } else if (!env.JWT_SECRET?.trim()) {
-      warnings.push('JWT_SECRET is not configured persistently.');
+    // The signing secret lasts when JWT_SECRET is set or the data directory
+    // keeps the generated one, which a backup of that directory carries.
+    if (!signingSecretKept) {
+      if (env.NODE_ENV === 'production') {
+        blockers.push(
+          'JWT_SECRET is not configured persistently; restored sessions would not survive a restart.'
+        );
+      } else {
+        warnings.push('JWT_SECRET is not configured persistently.');
+      }
     }
 
     const walPath = `${databasePath}-wal`;
@@ -2066,7 +2074,7 @@ export class RecoveryInventoryService {
         storageEncryption,
         secretPresence: {
           encryptionKeyEnvironment: Boolean(env.ENCRYPTION_KEY?.trim()),
-          jwtSecret: Boolean(env.JWT_SECRET?.trim()),
+          jwtSecret: signingSecretKept,
           sessionSecret: Boolean(env.SESSION_SECRET?.trim()),
         },
       },

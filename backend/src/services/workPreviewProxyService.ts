@@ -25,6 +25,7 @@ import type { Duplex } from 'node:stream';
 import type { Request, Response } from 'express';
 import { getWorkPersistence } from '../platform/workPersistence/index.js';
 import { createLogger } from '../utils/logger.js';
+import { signingSecret } from './signingSecret.js';
 
 const logger = createLogger('services:work-preview-proxy');
 
@@ -34,15 +35,13 @@ const MAX_REWRITABLE_RESPONSE_BYTES = 8 * 1024 * 1024;
 const TASK_ID_PATTERN = /^[A-Za-z0-9-]{1,100}$/;
 const NONCE_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-// Derive a domain-separated capability secret from JWT_SECRET when it exists.
-// An unset JWT secret already makes sessions process-local; the random fallback
-// gives preview capabilities the same restart semantics without importing the
-// auth service (whose model singleton opens the database during module load).
+// A domain-separated capability secret derived from the signing secret, so
+// preview capabilities last exactly as long as sessions do. The secret comes
+// from its own module and not from the auth service, whose model singleton
+// opens the database during module load.
 const WORK_PREVIEW_SECRET = crypto
   .createHash('sha256')
-  .update(
-    `libre-work-preview:${process.env.JWT_SECRET || crypto.randomBytes(64).toString('hex')}`
-  )
+  .update(`libre-work-preview:${signingSecret().secret}`)
   .digest('hex');
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',

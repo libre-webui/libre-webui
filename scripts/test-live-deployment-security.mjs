@@ -278,7 +278,7 @@ test('private backup discovers the rendered Work proxy network and keeps verific
   const composeEnvironment = {
     ...process.env,
     PUBLIC_HOSTNAME: 'chat.example.com',
-    JWT_SECRET: 'test-jwt-secret',
+    JWT_SECRET: 'test-jwt-secret-of-at-least-32-characters',
     ENCRYPTION_KEY: '31'.repeat(32),
     SEARXNG_SECRET: 'test-searx-secret',
     TURNSTILE_SITE_KEY: 'test-site-key',

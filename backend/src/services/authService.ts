@@ -20,7 +20,7 @@ import { userModel, UserPublic } from '../models/userModel.js';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { createHmac, randomBytes } from 'crypto';
+import { createHmac } from 'crypto';
 import { turnstileService, TurnstilePublicConfig } from './turnstileService.js';
 import { getAgentCliModelsEnabled } from './agentAccessService.js';
 import {
@@ -37,6 +37,7 @@ import {
   isPublicRegistrationEnabled,
 } from './registrationPolicy.js';
 import { createLogger } from '../utils/logger.js';
+import { signingSecret } from './signingSecret.js';
 import { validatePasswordStrength } from '../utils/hash.js';
 import { getPersistence } from '../persistence/index.js';
 import { encryptionService } from './encryptionService.js';
@@ -76,26 +77,18 @@ try {
   logger.warn('Could not read version from package.json, using default');
 }
 
-// Generate or use JWT secret - never use hardcoded secrets in production
-export const JWT_SECRET =
-  process.env.JWT_SECRET ||
-  (() => {
-    const generatedSecret = randomBytes(64).toString('hex');
-    logger.warn(
-      '⚠️  JWT_SECRET not provided - generated random secret for this session'
-    );
-    logger.warn(
-      '🔒 For production, set JWT_SECRET environment variable to persist sessions across restarts'
-    );
-    return generatedSecret;
-  })();
-
-// A short secret can be guessed offline by anyone holding one signed token.
-// Changing the secret signs every session out, so a weak one is reported
-// loudly here and left for the operator to replace at a time of their choice.
-if (process.env.JWT_SECRET && process.env.JWT_SECRET.trim().length < 32) {
-  logger.warn(
-    'JWT_SECRET is shorter than 32 characters. Replace it with a long random value, for example the output of "openssl rand -hex 64".'
+// The secret that signs sessions: JWT_SECRET, or one generated once and kept
+// in the data directory. A short or published value stops the process here.
+const resolvedSigningSecret = signingSecret();
+export const JWT_SECRET = resolvedSigningSecret.secret;
+if (resolvedSigningSecret.source === 'data-directory') {
+  logger.info(
+    'JWT_SECRET is not set: sessions are signed with the secret kept in the data directory'
+  );
+} else if (resolvedSigningSecret.source === 'process') {
+  logger.error(
+    'JWT_SECRET is not set and a signing secret could not be kept in the data directory. Sessions end when this process stops.',
+    { reason: resolvedSigningSecret.reason }
   );
 }
 

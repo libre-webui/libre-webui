@@ -19,7 +19,7 @@ const testRoot = fs.mkdtempSync(
 );
 process.env.DATA_DIR = path.join(testRoot, 'data');
 process.env.ENCRYPTION_KEY = '1'.repeat(64);
-process.env.JWT_SECRET = 'websocket-ticket-canary-secret';
+process.env.JWT_SECRET = 'websocket-ticket-canary-secret-of-at-least-32-characters';
 process.env.CORS_ORIGIN = 'http://allowed.example.test';
 
 const importDist = relativePath =>

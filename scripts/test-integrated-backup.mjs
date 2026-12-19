@@ -34,7 +34,7 @@ const recovery = await import(
 const env = {
   ...process.env,
   ENCRYPTION_KEY: encryptionKey,
-  JWT_SECRET: 'integrated-backup-jwt-secret',
+  JWT_SECRET: 'integrated-backup-jwt-secret-of-at-least-32-characters',
   SESSION_SECRET: 'integrated-backup-session-secret',
   NODE_ENV: 'production',
   LIBRE_PLATFORM_MODE: 'solo',

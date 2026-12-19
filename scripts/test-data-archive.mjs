@@ -31,7 +31,7 @@ const dataDir = mkdtempSync(path.join(tmpdir(), 'libre-data-archive-'));
 const previousDataDir = process.env.DATA_DIR;
 process.env.DATA_DIR = dataDir;
 process.env.ENCRYPTION_KEY ||= '7'.repeat(64);
-process.env.JWT_SECRET ||= 'data-archive-test-jwt-secret';
+process.env.JWT_SECRET ||= 'data-archive-test-jwt-secret-of-at-least-32-characters';
 
 const testSource = process.env.LIBRE_DATA_ARCHIVE_TEST_SOURCE === '1';
 const backendModule = relativePath =>

@@ -32,7 +32,7 @@ const distRoot = path.join(repoRoot, 'backend', 'dist');
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-calendar-'));
 process.env.DATA_DIR = path.join(testRoot, 'data');
 process.env.ENCRYPTION_KEY = '1'.repeat(64);
-process.env.JWT_SECRET = 'calendar-test-secret';
+process.env.JWT_SECRET = 'calendar-test-secret-of-at-least-32-characters';
 
 const importDist = relativePath =>
   import(pathToFileURL(path.join(distRoot, relativePath)).href);

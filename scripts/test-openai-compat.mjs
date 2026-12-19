@@ -35,7 +35,7 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 const dataDir = await mkdtemp(path.join(os.tmpdir(), 'libre-openai-compat-'));
 process.env.DATA_DIR = dataDir;
-process.env.JWT_SECRET = 'openai-compat-test-secret';
+process.env.JWT_SECRET = 'openai-compat-test-secret-of-at-least-32-characters';
 process.env.ENCRYPTION_KEY ||= '1'.repeat(64);
 
 const distModule = relativePath =>
