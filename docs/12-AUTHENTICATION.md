@@ -401,9 +401,9 @@ The native macOS client asks for the account password, and for the
 authenticator code where the account has one, then repeats the action. An
 account that confirms with a passkey or through its sign-in provider completes
 the action from the web interface, because the native client can present
-neither. Releases of that client up to 0.21.1 predate the step: their user
-administration works within the window after signing in, and later they
-report the refusal.
+neither. A build of that client from before this step reports the refusal
+instead: its user administration works within the window after signing in,
+and later the action is completed from the web interface.
 
 ## Two-Factor Authentication and Passkeys
 
