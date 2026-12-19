@@ -234,7 +234,7 @@ pre-created directory in a `ReadWritePaths=` service drop-in; see
 | Variable                               | Default                           | Purpose                                                       |
 | -------------------------------------- | --------------------------------- | ------------------------------------------------------------- |
 | `ENABLE_SIGNUP`                        | `false`                           | Allow registration after the first local administrator        |
-| `JWT_SECRET`                           | generated/fallback in development | JWT signing secret; set explicitly in production              |
+| `JWT_SECRET`                           | generated, kept in data directory | Signs sessions; at least 32 characters; required in team mode |
 | `JWT_EXPIRES_IN`                       | `7d`                              | Absolute session lifetime; at most `90d`                      |
 | `SESSION_IDLE_TIMEOUT`                 | `3d`                              | Idle limit of a session; at least `5m`, or `off`              |
 | `SESSION_BINDING`                      | `preferred`                       | Tie browser sessions to a key: `preferred`, `required`, `off` |

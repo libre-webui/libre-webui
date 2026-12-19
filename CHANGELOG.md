@@ -29,7 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changing an authenticator app or passkey, administering users and changing
   security policies ask for a recent proof of identity: the password (with a
   code when two-factor authentication is on), a passkey, or signing in again
-  through the provider. The refused action then goes through by itself.
+  through the provider. GitHub and Hugging Face cannot vouch for a fresh
+  sign-in, so an account that uses them and has a passkey confirms with the
+  passkey. The refused action then goes through by itself.
   Administrators set the window, five minutes by default, under Settings →
   User Management → Security.
 - **API keys expire**: a new key lasts 90 days unless given another lifetime,
@@ -54,6 +56,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Back to where you were**: when a session ended while a chat or page was
   open, signing in again started from the home page. The interface now returns
   to the page that was open. A deliberate sign-out does not.
+- **Sessions survive a restart without `JWT_SECRET`**: the server generated a
+  new signing secret at every start, which ended every session. It now
+  generates one once and keeps it in the data directory, readable only by the
+  server's account.
 - **No sign-out while the server restarts**: a `401` written by a proxy or by
   a replica that is still starting no longer ends a cookie session. The
   interface asks again and keeps the page. A stored token is still dropped
@@ -139,15 +145,22 @@ detail.
   could make every viewer's browser fetch an address of its choosing. Only
   embedded images are accepted, and a remote address stored earlier is no
   longer sent to anyone.
+- **Weak signing secret accepted** (every release up to 0.46.3, high where
+  such a secret is in use): `JWT_SECRET` could be of any length, and the value
+  from the example configuration worked. Such a secret can be found offline
+  from one signed credential, or simply read. A server whose `JWT_SECRET` is
+  shorter than 32 characters, or begins with `your-` or `replace-with-`, no
+  longer starts: set a long random value, or remove the setting to have one
+  generated and kept in the data directory. Either signs everyone out once.
 - **Dependency advisory**: semver moves to 6.3.2 and 7.8.6
   (GHSA-rfgr-cjwv-66j6, moderate). The 7.x copy ships with the backend
   through jsonwebtoken; the 6.x copies are development tooling. `npm audit`
   reports no vulnerabilities.
 
-Two limits remain and are documented: GitHub and Hugging Face cannot attest a
-fresh authentication, so a repeated sign-in is the only confirmation they
-offer; and a server started without `JWT_SECRET` generates one per process,
-so its sessions end at every restart.
+One limit remains and is documented: GitHub and Hugging Face cannot attest a
+fresh authentication. For an account without a passkey, a repeated sign-in is
+the only confirmation they offer; once the account has a passkey, the passkey
+is the only confirmation accepted.
 
 ### 📚 Documentation
 

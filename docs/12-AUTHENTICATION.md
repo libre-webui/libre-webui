@@ -309,23 +309,32 @@ keeps only the session they are using.
 
 ### The signing secret
 
-Session credentials are signed with `JWT_SECRET`. Set a long random value in
-production:
+Session credentials are signed with `JWT_SECRET`. Set a long random value
+wherever more than one process serves the application, and wherever the
+secret should not be kept in the data directory:
 
 ```env
 JWT_SECRET=replace-with-the-output-of-openssl-rand-hex-64
 ```
 
-Changing `JWT_SECRET` signs everyone out. When it is not set, the server
-generates one each time it starts: every restart ends all sessions, and two
-replicas cannot share a session. That is acceptable only for a single local
-process. A secret shorter than 32 characters is reported at start-up.
+When `JWT_SECRET` is not set, the server generates a secret the first time it
+starts and keeps it in the data directory as `.jwt_secret`, readable only by
+the account the server runs as. Sessions then survive a restart, and a backup
+of the data directory carries the secret. If the file cannot be written the
+server says so and uses a secret that lasts until the process stops. Team mode
+has no shared data directory and requires `JWT_SECRET`.
+
+The server does not start with a `JWT_SECRET` shorter than 32 characters, or
+with a value copied from an example file (one that begins with `your-` or
+`replace-with-`). Anyone holding one signed credential can find a short
+secret by trying candidates, and the examples are public. Changing
+`JWT_SECRET`, or deleting `.jwt_secret`, signs everyone out.
 
 ### Session settings
 
 | Variable               | Default     | Purpose                                                                                   |
 | ---------------------- | ----------- | ----------------------------------------------------------------------------------------- |
-| `JWT_SECRET`           | generated   | Signs session credentials; set a stable long random value                                 |
+| `JWT_SECRET`           | generated   | Signs session credentials; at least 32 characters, kept in the data directory when unset  |
 | `JWT_EXPIRES_IN`       | `7d`        | Absolute session lifetime, at most `90d`                                                  |
 | `SESSION_IDLE_TIMEOUT` | `3d`        | Idle limit; a duration of at least `5m`, or `off`                                         |
 | `SESSION_BINDING`      | `preferred` | Tie browser sessions to a key in the browser: `preferred`, `required` or `off`            |
@@ -359,9 +368,10 @@ person confirms with whatever the account has:
 - a passkey;
 - signing in again through the provider the session came from. An OpenID
   Connect provider is asked to authenticate the person again and must report
-  that it did. GitHub and Hugging Face cannot report that, so for those a
-  completed sign-in is accepted as the proof; give such accounts a passkey
-  where a stronger proof is wanted.
+  that it did. GitHub and Hugging Face cannot report that. For an account
+  without a passkey a completed sign-in through them is accepted as the
+  proof, because there is no other. Once the account has a passkey, the
+  passkey is the only proof accepted and signing in again no longer counts.
 
 The action that was refused then goes through without being repeated by hand.
 Five failed confirmations end the session, and each account is limited to ten
@@ -556,7 +566,10 @@ Demo mode is a frontend preview mode. It pre-fills disabled demo credentials and
 
 ## Security Checklist
 
-- Set a strong `JWT_SECRET` of at least 32 random characters.
+- Set `JWT_SECRET` to at least 32 random characters, or on a single server
+  leave it unset and protect the data directory, which then holds the secret.
+- Register a passkey on accounts that sign in through GitHub or Hugging
+  Face, so that confirming an identity asks for something the server checks.
 - Serve the interface from the API's own origin, over HTTPS, so sessions
   live in an `HttpOnly` cookie tied to the browser.
 - Set `SESSION_BEARER_MODE=off` when nobody uses a native client.
@@ -624,6 +637,21 @@ whole remedy and no data was changed by the weakness itself.
   accepted whatever HMAC variant the token claimed. It could not be exploited
   without the secret; the algorithm is now fixed on both sides. _Affected:_
   every release up to 0.46.3. _Severity:_ low.
+- **A weak signing secret was accepted.** `JWT_SECRET` could be of any
+  length, and the value shown in the example configuration worked. A short
+  secret was only reported in the log. Anyone holding one signed credential
+  can find such a secret by trying candidates offline, and anyone can read
+  the example; with the secret they can forge what it protects. _Affected:_
+  every release up to 0.46.3. _Severity:_ high where such a secret is in use,
+  none elsewhere. _Operators:_ a server whose `JWT_SECRET` is shorter than 32
+  characters, or begins with `your-` or `replace-with-`, no longer starts.
+  Set a long random value, or remove the setting to have one generated and
+  kept in the data directory. Either signs everyone out once.
+- **Without `JWT_SECRET`, every restart ended every session.** The server
+  generated a new secret each time it started. It is now generated once and
+  kept in the data directory. _Affected:_ every release up to 0.46.3.
+  _Severity:_ none; an availability limit. _Operators:_ include the data
+  directory's `.jwt_secret` in whatever protects the rest of that directory.
 
 ### Sensitive actions and API keys
 
@@ -691,11 +719,11 @@ whole remedy and no data was changed by the weakness itself.
 ### Known limits
 
 - GitHub and Hugging Face cannot tell the server that a person has just
-  authenticated, so a repeated sign-in through them is the only confirmation
-  they offer.
-- When `JWT_SECRET` is not set, sessions end at every restart. The server
-  reports a secret shorter than 32 characters but still starts, because
-  refusing it would sign every existing deployment out.
+  authenticated. For an account that signs in through them and has no
+  passkey, signing in again is the only confirmation there is, and a browser
+  that is still signed in at the provider passes it without anyone being
+  asked. Register a passkey on such accounts: from then on the passkey is the
+  only confirmation accepted.
 
 ## Related Docs
 
