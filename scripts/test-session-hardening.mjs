@@ -2127,6 +2127,29 @@ test('every new API key expires', async () => {
 
 /* --------------------------------------------------------- user management */
 
+test('how many accounts exist is told to administrators only', async () => {
+  const actual = await userModel.getUserCount();
+  assert.ok(actual > 1, 'this test needs more than one account');
+  const info = async options =>
+    (await call('GET', '/api/auth/system-info', options)).body.data;
+
+  // The sign-in page needs to know whether anyone has registered, not how
+  // many did.
+  const anonymous = await info();
+  assert.equal(anonymous.hasUsers, true);
+  assert.equal(anonymous.userCount, 1);
+
+  const member = await userModel.getUserById(
+    (await userModel.getUserByUsername('key_created_user')).id
+  );
+  assert.equal(member.role, 'user');
+  const memberSession = await directCookieSession(member);
+  assert.equal((await info({ cookie: memberSession.cookie })).userCount, 1);
+
+  const adminSession = await directCookieSession(admin);
+  assert.equal((await info({ cookie: adminSession.cookie })).userCount, actual);
+});
+
 test('user management is audited, and a new password ends old sessions', async () => {
   const session = await directCookieSession(admin);
   const post = (target, body, method = 'POST') =>

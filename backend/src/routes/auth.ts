@@ -1054,12 +1054,18 @@ router.get(
 /**
  * Get system information
  */
-router.get('/system-info', async (req, res) => {
+router.get('/system-info', async (req: AuthenticatedRequest, res) => {
   try {
     const systemInfo = await authService.getSystemInfo();
+    // How many accounts exist is for administrators. Everyone else, signed in
+    // or not, learns only whether there is one: the sign-in page needs that.
+    const data =
+      req.user?.role === 'admin'
+        ? systemInfo
+        : { ...systemInfo, userCount: systemInfo.hasUsers ? 1 : 0 };
     res.json({
       success: true,
-      data: systemInfo,
+      data,
     });
   } catch (error) {
     logger.error('System info error:', error);
