@@ -480,3 +480,37 @@ test('production names no foreign origin unless CORS_ORIGIN does', () => {
     ['http://127.0.0.1:5173', 'http://localhost:5173']
   );
 });
+
+test('the application answers a refused origin with 403, not a server error', async () => {
+  const { errorHandler } = await import(
+    pathToFileURL(path.resolve('backend/dist/middleware/index.js')).href
+  );
+  const app = express();
+  app.use(
+    createApplicationCors({ listedOrigins: [], allowNetworkOrigins: false })
+  );
+  app.get('/ping', (_req, res) => res.json({ ok: true }));
+  app.use(errorHandler);
+  const server = await new Promise(resolve => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const method of ['GET', 'POST', 'OPTIONS']) {
+      const response = await fetch(`${base}/ping`, {
+        method,
+        headers: { Origin: 'https://evil.example.test' },
+      });
+      assert.equal(response.status, 403, method);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        code: 'ORIGIN_NOT_ALLOWED',
+        error: 'Not allowed by CORS',
+      });
+      assert.equal(response.headers.get('access-control-allow-origin'), null);
+    }
+    assert.equal((await fetch(`${base}/ping`)).status, 200);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

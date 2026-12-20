@@ -82,6 +82,18 @@ export const errorHandler = (
   res: Response,
   _next: NextFunction
 ) => {
+  // A browser origin this server does not serve is the caller's mistake: it
+  // is refused, not reported as a server fault, and any page on the internet
+  // can cause it, so it is not written to the error log either.
+  if (error instanceof Error && error.name === 'OriginNotAllowedError') {
+    res.status(403).json({
+      success: false,
+      code: 'ORIGIN_NOT_ALLOWED',
+      error: error.message,
+    });
+    return;
+  }
+
   logger.error('Error:', error);
 
   // Default error response

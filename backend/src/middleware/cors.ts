@@ -42,6 +42,18 @@ import { isCredentialedOrigin } from '../utils/requestOrigin.js';
  *   the configured methods and headers, and an empty body.
  */
 
+/**
+ * A browser origin this server does not serve. It is the caller's mistake,
+ * not the server's: the error handler answers it with 403.
+ */
+export class OriginNotAllowedError extends Error {
+  readonly status = 403;
+  constructor() {
+    super('Not allowed by CORS');
+    this.name = 'OriginNotAllowedError';
+  }
+}
+
 export interface CorsOptions {
   isOriginAllowed: (origin: string | undefined, req: Request) => boolean;
   /** Error raised for a refused origin. Default: "Not allowed by CORS". */
@@ -75,8 +87,7 @@ export const createCorsMiddleware = (options: CorsOptions) => {
   ).join(',');
   const allowedHeaders = options.allowedHeaders?.join(',');
   const exposedHeaders = options.exposedHeaders?.join(',');
-  const rejection =
-    options.rejection || (() => new Error('Not allowed by CORS'));
+  const rejection = options.rejection || (() => new OriginNotAllowedError());
 
   return (req: Request, res: Response, next: NextFunction) => {
     const requestOrigin: unknown = req.headers.origin;
@@ -154,7 +165,7 @@ export const createApplicationCors = ({
     isOriginAllowed: (origin, req) =>
       (typeof origin === 'string' && isCredentialedOrigin(req, origin)) ||
       isListedOrigin(origin),
-    rejection: () => new Error('Not allowed by CORS'),
+    rejection: () => new OriginNotAllowedError(),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Libre-Client'],
     credentials: (origin, req) => isCredentialedOrigin(req, origin),
