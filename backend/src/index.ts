@@ -121,6 +121,8 @@ import workPreviewProxyService, {
 } from './services/workPreviewProxyService.js';
 import { GitHubOAuthService } from './services/simpleGitHubOAuth.js';
 import { HuggingFaceOAuthService } from './services/simpleHuggingFaceOAuth.js';
+import { oidcOAuthService } from './services/simpleOidcOAuth.js';
+import { getSsoStartupMessages } from './utils/ssoStartup.js';
 import { encryptionService as _encryptionService } from './services/encryptionService.js';
 import { closePersistence, getPersistence } from './persistence/index.js';
 import { loadAppPackage, resolveFrontendDist } from './utils/packagePaths.js';
@@ -909,19 +911,12 @@ server.listen({ port, host }, () => {
   const githubOAuth = new GitHubOAuthService();
   const hfOAuth = new HuggingFaceOAuthService();
 
-  const githubConfigured = githubOAuth.isConfigured();
-  const hfConfigured = hfOAuth.isConfigured();
-
-  if (githubConfigured || hfConfigured) {
-    logger.info('SSO configuration:');
-    if (githubConfigured) {
-      logger.info('GitHub OAuth configured and ready');
-    }
-    if (hfConfigured) {
-      logger.info('Hugging Face OAuth configured and ready');
-    }
-  } else {
-    logger.info('No SSO providers configured (optional)');
+  for (const message of getSsoStartupMessages({
+    github: githubOAuth.isConfigured(),
+    huggingFace: hfOAuth.isConfigured(),
+    oidc: oidcOAuthService.isConfigured(),
+  })) {
+    logger.info(message);
   }
 
   // Apply persisted Ollama runtime settings, then check the connection once.

@@ -133,6 +133,27 @@ test.after(async () => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
+test('startup SSO summary distinguishes OIDC-only and absent providers', async () => {
+  const { getSsoStartupMessages } = await importBuilt('utils/ssoStartup.js');
+  assert.deepEqual(
+    getSsoStartupMessages({ github: false, huggingFace: false, oidc: true }),
+    ['SSO configuration:', 'OIDC configured']
+  );
+  assert.deepEqual(
+    getSsoStartupMessages({ github: false, huggingFace: false, oidc: false }),
+    ['No SSO providers configured (optional)']
+  );
+  assert.deepEqual(
+    getSsoStartupMessages({ github: true, huggingFace: true, oidc: true }),
+    [
+      'SSO configuration:',
+      'GitHub OAuth configured and ready',
+      'Hugging Face OAuth configured and ready',
+      'OIDC configured',
+    ]
+  );
+});
+
 test('isConfigured is false until the OIDC environment is set', () => {
   assert.equal(oidcOAuthService.isConfigured(), false);
 
