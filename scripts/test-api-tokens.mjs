@@ -63,10 +63,18 @@ const callMiddleware = (middleware, req) =>
     middleware(req, res, () => resolve({ req, status: 200, body: null }));
   });
 
+// A request as the router describes it: the mount it matched (none here) and
+// the path that remains, next to the target the client sent.
+const routed = requestPath => ({
+  originalUrl: requestPath,
+  baseUrl: '',
+  path: requestPath,
+});
+
 const callAuthenticate = (bearer, requestPath) =>
   callMiddleware(authenticate, {
     headers: { authorization: bearer ? `Bearer ${bearer}` : undefined },
-    originalUrl: requestPath,
+    ...routed(requestPath),
   });
 
 const tokenRepo = () =>
@@ -154,6 +162,88 @@ test('unknown route families require the admin scope', async () => {
   });
   outcome = await callAuthenticate(adminToken.token, '/api/brand-new-surface');
   assert.equal(outcome.status, 200, 'admin scope passes unknown path');
+});
+
+test('the scope is judged on the route that runs, not on how the path was spelled', async () => {
+  // The router ignores letter case, so letter case cannot change the answer.
+  for (const spelled of [
+    '/api/auth',
+    '/api/auth/sessions',
+    '/API/auth/sessions',
+    '/api/AUTH/sessions',
+    '/Api/Auth/Tokens',
+    '/api/authx',
+  ]) {
+    assert.equal(tokens.requiredScopeForPath(spelled), null, spelled);
+  }
+  assert.equal(tokens.requiredScopeForPath('/API/Chat/sessions'), 'chat');
+  assert.equal(tokens.requiredScopeForPath('/api/NOTES'), 'notes');
+  assert.equal(tokens.requiredScopeForPath('/V1/models'), 'chat');
+
+  // A prefix covers its own route family only. A longer name is another
+  // family, and an unmapped family needs the admin scope.
+  for (const other of [
+    '/api/chatx',
+    '/api/workspaces',
+    '/api/notes-archive',
+    '/v1beta/models',
+  ]) {
+    assert.equal(tokens.requiredScopeForPath(other), 'admin', other);
+  }
+
+  // Anything that is not a path is barred outright, whatever the scope.
+  for (const notAPath of [
+    '',
+    '*',
+    'api/notes',
+    'http://host.example.test/api/notes',
+    undefined,
+  ]) {
+    assert.equal(tokens.requiredScopeForPath(notAPath), null, String(notAPath));
+  }
+
+  const key = await tokens.createApiToken(admin.id, {
+    name: 'routed-path',
+    scopes: ['admin'],
+  });
+  const present = request =>
+    callMiddleware(authenticate, {
+      headers: { authorization: `Bearer ${key.token}` },
+      ...request,
+    });
+
+  // The answer comes from the mount the router matched plus what remains,
+  // so an account route is barred however its target was written.
+  for (const request of [
+    {
+      originalUrl: '/API/auth/sessions',
+      baseUrl: '/API/auth',
+      path: '/sessions',
+    },
+    {
+      originalUrl: 'http://host.example.test/api/auth/sessions',
+      baseUrl: '/api/auth',
+      path: '/sessions',
+    },
+    { originalUrl: '/api/notes', baseUrl: '/Api/Auth', path: '/' },
+  ]) {
+    const outcome = await present(request);
+    assert.equal(outcome.status, 403, request.originalUrl);
+    assert.equal(outcome.body?.code, 'TOKEN_SCOPE', request.originalUrl);
+  }
+
+  // A request the router has not described is refused, never guessed at.
+  for (const request of [
+    { originalUrl: '/api/notes' },
+    { originalUrl: '/api/notes', baseUrl: '' },
+    { originalUrl: '/api/notes', path: '/api/notes' },
+    { originalUrl: '/api/notes', baseUrl: 7, path: '/api/notes' },
+  ]) {
+    const outcome = await present(request);
+    assert.equal(outcome.status, 403, JSON.stringify(request));
+    assert.equal(outcome.body?.code, 'TOKEN_SCOPE');
+  }
+  assert.equal((await present(routed('/api/notes'))).status, 200);
 });
 
 test('expiresInDays is honored and expired tokens stop resolving', async () => {
@@ -258,7 +348,7 @@ test('optional authentication never honours a key that would be refused', async 
   const run = requestPath =>
     callMiddleware(optionalAuth, {
       headers: { authorization: `Bearer ${created.token}` },
-      originalUrl: requestPath,
+      ...routed(requestPath),
     });
 
   // On a path its scopes cover, the key identifies the caller.

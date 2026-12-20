@@ -170,6 +170,14 @@ const PATH_SCOPES: ReadonlyArray<{ prefix: string; scope: ApiTokenScope }> = [
 
 const FORBIDDEN_PREFIXES = ['/api/auth'];
 
+/** ASCII letters only: exactly the difference the router's matching ignores. */
+const lowerAscii = (value: string): string =>
+  value.replace(/[A-Z]/g, letter => letter.toLowerCase());
+
+/** True for the route family itself and everything beneath it. */
+const withinFamily = (path: string, prefix: string): boolean =>
+  path === prefix || path.startsWith(`${prefix}/`);
+
 export class ApiTokenScopeError extends Error {
   constructor(readonly requiredScope: ApiTokenScope | null) {
     super(
@@ -337,18 +345,43 @@ export const touchApiTokenUse = async (
 };
 
 /**
- * The scope a request path requires, or an error when tokens are barred
- * from the route family entirely.
+ * The path the router is acting on: the mount it matched plus what remains.
+ *
+ * The request target as the client wrote it is not used. It need not be a
+ * path at all (an absolute-form request line carries a whole URL), and it is
+ * the router, not the client's spelling, that decides which handler runs.
+ * Null when the router has not described the request; the caller must treat
+ * that as barred.
  */
-export const requiredScopeForPath = (path: string): ApiTokenScope | null => {
-  if (FORBIDDEN_PREFIXES.some(prefix => path.startsWith(prefix))) return null;
-  const match = PATH_SCOPES.find(entry => path.startsWith(entry.prefix));
+export const routedPathOf = (req: {
+  baseUrl?: unknown;
+  path?: unknown;
+}): string | null =>
+  typeof req.baseUrl === 'string' && typeof req.path === 'string'
+    ? `${req.baseUrl}${req.path}`
+    : null;
+
+/**
+ * The scope a request path requires, or null when tokens are barred from the
+ * route family entirely.
+ *
+ * The router matches a path without regard to letter case, so the path is
+ * judged the same way: `/API/auth` is the account routes whatever the client
+ * typed. A value that is not a path is barred outright. A mapped prefix
+ * covers its own route family only, so a longer name is another, unmapped
+ * family and needs the admin scope.
+ */
+export const requiredScopeForPath = (path: unknown): ApiTokenScope | null => {
+  if (typeof path !== 'string' || !path.startsWith('/')) return null;
+  const routed = lowerAscii(path);
+  if (FORBIDDEN_PREFIXES.some(prefix => routed.startsWith(prefix))) return null;
+  const match = PATH_SCOPES.find(entry => withinFamily(routed, entry.prefix));
   return match ? match.scope : 'admin';
 };
 
 export const assertTokenAllowsPath = (
   record: StoredApiTokenRecord,
-  path: string
+  path: string | null
 ): ApiTokenScope[] => {
   const scopes = parseTokenScopes(record);
   const required = requiredScopeForPath(path);

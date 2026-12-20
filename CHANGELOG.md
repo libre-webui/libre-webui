@@ -121,6 +121,16 @@ detail.
   replace keys marked "never expires".
 - **An unreadable two-factor policy counted as "optional"** (0.27.0 to
   0.46.3, medium): sign-in now fails instead.
+- **Admin-scoped API key reached account routes** (0.23.0 to 0.46.3, medium):
+  account and session routes are closed to every API key, but the check read
+  the request path as the client wrote it. A key with the `admin` scope got
+  past it by writing the path in different letter case or by sending a full
+  URL on the request line. It could then list and end its owner's sessions,
+  list and revoke their keys, and use the other account routes that asked only
+  for a signed-in caller. The check now reads the path the server routes by.
+  Keys without the `admin` scope were not affected. Where an admin-scoped key
+  may have been exposed, revoke it and review that account's sessions, API
+  keys, passkeys and authenticator apps.
 - **Artifact title parsed as HTML** (every release up to 0.46.3, medium in the
   desktop app's bundled interface and the development server, none behind the
   production content security policy): a title written by a model could carry

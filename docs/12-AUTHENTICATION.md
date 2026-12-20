@@ -457,7 +457,9 @@ programmatic use. The secret is shown once and stored only as a hash. Each
 token carries an explicit scope list (`chat`, `models`, `documents`, `notes`,
 `personas`, `media`, `work`, `admin`); the backend maps every route family to
 a required scope, so a notes-only token cannot touch chats or administration,
-and session management is never reachable with a token. A token is checked
+and session management is never reachable with a token. The scope is judged
+on the path the server routes by, so the letter case of a request path, or a
+full URL on the request line, changes nothing. A token is checked
 against its scopes and its rate limit on every route, including those that
 also answer without authentication. Tokens track last use, can be revoked at
 any time, and are rate-limited per token across replicas; when the limit
@@ -679,6 +681,21 @@ whole remedy and no data was changed by the weakness itself.
   nobody recognises.
 - **API keys never expired unless asked to.** _Affected:_ 0.23.0 to 0.46.3.
   _Severity:_ medium. _Operators:_ replace keys marked "never expires".
+- **An admin-scoped API key could reach the account routes.** Session
+  management and the other account routes under `/api/auth` are closed to
+  every API key. The check compared the request path as the client wrote it,
+  while the server routes without regard to letter case and accepts a full URL
+  on the request line. A key holding the `admin` scope could therefore reach
+  those routes by writing `/API/auth/...` or by sending an absolute-form
+  request, and act there as its owner: list and end sessions, list and revoke
+  API keys, and use the other account routes that asked for nothing more than
+  a signed-in caller. The check now judges the path the server routes by, a
+  mapped prefix covers its own route family only, and a request whose routed
+  path is unknown is refused. Keys without the `admin` scope were not
+  affected, because a path that matched no mapping already needed that scope.
+  _Affected:_ 0.23.0 to 0.46.3. _Severity:_ medium. _Operators:_ upgrade;
+  where an admin-scoped key may have been exposed, revoke it and review that
+  account's sessions, API keys, passkeys and authenticator apps.
 - **An API key was accepted without its scope check on some routes.** Routes
   that also answer without authentication identified the caller from an API
   key without checking the key's scopes or counting its rate limit.

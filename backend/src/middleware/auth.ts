@@ -35,6 +35,7 @@ import {
   consumeApiTokenRateLimit,
   looksLikeApiToken,
   resolveApiToken,
+  routedPathOf,
   touchApiTokenUse,
   type ApiTokenScope,
 } from '../services/apiTokenService.js';
@@ -278,7 +279,9 @@ const resolveApiTokenRequest = async (
   }
   let scopes: ApiTokenScope[];
   try {
-    scopes = assertTokenAllowsPath(record, req.originalUrl.split('?')[0]);
+    // Judged on the path the router matched, never on the request target as
+    // the client spelled it.
+    scopes = assertTokenAllowsPath(record, routedPathOf(req));
     await consumeApiTokenRateLimit(record.id);
   } catch (error) {
     if (error instanceof ApiTokenScopeError) {

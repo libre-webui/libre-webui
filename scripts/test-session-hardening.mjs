@@ -1821,6 +1821,89 @@ test('an API key cannot perform an account-security action', async () => {
   assert.equal(refused.status, 403);
 });
 
+test('an API key is barred from account routes however the path is spelled', async () => {
+  const key = await apiTokens.createApiToken(admin.id, {
+    name: 'admin-key-path-spelling',
+    scopes: ['admin'],
+  });
+  const liveSessions = async () =>
+    (await sessions.listSessionsForUser(admin.id)).filter(
+      row => row.revoked_at === null
+    ).length;
+  const before = await liveSessions();
+
+  // The router matches a path without regard to letter case and accepts an
+  // absolute-form request line. The key must be refused on every spelling
+  // that reaches the account routes, not only on the usual one.
+  const spellings = usual => [
+    usual,
+    usual.toUpperCase(),
+    usual.replace('/api/auth', '/API/auth'),
+    usual.replace('/api/auth', '/api/AUTH'),
+    usual.replace('/api/auth', '/Api/Auth'),
+    `${usual}/`,
+    `${usual}?next=/api/chat`,
+    `http://${HOST}${usual}`,
+    `http://${HOST}${usual.replace('/api/auth', '/API/Auth')}`,
+    `http://other.example.test${usual}`,
+  ];
+  for (const usual of ['/api/auth/sessions', '/api/auth/tokens']) {
+    for (const target of spellings(usual)) {
+      const refused = await call('GET', target, { bearer: key.token });
+      assert.equal(refused.status, 403, `GET ${target}`);
+      assert.equal(refused.body.code, 'TOKEN_SCOPE', target);
+    }
+  }
+
+  // The same holds for requests that change something.
+  for (const target of [
+    '/API/auth/sessions/revoke-others',
+    `http://${HOST}/api/auth/sessions/revoke-others`,
+  ]) {
+    const revoke = await call('POST', target, { bearer: key.token, body: {} });
+    assert.equal(revoke.status, 403, `POST ${target}`);
+    assert.equal(revoke.body.code, 'TOKEN_SCOPE', target);
+  }
+  assert.equal(await liveSessions(), before, 'the key ended no session');
+  for (const target of [
+    `/API/auth/tokens/${key.record.id}`,
+    `http://${HOST}/api/auth/tokens/${key.record.id}`,
+  ]) {
+    const removal = await call('DELETE', target, { bearer: key.token });
+    assert.equal(removal.status, 403, `DELETE ${target}`);
+    assert.equal(removal.body.code, 'TOKEN_SCOPE', target);
+  }
+  assert.equal(
+    (await apiTokens.findTokenById(key.record.id))?.revoked_at ?? null,
+    null,
+    'the key could not revoke a key'
+  );
+
+  // Spelling does not change what a key is for, either: the scope follows
+  // the route that runs.
+  for (const target of [
+    '/api/users',
+    '/API/Users',
+    `http://${HOST}/api/users`,
+  ]) {
+    const listed = await call('GET', target, { bearer: key.token });
+    assert.equal(listed.status, 200, `GET ${target}`);
+  }
+  const limited = await apiTokens.createApiToken(admin.id, {
+    name: 'chat-only-path-spelling',
+    scopes: ['chat'],
+  });
+  for (const target of [
+    '/api/users',
+    '/API/Users',
+    `http://${HOST}/api/users`,
+  ]) {
+    const refused = await call('GET', target, { bearer: limited.token });
+    assert.equal(refused.status, 403, `GET ${target}`);
+    assert.equal(refused.body.code, 'TOKEN_SCOPE', target);
+  }
+});
+
 test('the policy cannot be relaxed without confirming, and reads fail closed', async () => {
   const session = await directCookieSession(admin);
   const relaxed = await call('PUT', '/api/auth/identity-confirmation/policy', {
@@ -2270,7 +2353,7 @@ test('switching bearer sessions off leaves the cookie as the only way in', () =>
     const db = await load('db.js');
     const result = await authService.signup('bearer_off', ${JSON.stringify(PASSWORD)}, 'off@example.test', { kind: 'signup' });
     const run = headers => new Promise(resolve => {
-      const req = { method: 'GET', headers, originalUrl: '/api/chat/sessions', protocol: 'http', secure: false };
+      const req = { method: 'GET', headers, originalUrl: '/api/chat/sessions', baseUrl: '', path: '/api/chat/sessions', protocol: 'http', secure: false };
       const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, set() { return this; }, clearCookie() { return this; }, json(body) { resolve({ status: this.statusCode, code: body.code }); } };
       authenticate(req, res, () => resolve({ status: 200 }));
     });
