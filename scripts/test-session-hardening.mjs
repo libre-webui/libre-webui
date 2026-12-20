@@ -2150,6 +2150,54 @@ test('how many accounts exist is told to administrators only', async () => {
   assert.equal((await info({ cookie: adminSession.cookie })).userCount, actual);
 });
 
+test('sign-in reports the exact account count only to administrators', async () => {
+  const member = await userModel.createUser({
+    username: 'count_member',
+    email: 'count-member@example.test',
+    password: PASSWORD,
+    role: 'user',
+  });
+  const actual = await userModel.getUserCount();
+  assert.ok(actual > 1);
+  for (const user of [admin, member]) {
+    for (const headers of [{}, { 'x-libre-client': 'web' }]) {
+      const login = await call('POST', '/api/auth/login', {
+        origin: OWN_ORIGIN,
+        headers,
+        body: { username: user.username, password: PASSWORD },
+      });
+      assert.equal(login.status, 200);
+      assert.equal(
+        login.body.data.systemInfo.userCount,
+        user.role === 'admin' ? actual : 1
+      );
+    }
+  }
+
+  // The setup gate still needs the real count, independent of display policy.
+  const session = await directCookieSession(admin);
+  const setup = await call('GET', '/api/auth/encryption-key', {
+    cookie: session.cookie,
+  });
+  assert.equal(setup.status, 403);
+  assert.match(setup.body.message, /first-time setup/);
+});
+
+test('pending registration only reports whether accounts exist', async () => {
+  const signup = await call('POST', '/api/auth/signup', {
+    origin: OWN_ORIGIN,
+    body: {
+      username: 'count_pending',
+      email: 'count-pending@example.test',
+      password: PASSWORD,
+    },
+  });
+  assert.equal(signup.status, 202);
+  assert.equal(signup.body.data.approvalRequired, true);
+  assert.equal(signup.body.data.systemInfo.hasUsers, true);
+  assert.equal(signup.body.data.systemInfo.userCount, 1);
+});
+
 test('user management is audited, and a new password ends old sessions', async () => {
   const session = await directCookieSession(admin);
   const post = (target, body, method = 'POST') =>

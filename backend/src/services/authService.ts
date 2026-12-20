@@ -409,16 +409,14 @@ export class AuthService {
     return { status: 'authenticated', user: userPublic, token };
   }
 
-  /**
-   * Get system information
-   */
-  async getSystemInfo(): Promise<SystemInfo> {
+  /** Public and member responses only need to distinguish an empty instance. */
+  async getSystemInfo(viewerRole?: UserPublic['role']): Promise<SystemInfo> {
     const userCount = await userModel.getUserCount();
 
     return {
       requiresAuth: true, // For now, always require auth
       hasUsers: userCount > 0,
-      userCount,
+      userCount: viewerRole === 'admin' ? userCount : Math.min(userCount, 1),
       signupEnabled: canCreateLocalAccount(userCount),
       agentCliModelsEnabled: await getAgentCliModelsEnabled(),
       strandsAccess: await getStrandsAccessMode(),

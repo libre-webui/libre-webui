@@ -1080,13 +1080,7 @@ router.get(
  */
 router.get('/system-info', async (req: AuthenticatedRequest, res) => {
   try {
-    const systemInfo = await authService.getSystemInfo();
-    // How many accounts exist is for administrators. Everyone else, signed in
-    // or not, learns only whether there is one: the sign-in page needs that.
-    const data =
-      req.user?.role === 'admin'
-        ? systemInfo
-        : { ...systemInfo, userCount: systemInfo.hasUsers ? 1 : 0 };
+    const data = await authService.getSystemInfo(req.user?.role);
     res.json({
       success: true,
       data,
@@ -1113,11 +1107,9 @@ router.get(
   async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
-      const systemInfo = await authService.getSystemInfo();
-
       // Keep the first-time setup behavior, but bind disclosure to the
       // authenticated administrator created by that setup.
-      if (systemInfo.userCount !== 1) {
+      if ((await userModel.getUserCount()) !== 1) {
         res.status(403).json({
           success: false,
           message: 'Encryption key is only available during first-time setup',
@@ -1217,8 +1209,6 @@ router.post('/signup', signupRateLimiter, async (req, res) => {
       details: { status: result.status },
     });
 
-    const systemInfo = await authService.getSystemInfo();
-
     if (result.status !== 'authenticated') {
       // Signup never produces an MFA challenge; any non-authenticated
       // outcome here is a pending-approval account.
@@ -1227,7 +1217,7 @@ router.post('/signup', signupRateLimiter, async (req, res) => {
         data: {
           user: result.user,
           approvalRequired: true,
-          systemInfo,
+          systemInfo: await authService.getSystemInfo(),
         },
       });
       return;

@@ -138,7 +138,7 @@ export const sendSignedIn = async (
     isWebClient(req) ||
     !bearerSessionsEnabled() ||
     (input.browserOnly === true && !fromAnotherOrigin);
-  const systemInfo = await authService.getSystemInfo();
+  const systemInfo = await authService.getSystemInfo(input.user.role);
   if (!useCookie) {
     res.json({
       success: true,
