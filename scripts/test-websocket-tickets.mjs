@@ -461,6 +461,65 @@ test('production upgrade rejects wrong audience, disallowed origin, and inactive
   );
 });
 
+test('an HTTPS deployment refuses a socket from the plain-HTTP page of its own host', async () => {
+  // Resolves to the opened socket, or to the HTTP status that refused it.
+  const attempt = (url, origin, headers = {}) =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket(url, { origin, headers });
+      let settled = false;
+      const settle = (finish, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        finish(value);
+      };
+      const timeout = setTimeout(() => {
+        socket.terminate();
+        settle(reject, new Error(`Timed out opening WebSocket ${url}`));
+      }, WEBSOCKET_TEST_TIMEOUT_MS);
+      socket.once('open', () => settle(resolve, socket));
+      socket.once('unexpected-response', (_request, response) => {
+        response.resume();
+        settle(resolve, response.statusCode);
+      });
+      socket.on('error', error => settle(reject, error));
+    });
+  const opened = async (url, origin, headers) => {
+    const result = await attempt(url, origin, headers);
+    assert.equal(typeof result, 'object', `${origin} was refused: ${result}`);
+    await closeWebSocket(result);
+  };
+
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const first = await fetchTicket('chat');
+    const url = buildChatWebSocketUrl(first.ticket, browserEnvironment);
+    const { host } = new URL(url);
+    const tls = { 'X-Forwarded-Proto': 'https' };
+
+    // The proxy says the browser used HTTPS, so the plain-HTTP page of this
+    // very host is not this deployment's page.
+    assert.equal(await attempt(url, `http://${host}`, tls), 403);
+    assert.equal(
+      await attempt(url, `http://${host}`, { 'X-Forwarded-Proto': 'wss' }),
+      403
+    );
+    // The refusal came before the ticket was spent: the HTTPS page uses it.
+    await opened(url, `https://${host}`, tls);
+
+    // A deployment served over plain HTTP still takes its own page.
+    const second = await fetchTicket('chat');
+    await opened(
+      buildChatWebSocketUrl(second.ticket, browserEnvironment),
+      `http://${host}`
+    );
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
+});
+
 test('production Work upgrade applies task-bound ticket authentication', async () => {
   const ticket = await fetchTicket('work-terminal', 'task-a');
   const wrongTaskUrl = buildWorkTerminalUrl(

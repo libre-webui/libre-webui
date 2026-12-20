@@ -155,25 +155,51 @@ function positiveInteger(value: string | undefined, fallback: number): number {
 }
 
 /**
+ * Whether the browser reached this server over HTTPS for an upgrade request:
+ * the socket itself is encrypted, or a proxy announced the scheme. A proxy
+ * that is not configured as trusted is believed too, because the claim can
+ * only make the origin rule stricter, never weaker.
+ */
+export const isHttpsUpgrade = (request: {
+  headers: IncomingMessage['headers'];
+  socket?: unknown;
+}): boolean => {
+  const socket = request.socket as { encrypted?: unknown } | null | undefined;
+  if (socket?.encrypted === true) return true;
+  const header = request.headers['x-forwarded-proto'];
+  const announced =
+    (Array.isArray(header) ? header[0] : header)
+      ?.split(',')[0]
+      ?.trim()
+      .toLowerCase() ?? '';
+  return announced === 'https' || announced === 'wss';
+};
+
+/**
  * Whether a browser page at `origin` may open a WebSocket here. A client that
  * sends no Origin is not a browser page and is judged by its ticket alone. A
  * page must be served by this very host, or by an origin the operator named;
  * with nothing configured the answer is "this host only", never "anyone".
+ * When the request came over HTTPS, the plain-HTTP page of this host is not
+ * this host's page.
  */
 export const isAllowedWebSocketOrigin = (
   origin: string | undefined,
   configuredOrigins = [process.env.CORS_ORIGIN, process.env.BASE_URL],
-  requestHost?: string
+  requestHost?: string,
+  requestIsHttps = false
 ): boolean => {
   if (!origin) return true;
   let requestOrigin: string;
   let requestHostname: string;
   let originHost: string;
+  let originScheme: string;
   try {
     const requestUrl = new URL(origin);
     requestOrigin = requestUrl.origin;
     requestHostname = requestUrl.hostname;
     originHost = requestUrl.host;
+    originScheme = requestUrl.protocol;
   } catch {
     return false;
   }
@@ -181,8 +207,11 @@ export const isAllowedWebSocketOrigin = (
     typeof requestHost === 'string' &&
     requestHost.trim() !== '' &&
     originHost.toLowerCase() === requestHost.trim().toLowerCase() &&
-    (requestOrigin.startsWith('http://') ||
-      requestOrigin.startsWith('https://'));
+    // Behind a TLS proxy the server may see plain HTTP for an HTTPS page. The
+    // reverse is never accepted: anyone on the network path can write the
+    // plain-HTTP page of a host that is served over HTTPS.
+    (originScheme === 'https:' ||
+      (originScheme === 'http:' && !requestIsHttps));
 
   const allowed = configuredOrigins
     .flatMap(value => value?.split(',') || [])
@@ -1287,7 +1316,8 @@ export function registerWebSocketServer(
         !isAllowedWebSocketOrigin(
           request.headers.origin,
           undefined,
-          request.headers.host
+          request.headers.host,
+          isHttpsUpgrade(request)
         )
       ) {
         rejectUpgrade(socket, 403, 'WebSocket origin is not allowed');
@@ -1303,7 +1333,8 @@ export function registerWebSocketServer(
         !isAllowedWebSocketOrigin(
           request.headers.origin,
           undefined,
-          request.headers.host
+          request.headers.host,
+          isHttpsUpgrade(request)
         )
       ) {
         rejectUpgrade(socket, 403, 'WebSocket origin is not allowed');
@@ -1317,7 +1348,8 @@ export function registerWebSocketServer(
         !isAllowedWebSocketOrigin(
           request.headers.origin,
           undefined,
-          request.headers.host
+          request.headers.host,
+          isHttpsUpgrade(request)
         )
       ) {
         rejectUpgrade(socket, 403, 'WebSocket origin is not allowed');

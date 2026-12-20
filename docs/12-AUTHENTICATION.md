@@ -549,7 +549,9 @@ Two questions are kept apart:
 - **Who may act as the signed-in person.** Only the server's own origin and
   origins named exactly in `CORS_ORIGIN` or `BASE_URL`. `*`, network ranges
   and `null` never qualify, so widening who can read never widens who can use
-  the session cookie.
+  the session cookie. When a request arrived over HTTPS, or a proxy says it
+  did, the plain-HTTP address of the same host is not the server's own
+  origin, for the cookie and for WebSockets alike.
 
 A production server with no `CORS_ORIGIN` names no foreign origin at all: the
 interface it serves is its own origin and needs no entry. Development keeps

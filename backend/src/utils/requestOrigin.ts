@@ -114,9 +114,13 @@ export const isOwnOrigin = (req: Request, origin: string): boolean => {
   }
   if (parsed.origin !== origin) return false;
   if (!addressedHosts(req).includes(parsed.host.toLowerCase())) return false;
-  // Behind a TLS proxy the server may see plain HTTP for an HTTPS page; the
-  // reverse, a plain HTTP page reaching an HTTPS server, is never accepted.
-  return parsed.protocol === 'https:' || parsed.protocol === `${req.protocol}:`;
+  // Behind a TLS proxy the server may see plain HTTP for an HTTPS page.
+  if (parsed.protocol === 'https:') return true;
+  // The reverse is never accepted. Once the browser is known to have used
+  // HTTPS, by the socket or by the scheme a proxy announced, a plain-HTTP page
+  // of the same host is another origin: anyone on the network path can write
+  // it, so it must not act with the cookie.
+  return parsed.protocol === 'http:' && !isHttpsRequest(req);
 };
 
 /** Whether `origin` may send and receive cookie credentials. */

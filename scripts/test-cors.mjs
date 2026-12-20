@@ -420,6 +420,20 @@ test('cookies are offered only to this server and to origins named exactly', asy
     const opaque = await probe('null');
     assert.equal(opaque.credentials, null);
 
+    // This server does not trust its proxy, so it sees plain HTTP. When the
+    // proxy announces that the browser used HTTPS, the plain-HTTP page of
+    // this host is no longer this server's origin and gets no cookie.
+    const downgraded = await probe(own, {
+      headers: { 'X-Forwarded-Proto': 'https' },
+    });
+    assert.equal(downgraded.status, 200);
+    assert.equal(downgraded.credentials, null);
+    const secure = await probe(own.replace('http://', 'https://'), {
+      headers: { 'X-Forwarded-Proto': 'https' },
+    });
+    assert.equal(secure.status, 200);
+    assert.equal(secure.credentials, 'true');
+
     // A page on another origin can read the mark that tells this server's
     // own answers from those of a proxy in front of it, and nothing else.
     for (const reader of [own, ALLOWED, 'https://anywhere.example.test']) {

@@ -517,6 +517,50 @@ test('the origin rule decides exactly, never by wildcard or network range', () =
     false,
     'a plain-HTTP page is never the origin of an HTTPS server'
   );
+  // A TLS proxy the operator has not marked as trusted leaves the server
+  // seeing plain HTTP, yet still announces the scheme the browser used. That
+  // announcement is enough to refuse the plain-HTTP page of the same host.
+  for (const announced of ['https', 'HTTPS', 'https, http']) {
+    const proxied = request({ 'x-forwarded-proto': announced });
+    assert.equal(
+      origins.isOwnOrigin(proxied, 'http://chat.example.test'),
+      false,
+      `a plain-HTTP page is refused when the proxy announces "${announced}"`
+    );
+    assert.equal(
+      origins.isCredentialedOrigin(proxied, 'http://chat.example.test'),
+      false
+    );
+    assert.equal(
+      origins.isOwnOrigin(proxied, 'https://chat.example.test'),
+      true,
+      'the HTTPS page of the same host is still this server'
+    );
+    for (const method of ['GET', 'POST', 'DELETE']) {
+      assert.equal(
+        origins.mayUseSessionCookie(
+          request(
+            {
+              'x-forwarded-proto': announced,
+              origin: 'http://chat.example.test',
+            },
+            method
+          )
+        ),
+        false,
+        `${method} from the plain-HTTP page may not use the cookie`
+      );
+    }
+  }
+  // Only an announced HTTPS changes the answer: a proxy that says plain HTTP
+  // leaves the plain-HTTP page as this server's own origin.
+  assert.equal(
+    origins.isOwnOrigin(
+      request({ 'x-forwarded-proto': 'http' }),
+      'http://chat.example.test'
+    ),
+    true
+  );
   assert.equal(origins.isCredentialedOrigin(request({}), 'null'), false);
   assert.equal(origins.isCredentialedOrigin(request({}), undefined), false);
   assert.equal(origins.isCredentialedOrigin(request({}), '*'), false);
@@ -2164,6 +2208,52 @@ test('a WebSocket page must come from this host unless an origin is named', () =
       'chat.example.test'
     ),
     true
+  );
+
+  // A server reached over HTTPS does not take the plain-HTTP page of its own
+  // host: anyone on the network path can write that page.
+  assert.equal(
+    allowed('http://chat.example.test', none, 'chat.example.test', true),
+    false
+  );
+  assert.equal(
+    allowed('https://chat.example.test', none, 'chat.example.test', true),
+    true
+  );
+  assert.equal(
+    allowed('http://chat.example.test', none, 'chat.example.test', false),
+    true,
+    'a plain-HTTP deployment still serves its own page'
+  );
+  assert.equal(
+    allowed(
+      'http://named.example.test',
+      ['http://named.example.test'],
+      'chat.example.test',
+      true
+    ),
+    true,
+    'an origin the operator named is taken exactly as named'
+  );
+
+  // How an upgrade request shows it came over HTTPS: the socket itself, or
+  // the scheme a proxy announced, trusted or not.
+  const upgrade = (headers, encrypted = false) => ({
+    headers,
+    socket: { encrypted },
+  });
+  assert.equal(websocket.isHttpsUpgrade(upgrade({})), false);
+  assert.equal(websocket.isHttpsUpgrade(upgrade({}, true)), true);
+  for (const announced of ['https', 'HTTPS', 'wss', 'https, http']) {
+    assert.equal(
+      websocket.isHttpsUpgrade(upgrade({ 'x-forwarded-proto': announced })),
+      true,
+      announced
+    );
+  }
+  assert.equal(
+    websocket.isHttpsUpgrade(upgrade({ 'x-forwarded-proto': 'http' })),
+    false
   );
 });
 
