@@ -27,7 +27,9 @@ const logger = createLogger('components:git-hub-auth-button');
  * GitHub OAuth Button Component
  * Only shows if GitHub OAuth is configured (env variables present)
  */
-export const GitHubAuthButton: React.FC = () => {
+export const GitHubAuthButton: React.FC<{ onRedirect?: () => void }> = ({
+  onRedirect,
+}) => {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [isConfigured, setIsConfigured] = useState(false);
@@ -79,6 +81,7 @@ export const GitHubAuthButton: React.FC = () => {
 
     // Redirect to GitHub OAuth
     const githubAuthUrl = `${API_BASE_URL}/auth/oauth/github`;
+    onRedirect?.();
     window.location.href = githubAuthUrl;
   };
 

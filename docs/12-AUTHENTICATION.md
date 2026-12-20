@@ -300,7 +300,9 @@ interface keeps the token until a new replica has confirmed the trade.
 
 Signing in or out in one tab applies to the other tabs at once. When a session
 ends while a page is open, the page is remembered: after signing in again the
-interface returns to it. A deliberate sign-out forgets it.
+interface returns to it, including after provider sign-in. A deliberate
+sign-out forgets it. Cancelled or failed provider sign-in discards its pending
+destination.
 
 ### Reviewing sessions
 

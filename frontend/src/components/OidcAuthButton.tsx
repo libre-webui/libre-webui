@@ -21,6 +21,7 @@ import { KeyRound, Loader2 } from 'lucide-react';
 import { API_BASE_URL } from '../utils/config';
 
 interface OidcAuthButtonProps {
+  onRedirect?: () => void;
   /** Instance-chosen provider label from the OIDC status endpoint. */
   displayName?: string;
 }
@@ -31,6 +32,7 @@ interface OidcAuthButtonProps {
  */
 export const OidcAuthButton: React.FC<OidcAuthButtonProps> = ({
   displayName,
+  onRedirect,
 }) => {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
@@ -43,6 +45,7 @@ export const OidcAuthButton: React.FC<OidcAuthButtonProps> = ({
     }
 
     setIsLoading(true);
+    onRedirect?.();
     window.location.href = `${API_BASE_URL}/auth/oauth/oidc`;
   };
 

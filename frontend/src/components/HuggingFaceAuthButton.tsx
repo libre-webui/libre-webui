@@ -27,7 +27,9 @@ const logger = createLogger('components:hugging-face-auth-button');
  * Hugging Face OAuth Button Component
  * Only shows if Hugging Face OAuth is configured (env variables present)
  */
-export const HuggingFaceAuthButton: React.FC = () => {
+export const HuggingFaceAuthButton: React.FC<{ onRedirect?: () => void }> = ({
+  onRedirect,
+}) => {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [isConfigured, setIsConfigured] = useState(false);
@@ -79,6 +81,7 @@ export const HuggingFaceAuthButton: React.FC = () => {
 
     // Redirect to Hugging Face OAuth
     const hfAuthUrl = `${API_BASE_URL}/auth/oauth/huggingface`;
+    onRedirect?.();
     window.location.href = hfAuthUrl;
   };
 

@@ -54,7 +54,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { ErrorBoundary, RouteErrorScreen } from '@/components/ErrorBoundary';
 import { API_BASE_URL } from '@/utils/config';
 import { session } from '@/utils/api/session';
-import { takeReturnPath } from '@/utils/postLoginPath';
+import { clearExplicitLogout, takeReturnPath } from '@/utils/postLoginPath';
 import { useWhatsNew } from '@/hooks/useWhatsNew';
 import { DemoModeBanner } from '@/components/DemoModeBanner';
 import { BackgroundRenderer } from '@/components/BackgroundRenderer';
@@ -348,6 +348,9 @@ const AppContent: React.FC = () => {
       const urlParams = new URLSearchParams(window.location.search);
       const authStatus = urlParams.get('auth');
 
+      // Cancelled or failed provider visits must not leave a stale destination.
+      if (authStatus !== 'success') takeReturnPath();
+
       if (authStatus === 'success') {
         let signedIn = false;
         try {
@@ -367,6 +370,7 @@ const AppContent: React.FC = () => {
             if (data.success && data.data) {
               const { login } = useAuthStore.getState();
               login(data.data.user, data.data, data.data.systemInfo);
+              clearExplicitLogout();
               signedIn = true;
               logger.debug('OAuth login successful');
               toast.success(t('auth.oauth.loginSuccess'));

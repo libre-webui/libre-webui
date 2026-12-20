@@ -42,6 +42,7 @@ import { cn } from '@/utils';
 import { createLogger } from '@/utils/logger';
 import {
   clearExplicitLogout,
+  rememberReturnPath,
   resolvePostLoginPath,
 } from '@/utils/postLoginPath';
 import { TurnstileWidget } from '@/components/TurnstileWidget';
@@ -105,6 +106,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   // A session that ended, or a link opened while signed out: signing in
   // goes back to that page instead of the home page.
   const returnsToPage = resolvePostLoginPath(location.state) !== '/';
+  const rememberProviderDestination = () => {
+    rememberReturnPath({ pathname: resolvePostLoginPath(location.state) });
+  };
   const navigateAfterLogin = () => {
     const destination = resolvePostLoginPath(location.state);
     clearExplicitLogout();
@@ -655,10 +659,19 @@ export const LoginForm: React.FC<LoginFormProps> = ({
               </div>
 
               <div className='mt-6 space-y-3'>
-                {oauth.github && <GitHubAuthButton />}
-                {oauth.huggingface && <HuggingFaceAuthButton />}
+                {oauth.github && (
+                  <GitHubAuthButton onRedirect={rememberProviderDestination} />
+                )}
+                {oauth.huggingface && (
+                  <HuggingFaceAuthButton
+                    onRedirect={rememberProviderDestination}
+                  />
+                )}
                 {oauth.oidc && (
-                  <OidcAuthButton displayName={oauth.oidcDisplayName} />
+                  <OidcAuthButton
+                    displayName={oauth.oidcDisplayName}
+                    onRedirect={rememberProviderDestination}
+                  />
                 )}
               </div>
             </div>
