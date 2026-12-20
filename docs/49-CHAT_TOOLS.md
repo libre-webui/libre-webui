@@ -231,6 +231,22 @@ default. Review the form and select **Save** to connect and pin
 the tool inventory. Opening or cancelling the template does not contact Exa.
 Search queries and requested URLs are sent to Exa when these tools run.
 
+### Health Vietnam MCP — bilingual clinical guides and calculators
+
+For a public, zero-auth Streamable HTTP server registered manually, add an MCP
+server under **Settings → Tools → Register server** with name `Health Vietnam`,
+kind `MCP`, auth mode `none`, and base URL:
+
+```text
+https://healthvietnam.com/mcp
+```
+
+Its exposed tools carry `readOnlyHint` annotations for bilingual medical guides
+and WHO Asia-Pacific clinical calculators. The server is for educational
+reference only (non-diagnostic), so do not send identifiable personal health
+information. Matching portable `SKILL.md` skills are available in the
+[Health Vietnam repository](https://github.com/healthvietnam/healthvietnam.com).
+
 ### An MCP server — for example an issue tracker
 
 1. **Settings → Tools → Register server**: name `Issues`, kind `MCP`, base
