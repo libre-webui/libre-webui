@@ -38,7 +38,11 @@ Local signup requires:
   lowercase, and a number
 - Optional email
 
-Passwords are hashed with bcrypt before storage. Login and signup routes are rate-limited.
+Passwords are hashed with bcrypt before storage. Login and signup routes are rate-limited:
+password sign-in takes 5 attempts per 15 minutes from one client address, and 20 per
+15 minutes for one account from all addresses together. While an account's limit is
+reached, password sign-in for it answers `429`, with the right password too; passkey
+sign-in and sessions already open are not affected.
 
 ## Managing Users
 
@@ -715,6 +719,18 @@ whole remedy and no data was changed by the weakness itself.
 - **Sign-in timing revealed whether a username exists.** An unknown username
   was refused faster than a wrong password. _Affected:_ every release up to
   0.46.3. _Severity:_ low.
+- **Sign-in attempts were limited per address only.** Password guesses
+  against one account were unlimited when they came from many addresses. Each
+  account now has its own limit, counted from all addresses together.
+  _Affected:_ every release up to 0.46.3. _Severity:_ medium.
+- **The Ollama gateway address was shown to every account.**
+  `GET /api/ollama/settings` returned the address, which can be an internal
+  one, to any signed-in account. It answers administrators only.
+  _Affected:_ 0.31.0 to 0.46.3. _Severity:_ low.
+- **The number of accounts was public.** `GET /api/auth/system-info` told
+  anyone how many accounts exist. Only administrators are told now; everyone
+  else learns whether there is one. _Affected:_ every release up to 0.46.3.
+  _Severity:_ low.
 
 ### Origins and content
 

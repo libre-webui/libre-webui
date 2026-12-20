@@ -78,6 +78,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server's own interface, left for the system browser, where nobody is signed
   in. It now opens a second window of the app, and is named "Open in new
   window" there.
+- **Provider sign-in returned to a development address**: with no
+  `CORS_ORIGIN`, a GitHub, Hugging Face or OpenID Connect sign-in sent the
+  browser to `http://localhost:5173`, in production too. It now returns to the
+  first origin named in `CORS_ORIGIN`, else `BASE_URL`, else the server's own
+  address.
+- **A refused origin was reported as a server error**: a request from an
+  origin the server does not serve was answered `500` and written to the error
+  log. It is answered `403`.
+- **Missing fields answered as server errors**: `POST /api/ollama/chat`,
+  `/embed` and `/embeddings` without a model or content answered `500` with an
+  internal error text. They answer `400`. Updating, deleting or exporting a
+  persona that does not exist answers `404`.
 
 ### 🔒 Security
 
@@ -164,6 +176,17 @@ detail.
   low): the log has no such entries from before the upgrade.
 - **Sign-in timing revealed whether a username exists** (every release up to
   0.46.3, low): an unknown username was refused faster than a wrong password.
+- **Sign-in attempts limited per address only** (every release up to 0.46.3,
+  medium): password guesses against one account were unlimited when they came
+  from many addresses. Each account now takes 20 password sign-in attempts per
+  15 minutes from all addresses together. Passkey sign-in and sessions already
+  open are not affected.
+- **Ollama gateway address shown to every account** (0.31.0 to 0.46.3, low):
+  `GET /api/ollama/settings` returned the gateway's address, which can be an
+  internal one, to any signed-in account. It answers administrators only.
+- **Number of accounts public** (every release up to 0.46.3, low):
+  `GET /api/auth/system-info` told anyone how many accounts exist. Only
+  administrators are told now; everyone else learns whether there is one.
 - **Avatar could be a remote address** (0.8.6 to 0.46.3, low): an account
   could make every viewer's browser fetch an address of its choosing. Only
   embedded images are accepted, and a remote address stored earlier is no
