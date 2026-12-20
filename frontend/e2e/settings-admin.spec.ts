@@ -91,6 +91,48 @@ test('administrators reach User Management from Settings and from /users', async
   await expect(page).toHaveURL(/\/$/);
 });
 
+for (const [language, width] of [
+  ['en', 742],
+  ['ar', 320],
+] as const) {
+  test(`role filter remains readable at ${width}px in ${language}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 796 });
+    await mockLibreWebUiApi(page, { systemInfo, authUsers: [admin, member] });
+    await page.addInitScript(locale => {
+      localStorage.setItem('i18nextLng', locale);
+      localStorage.setItem('auth-token', 'admin-token');
+    }, language);
+    await page.goto('/users');
+    const directory = page.getByTestId('user-directory');
+    const filter = directory.getByRole('combobox');
+    await expect(filter).toBeVisible();
+    await expect(directory.getByText('member', { exact: true })).toBeVisible();
+    const metrics = await filter.evaluate((element: HTMLSelectElement) => {
+      const style = getComputedStyle(element);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = style.font;
+      const label = element.selectedOptions[0].text;
+      return {
+        available:
+          element.clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight),
+        required: context.measureText(label).width + 16, // Native arrow
+        direction: style.direction,
+      };
+    });
+    expect(metrics.direction).toBe(language === 'ar' ? 'rtl' : 'ltr');
+    expect(metrics.available).toBeGreaterThanOrEqual(metrics.required);
+    await filter.selectOption('admin');
+    await expect(directory.getByText('member', { exact: true })).toHaveCount(0);
+    await expect(filter).toHaveValue('admin');
+    await filter.selectOption('all');
+    await expect(directory.getByText('member', { exact: true })).toBeVisible();
+  });
+}
+
 test('administration sections load on demand and preserve group drafts', async ({
   page,
 }) => {

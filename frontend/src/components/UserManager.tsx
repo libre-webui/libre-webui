@@ -444,7 +444,7 @@ export const UserManager: React.FC = () => {
               className='ps-10'
             />
           </div>
-          <div className='min-w-0 flex-1 sm:max-w-36'>
+          <div className='min-w-0 grow basis-36 sm:max-w-36'>
             <Label htmlFor='user-role-filter' className='sr-only'>
               {t('userManager.columns.role')}
             </Label>
