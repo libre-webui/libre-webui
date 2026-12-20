@@ -1043,11 +1043,21 @@ test(
         idempotencyKey: 'same-key',
         payload: { mode: 'encrypted', value: { value: 'same-request' } },
       };
+      // These scenarios exercise concurrency and lifecycle transitions, not
+      // elapsed time. Share a clock across service and repository so database
+      // latency cannot expire their leases. Expiry scenarios below use their
+      // own advancing clocks to exercise the production fencing checks.
+      const durableNow = Date.now();
+      const durableClock = () => durableNow;
       const durableServices = [first, second].map(
         persistence =>
           new PostgresDurableJobService(
-            new PostgresDurableJobRepository(persistence.database),
-            durableKeyring
+            new PostgresDurableJobRepository(
+              persistence.database,
+              durableClock
+            ),
+            durableKeyring,
+            durableClock
           )
       );
       const concurrentJobs = await Promise.all(
