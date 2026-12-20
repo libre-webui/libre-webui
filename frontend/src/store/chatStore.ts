@@ -59,6 +59,10 @@ import type { ModelPresentation } from '@/utils/api/modelApi';
 
 const logger = createLogger('chat-store');
 
+// Startup, provider changes, and settings can refresh the catalog together.
+// Keep their failure feedback in one toast instead of stacking duplicate alerts.
+const modelCatalogErrorToastId = 'model-catalog-error';
+
 /**
  * Chat settings chosen before a session exists. The welcome screen edits these
  * so a conversation can start with its own system prompt and sampling, rather
@@ -958,7 +962,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           error: unavailableError,
         });
         if (!quiet) {
-          toast.error(unavailableError);
+          toast.error(unavailableError, { id: modelCatalogErrorToastId });
         }
         return;
       }
@@ -1001,7 +1005,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         });
       }
       if (providerLoadError && !quiet) {
-        toast.error(providerLoadError);
+        toast.error(providerLoadError, { id: modelCatalogErrorToastId });
       }
     } catch (error: unknown) {
       logger.error('Error loading models:', error);
@@ -1011,7 +1015,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       );
       set({ ollamaConnected: false, error: errorMessage, loading: false });
       if (!quiet) {
-        toast.error(errorMessage);
+        toast.error(errorMessage, { id: modelCatalogErrorToastId });
       }
     }
   },
