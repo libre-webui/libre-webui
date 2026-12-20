@@ -2523,3 +2523,38 @@ test('an unreadable MFA policy is an error, never "optional"', async () => {
     db().exec('ALTER TABLE system_settings_broken RENAME TO system_settings');
   }
 });
+
+test('sign-in attempts are limited per account, whatever address they come from', async () => {
+  await userModel.createUser({
+    username: 'limited_account',
+    email: 'limited@example.test',
+    password: PASSWORD,
+    role: 'user',
+  });
+  const attempt = (username, password) =>
+    call('POST', '/api/auth/login', { body: { username, password } });
+
+  // Every attempt comes from its own address, so the per-address budget never
+  // applies. Twenty are answered on their merits; after that the account
+  // itself is closed to password sign-in for the rest of the window.
+  for (const username of ['limited_account', 'no_such_account']) {
+    for (let index = 0; index < 20; index += 1) {
+      const wrong = await attempt(username, `wrong-${index}`);
+      assert.equal(wrong.status, 401, `${username} attempt ${index + 1}`);
+    }
+    for (const spelled of [username, username.toUpperCase(), ` ${username} `]) {
+      const limited = await attempt(spelled, 'wrong-again');
+      assert.equal(limited.status, 429, `${spelled} after the budget`);
+      assert.ok(limited.headers['retry-after'], 'says when to come back');
+    }
+  }
+  // The right password does not get through a closed account either, or the
+  // limit would tell a guesser when they have it.
+  assert.equal((await attempt('limited_account', PASSWORD)).status, 429);
+
+  // Another account is not affected.
+  const other = await attempt('hardening_admin', 'not-the-password');
+  assert.equal(other.status, 401);
+  // A request that names no account is answered as before, uncounted.
+  assert.equal((await attempt('', 'x')).status, 400);
+});

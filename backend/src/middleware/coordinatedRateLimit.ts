@@ -21,6 +21,11 @@ export interface CoordinatedRateLimitOptions {
   limit: number;
   windowMs: number;
   message: string;
+  /**
+   * What the budget is counted against. Default: the client address. Null
+   * means this request names nothing to count and passes uncounted.
+   */
+  key?: (request: Request) => string | null;
   /** Test seam; production uses the lifecycle-owned platform coordinator. */
   coordinator?: Coordinator;
   operationTimeoutMs?: number;
@@ -49,7 +54,13 @@ export const coordinatedRateLimit = (
     response: Response,
     next: NextFunction
   ): Promise<void> => {
-    const peer = request.ip || request.socket.remoteAddress || 'unknown';
+    const peer = options.key
+      ? options.key(request)
+      : request.ip || request.socket.remoteAddress || 'unknown';
+    if (peer === null) {
+      next();
+      return;
+    }
     const peerDigest = createHash('sha256').update(peer).digest('base64url');
     try {
       const coordinator = options.coordinator ?? getCoordinator();

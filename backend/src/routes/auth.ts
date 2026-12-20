@@ -132,12 +132,36 @@ const oauthErrorRedirect = (error: string): string =>
   frontendRedirect(`?error=${encodeURIComponent(error)}`);
 
 // Rate limiter for authentication routes: 5 login attempts per 15 minutes
-const loginRateLimiter = coordinatedRateLimit({
+const loginAddressRateLimiter = coordinatedRateLimit({
   keyPrefix: 'security.login',
   windowMs: 15 * 60 * 1000,
   limit: 5,
   message: 'Too many authentication attempts, please try again later',
 });
+
+// The per-address budget does nothing against guesses spread over many
+// addresses, so each account has a budget of its own, counted from every
+// address together. It applies to a name whether or not an account has it,
+// and to the right password as much as a wrong one, so it tells a guesser
+// nothing.
+const loginAccountRateLimiter = coordinatedRateLimit({
+  keyPrefix: 'security.login.account',
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  message: 'Too many sign-in attempts for this account, please try again later',
+  key: req => {
+    const username: unknown = req.body?.username;
+    return typeof username === 'string' && username.trim() !== ''
+      ? username.trim().toLowerCase()
+      : null;
+  },
+});
+
+// Both budgets, the address's first.
+const loginRateLimiter: express.RequestHandler = (req, res, next) =>
+  loginAddressRateLimiter(req, res, error =>
+    error ? next(error) : loginAccountRateLimiter(req, res, next)
+  );
 
 const signupRateLimiter = coordinatedRateLimit({
   keyPrefix: 'security.signup',
