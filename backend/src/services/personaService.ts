@@ -124,6 +124,14 @@ export function normalizePersonaBindings(
   };
 }
 
+/** The persona does not exist, or is not the caller's to see. */
+export class PersonaNotFoundError extends Error {
+  constructor() {
+    super('Persona not found');
+    this.name = 'PersonaNotFoundError';
+  }
+}
+
 export class PersonaService {
   /**
    * Get all personas for a user with optional advanced features
@@ -431,7 +439,7 @@ export class PersonaService {
   ): Promise<Persona | null> {
     const existingPersona = await personaModel.getPersonaById(id, userId);
     if (!existingPersona) {
-      throw new Error('Persona not found');
+      throw new PersonaNotFoundError();
     }
 
     // Validate name if provided
@@ -523,7 +531,7 @@ export class PersonaService {
   ): Promise<boolean> {
     const existingPersona = await personaModel.getPersonaById(id, userId);
     if (!existingPersona) {
-      throw new Error('Persona not found');
+      throw new PersonaNotFoundError();
     }
 
     return getPlatformStorageRuntime().domains.personas.deleteAndEnqueue(
@@ -542,7 +550,7 @@ export class PersonaService {
   ): Promise<PersonaExport> {
     const persona = await personaModel.getPersonaById(id, userId);
     if (!persona) {
-      throw new Error('Persona not found');
+      throw new PersonaNotFoundError();
     }
 
     return {

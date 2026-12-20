@@ -17,7 +17,10 @@
 
 import { Router, Request, Response } from 'express';
 import rateLimit from '../middleware/sharedRateLimit.js';
-import { personaService } from '../services/personaService.js';
+import {
+  PersonaNotFoundError,
+  personaService,
+} from '../services/personaService.js';
 import preferencesService from '../services/preferencesService.js';
 import { ApiResponse, getErrorMessage } from '../types/index.js';
 import { authenticate } from '../middleware/auth.js';
@@ -164,6 +167,10 @@ router.put(
         message: 'Persona updated successfully',
       });
     } catch (error: unknown) {
+      if (error instanceof PersonaNotFoundError) {
+        res.status(404).json({ success: false, error: error.message });
+        return;
+      }
       res.status(400).json({
         success: false,
         error: getErrorMessage(error, 'Failed to update persona'),
@@ -198,6 +205,10 @@ router.delete(
         message: 'Persona deleted successfully',
       });
     } catch (error: unknown) {
+      if (error instanceof PersonaNotFoundError) {
+        res.status(404).json({ success: false, error: error.message });
+        return;
+      }
       res.status(500).json({
         success: false,
         error: getErrorMessage(error, 'Failed to delete persona'),
@@ -230,6 +241,10 @@ router.get(
 
       res.json(personaExport);
     } catch (error: unknown) {
+      if (error instanceof PersonaNotFoundError) {
+        res.status(404).json({ success: false, error: error.message });
+        return;
+      }
       res.status(500).json({
         success: false,
         error: getErrorMessage(error, 'Failed to export persona'),

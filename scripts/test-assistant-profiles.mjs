@@ -408,6 +408,83 @@ test('load_skill only loads a skill the binding permits', async () => {
   assert.equal(foreign.isError, true);
 });
 
+test('a persona that does not exist is answered with 404 on every route', async () => {
+  const [
+    { default: express },
+    { default: personaRoutes },
+    { authService },
+    coordination,
+  ] = await Promise.all([
+    import('express'),
+    distModule('routes/personas.js'),
+    distModule('services/authService.js'),
+    distModule('platform/coordination/service.js'),
+  ]);
+  await coordination.initializeCoordinator();
+  const token = await authService.issueSession(
+    {
+      id: OWNER.userId,
+      username: OWNER.userId,
+      role: 'user',
+      status: 'active',
+    },
+    { kind: 'password' }
+  );
+  const app = express();
+  app.use(express.json());
+  app.use('/api/personas', personaRoutes);
+  const server = await new Promise(resolve => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api/personas`;
+  const missing = '11111111-2222-4333-8444-555555555555';
+  const request = (method, path, body) =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  try {
+    for (const [method, path, body] of [
+      ['GET', `/${missing}`],
+      ['PUT', `/${missing}`, { name: 'Renamed' }],
+      ['DELETE', `/${missing}`],
+      ['GET', `/${missing}/export`],
+    ]) {
+      const response = await request(method, path, body);
+      assert.equal(response.status, 404, `${method} ${path}`);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        error: 'Persona not found',
+      });
+    }
+    // Another person's persona is as absent as one that never existed.
+    const foreign = await personaService.createPersona(
+      { name: 'Not Yours', model: 'test-model', parameters: baseParameters },
+      STRANGER.userId
+    );
+    for (const [method, path, body] of [
+      ['PUT', `/${foreign.id}`, { name: 'Taken' }],
+      ['DELETE', `/${foreign.id}`],
+      ['GET', `/${foreign.id}/export`],
+    ]) {
+      const response = await request(method, path, body);
+      assert.equal(response.status, 404, `${method} ${path}`);
+    }
+    const kept = await personaService.getPersonaById(
+      foreign.id,
+      STRANGER.userId
+    );
+    assert.equal(kept?.name, 'Not Yours');
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await coordination.closeCoordinator();
+  }
+});
+
 // === 6. Collection scoping ===
 
 test.skip('search_documents forwards collectionIds to the document service', () => {
