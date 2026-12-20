@@ -2791,6 +2791,34 @@ test('schema inspection rejects missing critical and platform invariants', t => 
   );
 });
 
+test('a current ledger cannot hide missing session columns', t => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-session-schema-'));
+  t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+  const database = new Database(initializeApplicationDatabase(dataDir));
+  t.after(() => database.close());
+
+  for (const column of [
+    'reauthenticated_at',
+    'binding_key',
+    'token_generation',
+    'rotated_at',
+  ]) {
+    database.exec('SAVEPOINT missing_column');
+    database.exec(`ALTER TABLE auth_sessions DROP COLUMN ${column}`);
+    const inspection = migrations.inspectSQLiteSchema(database);
+    assert.equal(inspection.status, 'incompatible');
+    assert.ok(inspection.missing.includes(`auth_sessions.${column}`));
+    for (const check of [
+      migrations.preflightSQLiteMigrationLedger,
+      migrations.runSQLiteMigrationCoordinator,
+    ]) {
+      assert.throws(() => check(database), /missing auth_sessions\./);
+    }
+    database.exec('ROLLBACK TO missing_column; RELEASE missing_column');
+  }
+  assert.equal(migrations.inspectSQLiteSchema(database).status, 'compatible');
+});
+
 test('schema inspection and startup preflight reject the same malformed ledger', t => {
   const dataDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'libre-schema-ledger-shape-')

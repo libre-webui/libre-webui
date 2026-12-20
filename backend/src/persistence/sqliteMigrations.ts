@@ -3556,6 +3556,7 @@ const collectMissingSchema = (database: Database.Database): string[] => [
   ...collectMissingSkillFilesSchema(database),
   ...collectMissingNotesV2Schema(database),
   ...collectMissingTeamCollaborationSchema(database),
+  ...collectMissingAuthSessionHardeningSchema(database),
 ];
 
 const collectMissingMigrationLedgerSchema = (
@@ -3886,6 +3887,9 @@ function collectMissingSchemaAtVersion(
     ...(version >= 27 ? collectMissingAgentSeenSchema(database) : []),
     ...(version >= 28 ? collectMissingWorkApprovalsSchema(database) : []),
     ...(version >= 29 ? collectMissingAutomationWebhooksSchema(database) : []),
+    ...(version >= 32
+      ? collectMissingAuthSessionHardeningSchema(database)
+      : []),
   ];
 }
 
