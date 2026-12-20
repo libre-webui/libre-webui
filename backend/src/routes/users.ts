@@ -51,8 +51,8 @@ const auditUserChange = (
   action: string,
   targetId: string,
   details: Record<string, unknown> = {}
-): void => {
-  void recordAuditEvent({
+): Promise<void> =>
+  recordAuditEvent({
     action,
     result: 'success',
     actorUserId: req.user!.userId,
@@ -62,7 +62,6 @@ const auditUserChange = (
     ipHash: hashClientIp(getClientIp(req)),
     details,
   });
-};
 
 // Rate limiter for user management routes: 30 requests per 15 minutes
 const userRateLimiter = rateLimit({
@@ -198,7 +197,7 @@ router.post(
         role,
         avatar: avatar.avatar,
       });
-      auditUserChange(req, 'admin.user.create', user.id, {
+      await auditUserChange(req, 'admin.user.create', user.id, {
         username: user.username,
         role: user.role,
       });
@@ -305,7 +304,7 @@ router.patch(
         return;
       }
 
-      auditUserChange(req, 'admin.user.approve', user.id, {
+      await auditUserChange(req, 'admin.user.approve', user.id, {
         username: user.username,
       });
       logger.info(
@@ -344,7 +343,7 @@ router.post(
       }
       const { adminResetMfa } = await import('../services/mfaService.js');
       const removed = await adminResetMfa(id);
-      void recordAuditEvent({
+      await recordAuditEvent({
         action: 'admin.mfa.reset',
         result: 'success',
         actorUserId: req.user!.userId,
@@ -475,7 +474,7 @@ router.patch(
           await revokeAllAuthSessions(id, req.user!.userId, keep)
         ).length;
       }
-      auditUserChange(req, 'admin.user.update', id, {
+      await auditUserChange(req, 'admin.user.update', id, {
         changed: [
           ...(username !== undefined && username !== existingUser.username
             ? ['username']
@@ -552,7 +551,7 @@ router.delete(
         });
         return;
       }
-      auditUserChange(req, 'admin.user.delete', id, {
+      await auditUserChange(req, 'admin.user.delete', id, {
         username: target.username,
         role: target.role,
       });

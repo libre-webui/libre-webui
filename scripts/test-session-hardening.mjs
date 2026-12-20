@@ -2198,6 +2198,41 @@ test('pending registration only reports whether accounts exist', async () => {
   assert.equal(signup.body.data.systemInfo.userCount, 1);
 });
 
+test('user creation finishes its audit write before replying', async t => {
+  const { getPersistence } = await importBuilt('persistence/index.js');
+  const repository = getPersistence().repositories.security.audit;
+  const insert = repository.insert.bind(repository);
+  const json = app.response.json;
+  const order = [];
+
+  // SQLite can write synchronously. Model a pending PostgreSQL insert and
+  // observe when Express sends the reply, independent of network timing.
+  t.mock.method(repository, 'insert', async event => {
+    if (event.action !== 'admin.user.create') return insert(event);
+    await new Promise(resolve => setImmediate(resolve));
+    await insert(event);
+    order.push('audit');
+  });
+  t.mock.method(app.response, 'json', function (body) {
+    order.push('reply');
+    return json.call(this, body);
+  });
+
+  const session = await directCookieSession(admin);
+  const created = await call('POST', '/api/users', {
+    cookie: session.cookie,
+    origin: OWN_ORIGIN,
+    body: {
+      username: 'audit_order',
+      email: 'audit-order@example.test',
+      password: PASSWORD,
+      role: 'user',
+    },
+  });
+  assert.equal(created.status, 201, created.text);
+  assert.deepEqual(order, ['audit', 'reply']);
+});
+
 test('user management is audited, and a new password ends old sessions', async () => {
   const session = await directCookieSession(admin);
   const post = (target, body, method = 'POST') =>
