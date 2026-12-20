@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { clearExplicitLogout } from '@/utils/postLoginPath';
 import { useAuthStore } from '@/store/authStore';
 import { useAppStore } from '@/store/appStore';
 import type { ApiResponse, User } from '@/types';
@@ -173,6 +174,7 @@ export class UserService {
 
     const current = useAuthStore.getState();
     if (probe.state === 'signed-in') {
+      clearExplicitLogout();
       resumeAttempts = 0;
       session.noteSession(probe.session);
       if (current.isAuthenticated && resumedUserId === probe.user.id) {

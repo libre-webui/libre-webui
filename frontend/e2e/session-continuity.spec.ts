@@ -75,6 +75,30 @@ test('signing out or in in one tab applies to the other tabs', async ({
   await expect(first).toHaveURL(url => url.pathname === '/');
   await expect(second).toHaveURL(url => url.pathname === '/');
   await expect(second.getByLabel('Username')).toHaveCount(0);
+
+  // A later server expiry in the resumed tab belongs to this new visit.
+  let ended = false;
+  let armed = true;
+  await second.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (armed && path.startsWith('/api/notes')) ended = true;
+    if (!ended || /\/api\/auth\/(login|system-info)$/.test(path)) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 401,
+      headers: { 'x-libre-auth': '1' },
+      json: { success: false, code: 'SESSION_ENDED', message: 'Session ended' },
+    });
+  });
+  await second.getByRole('link', { name: 'Notes' }).click();
+  await expect(second).toHaveURL(/\/login$/);
+  await expect(second.getByText(RETURN_NOTICE)).toBeVisible();
+  armed = false;
+  ended = false;
+  await signIn(second);
+  await expect(second).toHaveURL(/\/notes$/);
 });
 
 /**
