@@ -9,13 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ New Features
 
-- **Sessions in an HttpOnly cookie**: in the browser the session is now a
-  cookie that page script cannot read, honoured only for requests made by the
-  server's own pages. The page holds no credential at all. Nobody is signed
-  out by the upgrade: a browser that still holds a token from an earlier
-  release trades it for the cookie on its next visit, and rolling updates keep
-  working while old and new replicas answer side by side. Native clients keep
-  signing in with a token, which `SESSION_BEARER_MODE=off` can refuse.
+- **Sessions in an HttpOnly cookie**: when the server hosts the interface,
+  the browser stores the session in a cookie that page script cannot read.
+  A valid session from 0.46.3 can move to the cookie on the next visit if
+  the signing secret stays the same and the session meets the new deadlines.
+  Team operators must drain old replicas and workers before upgrading the
+  database. Native clients and separately hosted interfaces still use tokens
+  unless `SESSION_BEARER_MODE=off`.
 - **Sessions tied to the browser**: a browser that can hold a key registers a
   non-exportable key with its session. The cookie is then valid for 30 minutes
   at a time and is renewed in the background only by that key, so a cookie
@@ -31,7 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   code when two-factor authentication is on), a passkey, or signing in again
   through the provider. GitHub and Hugging Face cannot vouch for a fresh
   sign-in, so an account that uses them and has a passkey confirms with the
-  passkey. The refused action then goes through by itself.
+  passkey. Password and passkey confirmation retry the action automatically.
+  After a provider redirect, repeat the action on the page you return to.
   Administrators set the window, five minutes by default, under Settings →
   User Management → Security. A script that manages users with a session
   token is refused once its sign-in is older than the window: have it send
@@ -119,9 +120,9 @@ detail.
   recognises.
 - **Provider sign-in handed the page a token** (0.19.0 to 0.46.3, medium):
   the hand-off after a GitHub, Hugging Face or OpenID Connect sign-in returned
-  a token in the response body and did not check which origin asked. It now
-  sets the cookie, and only for the server's own pages or an origin named
-  exactly in `CORS_ORIGIN`.
+  a token in the response body and did not check which origin asked. The
+  server's own interface now receives a cookie. A separate interface on an
+  origin named exactly in `CORS_ORIGIN` or `BASE_URL` can still receive a token.
 - **No idle limit and no upper bound on sessions** (every release up to
   0.46.3, medium): a session lasted until its token expired, `JWT_EXPIRES_IN`
   accepted any length, and a value that could not be read was ignored

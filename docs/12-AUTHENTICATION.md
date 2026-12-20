@@ -206,11 +206,10 @@ connections.
 
 ### Where the session lives
 
-In a browser the session is an `HttpOnly` cookie. Script running in the page
-cannot read it, so a flaw in page content or a hostile browser extension
-cannot copy the session and use it somewhere else. The page holds no
-credential at all: a sign-in answers with the account and the session's
-deadlines, never with a token.
+In a browser the session is an `HttpOnly` cookie when the interface and API
+share an origin. Page scripts cannot read the cookie. The
+sign-in response gives the page the account and session deadlines without
+returning a token.
 
 - The cookie is `__Host-libre_session` over HTTPS (`Secure`, host-only) and
   `libre_session` over plain HTTP. It is `SameSite=Strict` with `Path=/`.
@@ -290,11 +289,17 @@ Settings → Sessions marks a session that is tied to its browser.
 
 ### Upgrading from an earlier release
 
-The upgrade signs nobody out. A browser that still holds a token from an
-earlier release trades it for the cookie the first time it loads the new
-interface, and the token's session is ended once the cookie session exists.
-During a rolling update, while old and new replicas answer side by side, the
-interface keeps the token until a new replica has confirmed the trade.
+Keep the same strong `JWT_SECRET` to preserve existing sessions. On its first
+visit to the new same-origin interface, a browser exchanges a valid 0.46.3
+token for a cookie. The original session ends and the new session keeps the
+original sign-in time and absolute deadline. Users must sign in again if the
+old server generated a temporary secret, you replace the secret, or their
+session has expired, gone idle or has no session record.
+
+For PostgreSQL, drain and stop every old application replica and worker before
+starting the new version. The database requires an exact schema version.
+Follow the [team upgrade procedure](26-ENVIRONMENT_VARIABLES.md) and keep a
+verified backup for rollback.
 
 ### Several tabs, and coming back
 
@@ -379,7 +384,9 @@ person confirms with whatever the account has:
   proof, because there is no other. Once the account has a passkey, the
   passkey is the only proof accepted and signing in again no longer counts.
 
-The action that was refused then goes through without being repeated by hand.
+After password or passkey confirmation, the interface retries the action
+automatically. Provider confirmation reloads the interface. It returns you
+to the saved page, where you must repeat the action.
 Five failed confirmations end the session, and each account is limited to ten
 attempts in fifteen minutes across all replicas.
 
@@ -531,13 +538,11 @@ The Hugging Face OAuth flow creates local users with `hf_`-prefixed usernames an
 Both OAuth providers use a cryptographically random `state` value bound to a
 short-lived HttpOnly, SameSite cookie. The callback rejects missing or mismatched
 state. After a successful callback, the new session crosses back to the
-interface in a 60-second HttpOnly hand-off cookie, which the interface trades
-for the session cookie at once. The page never receives a token from this
-flow, and nothing is placed in callback URLs, browser history, or referrer
-headers. The hand-off is honoured only for a page on the server's own origin
-or on an origin named exactly in `CORS_ORIGIN` or `BASE_URL`; an interface
-hosted on such a named origin receives the token it signs in with, because it
-cannot hold the server's cookie.
+interface in a 60-second HttpOnly hand-off cookie. The server's own interface
+exchanges it for a session cookie. A separately hosted interface on an origin
+named exactly in `CORS_ORIGIN` or `BASE_URL` can exchange it for a bearer
+token when bearer sessions are enabled. The session credential stays out of
+callback URLs, browser history and referrer headers.
 
 ## Redirects and CORS
 
