@@ -284,6 +284,7 @@ const AppContent: React.FC = () => {
   }, []);
   const [retryCount, setRetryCount] = useState(0);
   const [setupComplete, setSetupComplete] = useState(false);
+  const [setupAdminId, setSetupAdminId] = useState<string | null>(null);
   const {
     sidebarOpen,
     sidebarCompact,
@@ -298,6 +299,7 @@ const AppContent: React.FC = () => {
   } = useAppStore();
   const {
     systemInfo,
+    user,
     isLoading: authLoading,
     isAuthenticated,
   } = useAuthStore();
@@ -526,16 +528,35 @@ const AppContent: React.FC = () => {
     }
   }, [systemInfo, authLoading, retryCount]);
 
+  const retainingSetup =
+    !setupComplete &&
+    isAuthenticated &&
+    setupAdminId !== null &&
+    user?.id === setupAdminId;
+
+  // A session change ends this browser's setup continuation permanently,
+  // including when the original administrator signs in again later.
+  if (
+    setupAdminId !== null &&
+    (!isAuthenticated || user?.id !== setupAdminId)
+  ) {
+    setSetupAdminId(null);
+    setSetupComplete(true);
+  }
+
   const retriesExhausted = retryCount >= BACKEND_RETRY_LIMIT;
 
   // Enter first-time setup mode when conditions are met (derived from auth/system state)
   const inFirstTimeSetup =
     !setupComplete &&
-    systemInfo?.requiresAuth === true &&
-    systemInfo?.hasUsers === false;
+    (retainingSetup ||
+      (setupAdminId === null &&
+        !isAuthenticated &&
+        systemInfo?.requiresAuth === true &&
+        systemInfo?.hasUsers === false));
 
   // Show loading spinner while initializing auth
-  if (authLoading) {
+  if (authLoading && !retainingSetup) {
     return (
       <div className='min-h-dvh bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8'>
         <div className='sm:mx-auto sm:w-full sm:max-w-md'>
@@ -604,10 +625,15 @@ const AppContent: React.FC = () => {
   if (inFirstTimeSetup && !setupComplete) {
     return (
       <ErrorBoundary>
+        <IdentityConfirmationHost />
         <Suspense fallback={<PageLoader />}>
           <FirstTimeSetup
+            // Login updates hasUsers immediately; keep the wizard mounted
+            // until the administrator finishes saving the encryption key.
+            onAdminCreated={setSetupAdminId}
             onComplete={() => {
               setSetupComplete(true);
+              setSetupAdminId(null);
             }}
           />
         </Suspense>

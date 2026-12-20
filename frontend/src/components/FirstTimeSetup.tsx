@@ -45,10 +45,12 @@ const logger = createLogger('components:first-time-setup');
 
 interface FirstTimeSetupProps {
   onComplete?: () => void;
+  onAdminCreated?: (userId: string) => void;
 }
 
 export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
   onComplete,
+  onAdminCreated,
 }) => {
   const { t } = useTranslation();
   const [step, setStep] = useState<
@@ -142,7 +144,7 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
       });
 
       if (response.success && response.data) {
-        if (!('token' in response.data)) {
+        if ('approvalRequired' in response.data) {
           toast.error(
             t(
               'setup.admin.approvalUnexpected',
@@ -151,6 +153,7 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
           );
           return;
         }
+        onAdminCreated?.(response.data.user.id);
         login(response.data.user, response.data, response.data.systemInfo);
         toast.success(t('setup.admin.success'));
         // Show encryption key step before completing

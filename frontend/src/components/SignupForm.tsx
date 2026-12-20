@@ -121,7 +121,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({
       });
 
       if (response.success && response.data) {
-        if (!('token' in response.data)) {
+        if ('approvalRequired' in response.data) {
           setApprovalPending(true);
           toast.success(
             t(
