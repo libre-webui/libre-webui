@@ -343,3 +343,18 @@ test('a request without its required fields is refused with 400, not a server er
     }
   }
 });
+
+test('only administrators can read where the Ollama gateway is', async () => {
+  const member = await fetch(`${baseUrl}/settings`, {
+    headers: { Authorization: `Bearer ${memberToken}` },
+  });
+  assert.equal(member.status, 403);
+  assert.doesNotMatch(await member.text(), /baseUrl|https?:\/\//);
+  const admin = await fetch(`${baseUrl}/settings`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(admin.status, 200);
+  const settings = (await admin.json()).data;
+  assert.equal(typeof settings.enabled, 'boolean');
+  assert.equal(typeof settings.baseUrl, 'string');
+});

@@ -102,6 +102,7 @@ const requireModelDownloadAccess = async (
 router.get(
   '/settings',
   authenticate,
+  requireAdmin,
   async (
     _req: AuthenticatedRequest,
     res: Response<ApiResponse<OllamaRuntimeSettings>>
