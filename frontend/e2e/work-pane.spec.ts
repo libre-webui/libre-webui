@@ -1218,7 +1218,13 @@ test('offers cloud models and remembers remote disclosure dismissal', async ({
     'background-color',
     'rgb(255, 123, 82)'
   );
+  const preferenceSaved = page.waitForResponse(
+    response =>
+      new URL(response.url()).pathname === '/api/preferences' &&
+      response.request().method() === 'PUT'
+  );
   await dismissButton.click();
+  expect((await preferenceSaved).ok()).toBe(true);
   await expect(disclosure).toHaveCount(0);
   await expect(selectorTrigger).toBeFocused();
   expect(mock.preferenceUpdateRequests).toEqual([
@@ -1237,12 +1243,24 @@ test('offers cloud models and remembers remote disclosure dismissal', async ({
       '[data-testid="model-selector-option"][data-model-value="plugin:openai:gpt-5.4"]'
     )
     .click();
+  // Model selection and animation-frame focus restoration finish after the
+  // menu closes. Let both settle before filling the composer.
+  await expect(selector).toHaveValue('plugin:openai:gpt-5.4');
+  await expect(selectorTrigger).toBeFocused();
   await expect(
     page.getByTestId('work-provider-disclosure-popover')
   ).toHaveCount(0);
 
-  await page.getByTestId('work-composer-input').fill('Build with the plugin');
+  const composer = page.getByTestId('work-composer-input');
+  await composer.fill('Build with the plugin');
+  await expect(composer).toHaveValue('Build with the plugin');
+  const taskCreated = page.waitForResponse(
+    response =>
+      new URL(response.url()).pathname === '/api/work/tasks' &&
+      response.request().method() === 'POST'
+  );
   await page.getByTestId('work-submit-button').click();
+  expect((await taskCreated).ok()).toBe(true);
 
   expect(mock.workTaskCreateRequests).toEqual([
     {
