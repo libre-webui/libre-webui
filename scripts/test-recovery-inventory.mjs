@@ -847,6 +847,24 @@ test('volume recovery rejects linked or non-regular SQLite sources without follo
   );
 });
 
+test('inventory checks the saved signing secret without changing permissions', async t => {
+  if (process.platform === 'win32') return t.skip('POSIX file modes only');
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-recovery-'));
+  t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+  createDatabase(dataDir).close();
+  const file = path.join(dataDir, '.jwt_secret');
+  fs.writeFileSync(file, 'ab'.repeat(64));
+  fs.chmodSync(file, 0o644);
+
+  const inventory = await newRecoveryService().collect({
+    dataDir,
+    env: healthyEnv({ JWT_SECRET: undefined }),
+    inspectWorkResources: presentInspector,
+  });
+  assert.equal(inventory.configuration.secretPresence.jwtSecret, true);
+  assert.equal(fs.statSync(file).mode & 0o777, 0o644);
+});
+
 test('schema and encryption-key problems are explicit blockers', async t => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-recovery-'));
   t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));

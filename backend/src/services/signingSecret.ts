@@ -54,7 +54,10 @@ const errorCode = (error: unknown): string | undefined =>
   (error as NodeJS.ErrnoException | null)?.code;
 
 /** The secret kept in the data directory, or null when there is none yet. */
-const readKeptSecret = (file: string): string | null => {
+const readKeptSecret = (
+  file: string,
+  purpose: 'startup' | 'inspection'
+): string | null => {
   let stat: fs.Stats;
   try {
     stat = fs.lstatSync(file);
@@ -74,7 +77,7 @@ const readKeptSecret = (file: string): string | null => {
       `${file} does not hold a signing secret. Remove it to have a new one generated, which signs everyone out, or set JWT_SECRET.`
     );
   }
-  if ((stat.mode & 0o077) !== 0) {
+  if (purpose === 'startup' && (stat.mode & 0o077) !== 0) {
     // Written by this server with 0600; put it back if something widened it.
     try {
       fs.chmodSync(file, 0o600);
@@ -91,7 +94,10 @@ export const dataDirectoryKeepsSigningSecret = (
 ): boolean => {
   try {
     return (
-      readKeptSecret(path.join(dataDirectory, SIGNING_SECRET_FILE)) !== null
+      readKeptSecret(
+        path.join(dataDirectory, SIGNING_SECRET_FILE),
+        'inspection'
+      ) !== null
     );
   } catch {
     return false;
@@ -135,7 +141,7 @@ export const resolveSigningSecret = (
     };
   }
 
-  const kept = readKeptSecret(file);
+  const kept = readKeptSecret(file, 'startup');
   if (kept) return { secret: kept, source: 'data-directory' };
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -145,7 +151,7 @@ export const resolveSigningSecret = (
     return { secret: generated, source: 'data-directory' };
   } catch (error) {
     if (errorCode(error) === 'EEXIST') {
-      const winner = readKeptSecret(file);
+      const winner = readKeptSecret(file, 'startup');
       if (winner) return { secret: winner, source: 'data-directory' };
     }
     return {
