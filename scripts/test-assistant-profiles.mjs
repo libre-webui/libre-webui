@@ -487,8 +487,42 @@ test('a persona that does not exist is answered with 404 on every route', async 
 
 // === 6. Collection scoping ===
 
-test.skip('search_documents forwards collectionIds to the document service', () => {
-  // Skipped deliberately: exercising the builtin end to end pulls in the
-  // embedding and indexing stack. The pass-through itself is covered where
-  // it is written, in builtinToolsService and toolGatewayService.
+test('search_documents forwards collectionIds to the document service', async t => {
+  const { default: documentService } = await distModule(
+    'services/documentService.js'
+  );
+  const search = t.mock.method(
+    documentService,
+    'searchDocuments',
+    async () => []
+  );
+  const signal = new AbortController().signal;
+
+  for (const collectionIds of [
+    Object.freeze(['profile-collection-a', 'profile-collection-b']),
+    Object.freeze([]),
+    undefined,
+  ]) {
+    const result = await builtins.executeBuiltinTool(
+      'search_documents',
+      { query: 'profile knowledge', limit: 3 },
+      {
+        actor: OWNER,
+        sessionId: 'profile-search-session',
+        collectionIds,
+        signal,
+      }
+    );
+
+    assert.equal(result.isError, false, result.text);
+    assert.deepEqual(search.mock.calls.at(-1).arguments, [
+      'profile knowledge',
+      OWNER.userId,
+      'profile-search-session',
+      3,
+      collectionIds,
+      signal,
+    ]);
+  }
+  assert.equal(search.mock.callCount(), 3);
 });
