@@ -53,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session in use.
 - **User administration in the audit log**: creating, changing, approving and
   deleting users is recorded, with the acting session or API key.
+- **Desktop app keeps the session in a cookie**: when the local server serves
+  the interface itself, the desktop app loads it from the server's own origin,
+  so the session is an HttpOnly cookie there as well. The copy of the
+  interface bundled with the app remains the fallback and keeps a token in
+  page storage.
 
 ### 🐛 Bug Fixes
 
@@ -68,6 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   interface asks again and keeps the page. A stored token is still dropped
   when the refusal lasts, because an instance that has not been updated
   refuses an expired token the same way.
+- **Desktop app: Open in new window**: "Open in new tab" on a chat or a Work
+  task did nothing in the desktop app's bundled interface and, with a
+  server's own interface, left for the system browser, where nobody is signed
+  in. It now opens a second window of the app, and is named "Open in new
+  window" there.
 
 ### 🔒 Security
 
@@ -171,6 +181,34 @@ One limit remains and is documented: GitHub and Hugging Face cannot attest a
 fresh authentication. For an account without a passkey, a repeated sign-in is
 the only confirmation they offer; once the account has a passkey, the passkey
 is the only confirmation accepted.
+
+The desktop app is built from
+[its own repository](https://github.com/libre-webui/libre-webui-desktop#security)
+and released with the server. The weaknesses below are closed in the desktop
+build of this release; installing it is the remedy, and there is nothing to
+configure.
+
+- **Desktop app: generated content could open the browser without a click**
+  (every release up to 0.46.3, medium): a window opened by script went
+  straight to the system browser, and the app's engine has no popup blocker.
+  A preview of generated content could open the browser at an address of its
+  choosing, carrying whatever the content held, with nobody clicking
+  anything. A link now opens by itself only when that very link was just
+  clicked in the page. Any other request names the address and waits for an
+  answer.
+- **Desktop app: every permission a page asked for was granted** (every
+  release up to 0.46.3, medium): any page shown in the window, a sign-in
+  provider's included, could use the camera, the microphone and the location
+  without a question. The page on screen now gets only what the interface
+  uses, a frame inside it gets less, and the camera is never granted.
+- **Desktop app: a page could steer the window to another local file** (every
+  release up to 0.46.3, low): the app's own controls would have been
+  available to that file. The browser engine already refused the step from a
+  web page; the app now refuses it from every page.
+- **Desktop app dependency advisory**: semver moves to 7.8.6
+  (GHSA-rfgr-cjwv-66j6, moderate) in the build tooling. The build tooling
+  still carries GHSA-c6wh-w8c3-cv3g in `glob`, which a packaging dependency
+  requires. Neither ships in the app.
 
 ### 📚 Documentation
 
