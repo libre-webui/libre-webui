@@ -99,15 +99,33 @@ import { userModel } from '../models/userModel.js';
 const router = express.Router();
 const logger = createLogger('auth-routes');
 
-// Fallback frontend URL for OAuth redirects
-const FALLBACK_FRONTEND_URL = 'http://localhost:5173';
-const getFrontendUrl = (): string =>
-  (process.env.CORS_ORIGIN || FALLBACK_FRONTEND_URL)
-    .split(',')[0]
-    .trim()
-    .replace(/\/$/, '');
+// Where the browser returns after a provider sign-in: the first origin named
+// in CORS_ORIGIN, else BASE_URL, else this server's own pages (a path with no
+// host). The development server is the default outside production only.
+const DEVELOPMENT_FRONTEND_URL = 'http://localhost:5173';
+const webOrigin = (value: string | undefined): string | null => {
+  if (!value?.trim()) return null;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.origin
+      : null;
+  } catch {
+    return null;
+  }
+};
+const getFrontendUrl = (): string => {
+  for (const entry of process.env.CORS_ORIGIN?.split(',') ?? []) {
+    const origin = webOrigin(entry);
+    if (origin) return origin;
+  }
+  return (
+    webOrigin(process.env.BASE_URL) ??
+    (process.env.NODE_ENV === 'production' ? '' : DEVELOPMENT_FRONTEND_URL)
+  );
+};
 const frontendRedirect = (search: string): string =>
-  `${getFrontendUrl()}${search}`;
+  `${getFrontendUrl()}${search.startsWith('/') ? search : `/${search}`}`;
 const pendingApprovalRedirect = (): string =>
   frontendRedirect('/login?approval=pending');
 const oauthErrorRedirect = (error: string): string =>

@@ -536,7 +536,9 @@ cannot hold the server's cookie.
 ## Redirects and CORS
 
 Set `BASE_URL` for callback defaults. Set `CORS_ORIGIN` only when a browser
-page on another origin must reach the API:
+page on another origin must reach the API. After a provider sign-in the
+browser returns to the first origin named in `CORS_ORIGIN`, else to
+`BASE_URL`, else to the server's own address:
 
 ```env
 BASE_URL=https://your-domain.example

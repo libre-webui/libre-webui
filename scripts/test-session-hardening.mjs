@@ -663,6 +663,60 @@ test('a token cannot choose how it is verified', async () => {
   );
 });
 
+test('after a provider sign-in the browser returns to this deployment', async () => {
+  const previous = {
+    CORS_ORIGIN: process.env.CORS_ORIGIN,
+    BASE_URL: process.env.BASE_URL,
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  const landing = async settings => {
+    for (const name of Object.keys(previous)) delete process.env[name];
+    Object.assign(process.env, settings);
+    const response = await call(
+      'GET',
+      '/api/auth/oauth/github/callback?code=x&state=y'
+    );
+    assert.equal(response.status, 302);
+    return response.headers.location.replace(/\?error=.*$/, '');
+  };
+  try {
+    // Nothing configured: the server's own pages, never a development address.
+    assert.equal(await landing({ NODE_ENV: 'production' }), '/');
+    // "*" is not an address a browser can be sent to.
+    assert.equal(
+      await landing({ NODE_ENV: 'production', CORS_ORIGIN: '*' }),
+      '/'
+    );
+    assert.equal(
+      await landing({
+        NODE_ENV: 'production',
+        CORS_ORIGIN: '*',
+        BASE_URL: 'https://base.example.test/',
+      }),
+      'https://base.example.test/'
+    );
+    // The first origin the operator named wins, as before.
+    assert.equal(
+      await landing({
+        NODE_ENV: 'production',
+        CORS_ORIGIN: '*, https://a.example.test/ ,https://b.example.test',
+        BASE_URL: 'https://base.example.test',
+      }),
+      'https://a.example.test/'
+    );
+    // Outside production the development server stays the default.
+    assert.equal(
+      await landing({ NODE_ENV: 'development' }),
+      'http://localhost:5173/'
+    );
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
 test('a provider sign-in never hands the page a token', async () => {
   const bearer = await authService.issueSession(admin, {
     kind: 'oauth:github',
