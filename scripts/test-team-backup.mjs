@@ -304,6 +304,11 @@ test(
 
       const encryptionKey = process.env.ENCRYPTION_KEY;
       const baseEnvironment = {
+        // The dump and restore wrappers must find the same Docker CLI and
+        // local daemon that started the disposable database.
+        PATH: process.env.PATH,
+        DOCKER_HOST: process.env.DOCKER_HOST,
+        DOCKER_CONFIG: process.env.DOCKER_CONFIG,
         LIBRE_PLATFORM_MODE: 'team',
         DATABASE_BACKEND: 'postgres',
         DATABASE_SSL_MODE: 'disable',
