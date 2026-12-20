@@ -1917,16 +1917,25 @@ test(
         created_at: 5,
         updated_at: 5,
       });
+      // This checks bulk cancellation, so seed the same 205 jobs without
+      // making the pool queue 205 simultaneous connection requests. Keep
+      // both replicas active with one in-flight insert per replica.
       await Promise.all(
-        Array.from({ length: 205 }, (_, index) =>
-          durableServices[index % durableServices.length].enqueue({
-            jobType: 'test.retirement-ordinary.v1',
-            actorUserId: 'waiting',
-            idempotencyScope: 'real-postgres-retirement-ordinary',
-            idempotencyKey: `ordinary-${index}`,
-            payload: { mode: 'encrypted', value: { index } },
-          })
-        )
+        durableServices.map(async (service, offset) => {
+          for (
+            let index = offset;
+            index < 205;
+            index += durableServices.length
+          ) {
+            await service.enqueue({
+              jobType: 'test.retirement-ordinary.v1',
+              actorUserId: 'waiting',
+              idempotencyScope: 'real-postgres-retirement-ordinary',
+              idempotencyKey: `ordinary-${index}`,
+              payload: { mode: 'encrypted', value: { index } },
+            });
+          }
+        })
       );
       for (let index = 0; index < 2; index += 1) {
         await durableServices[0].enqueue({
