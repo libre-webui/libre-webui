@@ -60,6 +60,14 @@ import {
 const router = express.Router();
 router.use(authenticate);
 
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '';
+const isTextInput = (value: unknown): boolean =>
+  typeof value === 'string' ||
+  (Array.isArray(value) && value.every(entry => typeof entry === 'string'));
+const fieldsOf = (body: unknown): Record<string, unknown> =>
+  body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+
 /**
  * Like requireAdmin, but for model pulls: administrators always pass, other
  * active users pass when an administrator has opened model downloads to all
@@ -613,6 +621,14 @@ router.post(
     req: AuthenticatedRequest,
     res: Response<ApiResponse>
   ): Promise<void> => {
+    const { model, input } = fieldsOf(req.body);
+    if (!isNonEmptyString(model) || !isTextInput(input)) {
+      res.status(400).json({
+        success: false,
+        error: 'A model name and an input are required',
+      });
+      return;
+    }
     try {
       const data = await embeddingService.generateEmbeddings(
         req.body,
@@ -712,6 +728,14 @@ router.get(
 router.post(
   '/chat',
   async (req: Request, res: Response<ApiResponse>): Promise<void> => {
+    const { model, messages } = fieldsOf(req.body);
+    if (!isNonEmptyString(model) || !Array.isArray(messages)) {
+      res.status(400).json({
+        success: false,
+        error: 'A model name and a list of messages are required',
+      });
+      return;
+    }
     const { controller, cleanup } = abortChatGenerationOnResponseClose(res);
     try {
       const data = await ollamaService.generateChatResponse(
@@ -851,6 +875,14 @@ router.post(
     req: AuthenticatedRequest,
     res: Response<ApiResponse>
   ): Promise<void> => {
+    const { model, prompt } = fieldsOf(req.body);
+    if (!isNonEmptyString(model) || typeof prompt !== 'string') {
+      res.status(400).json({
+        success: false,
+        error: 'A model name and a prompt are required',
+      });
+      return;
+    }
     try {
       const data = await embeddingService.generateEmbeddings(
         {

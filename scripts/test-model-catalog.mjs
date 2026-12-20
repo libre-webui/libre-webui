@@ -306,3 +306,40 @@ test('a bad picture is rejected with a 400, not stored', async () => {
   const read = await get.json();
   assert.equal(read.data.metadata['qwen3:8b'].label, 'House', 'unchanged');
 });
+
+test('a request without its required fields is refused with 400, not a server error', async () => {
+  const post = (path, body) =>
+    fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${memberToken}`, ...asJson },
+      body: JSON.stringify(body),
+    });
+  for (const [path, bodies] of [
+    ['/embed', [{}, { model: 'm' }, { input: 'x' }, { model: 7, input: 'x' }]],
+    [
+      '/embed',
+      [
+        { model: 'm', input: 7 },
+        { model: 'm', input: ['x', 7] },
+      ],
+    ],
+    [
+      '/embeddings',
+      [{}, { model: 'm' }, { prompt: 'x' }, { model: '', prompt: 'x' }],
+    ],
+    [
+      '/chat',
+      [{}, { model: 'm' }, { messages: [] }, { model: 'm', messages: 'x' }],
+    ],
+  ]) {
+    for (const body of bodies) {
+      const response = await post(path, body);
+      const label = `${path} ${JSON.stringify(body)}`;
+      assert.equal(response.status, 400, label);
+      const answer = await response.json();
+      assert.equal(answer.success, false, label);
+      assert.match(answer.error, /required/, label);
+      assert.doesNotMatch(answer.error, /undefined|Cannot read/, label);
+    }
+  }
+});
