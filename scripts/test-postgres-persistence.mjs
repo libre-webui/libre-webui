@@ -461,6 +461,108 @@ test('PostgreSQL Work message JSON storage is exact and reversible', () => {
 const integrationUrl = process.env.TEST_POSTGRES_URL?.trim();
 
 test(
+  'rolling-31 atomically expands a healthy v30 database and never rewrites a ready v31 on join',
+  { skip: integrationUrl ? false : 'TEST_POSTGRES_URL is not configured' },
+  async () => {
+    const url = new URL(integrationUrl);
+    assert.match(url.pathname, /test/i);
+    const schema = `roll_test_${process.pid}_${Date.now()}`;
+    const { createPostgresDatabase } =
+      await import('../backend/dist/persistence/postgresDatabase.js');
+    const { runPostgresMigrationCoordinator: migrate } =
+      await import('../backend/dist/persistence/postgresMigrations.js');
+    const options = {
+      DATABASE_SSL_MODE: 'disable',
+      DATABASE_URL: integrationUrl,
+    };
+    const admin = createPostgresDatabase(resolvePostgresRuntimeConfig(options));
+    url.searchParams.set('options', `-c search_path=${schema},public`);
+    const config = resolvePostgresRuntimeConfig({
+      ...options,
+      DATABASE_URL: url.href,
+      POSTGRES_MIGRATION_MODE: 'rolling-31',
+    });
+    const db = createPostgresDatabase(config);
+    const roll = () => migrate(db, config, POSTGRES_MIGRATIONS);
+    const snapshot = async () =>
+      (await db.query('SELECT * FROM libre_schema_compatibility')).rows;
+    try {
+      await admin.query(`CREATE SCHEMA ${schema}`);
+      await assert.rejects(roll(), /requires the known/);
+      const apply = { ...config, migrationMode: 'apply' };
+      await migrate(db, apply, POSTGRES_MIGRATIONS.slice(0, 29));
+      await assert.rejects(roll(), /schema 30 or 31/);
+      await migrate(db, apply, POSTGRES_MIGRATIONS.slice(0, 30));
+      const original = await snapshot();
+      await db.query('ALTER TABLE users ADD COLUMN drift text');
+      await assert.rejects(roll(), /healthy/);
+      await db.query('ALTER TABLE users DROP COLUMN drift');
+      await db.withClient(async client => {
+        await client.query('BEGIN');
+        try {
+          await client.query('LOCK TABLE auth_sessions IN ACCESS SHARE MODE');
+          await assert.rejects(roll(), error => error.code === '55P03');
+          assert.deepEqual(await snapshot(), original);
+          assert.equal(
+            (
+              await db.query(
+                'SELECT MAX(version) AS v FROM libre_schema_migrations'
+              )
+            ).rows[0].v,
+            30
+          );
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+      // Lose the write after ALTER but before the new ledger row. A retry
+      // must still find the exact v30 table and compatibility fingerprint.
+      const interrupted = {
+        withClient: operation =>
+          db.withClient(client =>
+            operation({
+              query(text, values) {
+                if (text.includes('INSERT INTO libre_schema_migrations')) {
+                  throw new Error('injected ledger failure');
+                }
+                return client.query(text, values);
+              },
+            })
+          ),
+      };
+      await assert.rejects(
+        migrate(interrupted, config, POSTGRES_MIGRATIONS),
+        /injected ledger failure/
+      );
+      assert.deepEqual(await snapshot(), original);
+      const peers = await Promise.all([roll(), roll()]);
+      assert.deepEqual(
+        peers.map(peer => peer.currentVersion),
+        [31, 31]
+      );
+      const settled = await snapshot();
+      assert.equal(settled[0].status, 'compatible');
+      assert.equal(settled[0].current_version, 31);
+      await roll();
+      assert.deepEqual(await snapshot(), settled);
+      await assert.rejects(
+        migrate(db, config, POSTGRES_MIGRATIONS.slice(0, 30)),
+        /requires the known/
+      );
+      await assert.rejects(
+        migrate(db, apply, POSTGRES_MIGRATIONS.slice(0, 30)),
+        /newer than/
+      );
+      assert.deepEqual(await snapshot(), settled);
+    } finally {
+      await db.close();
+      await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
+      await admin.close();
+    }
+  }
+);
+
+test(
   'real PostgreSQL runs concurrent migration leaders and repository parity',
   { skip: integrationUrl ? false : 'TEST_POSTGRES_URL is not configured' },
   async () => {

@@ -13,8 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the browser stores the session in a cookie that page script cannot read.
   A valid session from 0.46.3 can move to the cookie on the next visit if
   the signing secret stays the same and the session meets the new deadlines.
-  Team operators must drain old replicas and workers before upgrading the
-  database. Native clients and separately hosted interfaces still use tokens
+  PostgreSQL teams with a separate gateway can stage the
+  [one-way upgrade from 0.46.3](docs/26-ENVIRONMENT_VARIABLES.md#team-upgrades).
+  Other deployments still need a stopped upgrade.
+  Native clients and separately hosted interfaces still use tokens
   unless `SESSION_BEARER_MODE=off`.
 - **Sessions tied to the browser**: a browser that can hold a key registers a
   non-exportable key with its session. The cookie is then valid for 30 minutes

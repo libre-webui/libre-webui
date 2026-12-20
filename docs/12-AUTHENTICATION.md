@@ -296,10 +296,12 @@ original sign-in time and absolute deadline. Users must sign in again if the
 old server generated a temporary secret, you replace the secret, or their
 session has expired, gone idle or has no session record.
 
-For PostgreSQL, drain and stop every old application replica and worker before
-starting the new version. The database requires an exact schema version.
-Follow the [team upgrade procedure](26-ENVIRONMENT_VARIABLES.md) and keep a
-verified backup for rollback.
+The [team upgrade procedure](26-ENVIRONMENT_VARIABLES.md#team-upgrades)
+describes the one-way PostgreSQL handoff from 0.46.3 and the standard stopped
+upgrade. Keep the public origin and the signing and storage secrets unchanged.
+Keep new browsers on the new servers once they can exchange a token. An old
+server cannot read a new cookie. Refresh older tabs to load the new renewal
+client. Long-lived connections can reconnect during the handoff.
 
 ### Several tabs, and coming back
 
