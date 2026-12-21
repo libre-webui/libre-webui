@@ -106,7 +106,7 @@ test('signing out or in in one tab applies to the other tabs', async ({
  * itself: signing in sets a cookie the page cannot read and returns no token,
  * and the page learns who is signed in by asking.
  */
-const serveCookieSession = async (page: Page) => {
+const serveCookieSession = async (page: Page, bound = false) => {
   let signedIn = false;
   const headers = { 'x-libre-auth': '1' };
   const user = {
@@ -124,8 +124,8 @@ const serveCookieSession = async (page: Page) => {
     expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     idleTimeoutSeconds: 259_200,
     credentialExpiresAt: null,
-    bound: false,
-    binding: 'off',
+    bound,
+    binding: bound ? 'preferred' : 'off',
   };
   await page.route('**/api/auth/login', async route => {
     signedIn = true;
@@ -155,6 +155,7 @@ const serveCookieSession = async (page: Page) => {
           }
     );
   });
+  return { user, description };
 };
 
 test('a session the server ended returns to the same page after signing in', async ({
@@ -255,3 +256,105 @@ test("an answer that is not the server's own never ends a cookie session", async
   await expect(page).toHaveURL(/\/notes$/);
   await expect(page.getByLabel('Username')).toHaveCount(0);
 });
+
+for (const code of ['CREDENTIAL_EXPIRED', 'CREDENTIAL_STALE']) {
+  test(`${code} during reload keeps the session when renewal is temporarily unavailable`, async ({
+    page,
+  }) => {
+    await mockLibreWebUiApi(page, { systemInfo, authUsers: [alice] });
+    const { description } = await serveCookieSession(page, true);
+    await page.goto('/login');
+    await signIn(page);
+    await expect(page).toHaveURL(url => url.pathname === '/');
+    await page.getByRole('link', { name: 'Calendar' }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
+
+    // Model an already bound browser, retaining its actual non-exportable key.
+    const bindingKey = async (create = false) =>
+      page.evaluate(async create => {
+        const database = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open('libre-webui-session', 1);
+          request.onupgradeneeded = () =>
+            request.result.createObjectStore('keys');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        try {
+          const pair = create
+            ? await crypto.subtle.generateKey(
+                { name: 'ECDSA', namedCurve: 'P-256' },
+                false,
+                ['sign', 'verify']
+              )
+            : null;
+          const stored = await new Promise<CryptoKeyPair | undefined>(
+            (resolve, reject) => {
+              const transaction = database.transaction(
+                'keys',
+                create ? 'readwrite' : 'readonly'
+              );
+              const store = transaction.objectStore('keys');
+              const request = pair
+                ? store.put(pair, 'binding')
+                : store.get('binding');
+              transaction.oncomplete = () => resolve(pair ?? request.result);
+              transaction.onerror = () => reject(transaction.error);
+            }
+          );
+          return stored
+            ? await crypto.subtle.exportKey('jwk', stored.publicKey)
+            : null;
+        } finally {
+          database.close();
+        }
+      }, create);
+    const originalKey = await bindingKey(true);
+    expect(originalKey).not.toBeNull();
+
+    let unavailable = true;
+    let renewed = false;
+    let failedRotations = 0;
+    let completedRotations = 0;
+    await page.route('**/api/auth/session', async route => {
+      if (renewed) return route.fallback();
+      await route.fulfill({
+        status: 401,
+        headers: { 'x-libre-auth': '1' },
+        json: { success: false, code },
+      });
+    });
+    await page.route('**/api/auth/session/rotate', async route => {
+      if (unavailable) {
+        failedRotations += 1;
+        await route.fulfill({ status: 503, json: { success: false } });
+        return;
+      }
+      const body = route.request().postDataJSON();
+      if (body.signature) {
+        completedRotations += 1;
+        renewed = true;
+      }
+      await route.fulfill({
+        headers: { 'x-libre-auth': '1' },
+        json: {
+          success: true,
+          data: body.signature
+            ? { session: description }
+            : { challenge: 'resume-challenge' },
+        },
+      });
+    });
+
+    await page.reload();
+    await expect.poll(() => failedRotations).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.getByLabel('Username')).toHaveCount(0);
+    expect(await bindingKey()).toEqual(originalKey);
+
+    // Recovery must happen through the scheduled probe without another reload.
+    unavailable = false;
+    await expect.poll(() => completedRotations, { timeout: 10_000 }).toBe(1);
+    await expect(page).toHaveURL(/\/calendar$/);
+    expect(await bindingKey()).toEqual(originalKey);
+  });
+}
