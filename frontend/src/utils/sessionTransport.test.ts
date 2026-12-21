@@ -728,3 +728,35 @@ test('a tab that only heard about a sign-out does not delete the key of the next
   await new Promise(resolve => setTimeout(resolve, 5));
   assert.equal(firstKeys.pair, sharedPair);
 });
+
+test('a sign-in broadcast can precede token visibility in the other tab', async () => {
+  const storage = memoryStorage();
+  const first = harness(() => json({}), { cookieCapable: false });
+  const second = harness(() => json({}), { storage });
+  const signIns: boolean[] = [];
+  second.transport.subscribe(message => {
+    if (message.type === 'signed-in')
+      signIns.push(second.transport.holdsToken());
+  });
+  const heard = new Promise<void>(resolve => {
+    const channel = new BroadcastChannel('libre-webui-session');
+    channel.onmessage = event => {
+      if (event.data?.type === 'signed-in') {
+        channel.close();
+        resolve();
+      }
+    };
+  });
+  first.transport.acceptSignIn({ token: 'legacy-sign-in' });
+  await heard;
+  assert.deepEqual(signIns, []);
+  storage.setItem(LEGACY_TOKEN_KEY, 'legacy-sign-in');
+  second.transport.storedTokenChanged();
+  second.transport.storedTokenChanged();
+  assert.deepEqual(signIns, [true]);
+  assert.equal(
+    second.transport.requestHeaders().Authorization,
+    'Bearer legacy-sign-in'
+  );
+  first.transport.clear();
+});

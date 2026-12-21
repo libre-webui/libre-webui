@@ -269,6 +269,9 @@ for (const code of ['CREDENTIAL_EXPIRED', 'CREDENTIAL_STALE']) {
     await page.getByRole('link', { name: 'Calendar' }).click();
     await expect(page).toHaveURL(/\/calendar$/);
 
+    // Wait for the lazy route to finish before interrupting it with reload.
+    await expect(page.getByTestId('calendar-month-grid')).toBeVisible();
+
     // Model an already bound browser, retaining its actual non-exportable key.
     const bindingKey = async (create = false) =>
       page.evaluate(async create => {
@@ -345,7 +348,7 @@ for (const code of ['CREDENTIAL_EXPIRED', 'CREDENTIAL_STALE']) {
       });
     });
 
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(() => failedRotations).toBeGreaterThan(0);
     await expect(page).toHaveURL(/\/calendar$/);
     await expect(page.getByLabel('Username')).toHaveCount(0);
