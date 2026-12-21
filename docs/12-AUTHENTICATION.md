@@ -292,7 +292,10 @@ Settings → Sessions marks a session that is tied to its browser.
 Keep the same strong `JWT_SECRET` to preserve existing sessions. On its first
 visit to the new same-origin interface, a browser exchanges a valid 0.46.3
 token for a cookie. The original session ends and the new session keeps the
-original sign-in time and absolute deadline. Users must sign in again if the
+original sign-in time and absolute deadline. If the exchange sets a cookie
+but the response is interrupted, the browser checks the cookie with the
+server before discarding the session. A temporary renewal outage preserves
+the browser key and the page retries automatically. Users must sign in again if the
 old server generated a temporary secret, you replace the secret, or their
 session has expired, gone idle or has no session record.
 

@@ -564,6 +564,14 @@ export class SessionTransport {
         body?.code !== undefined &&
         SESSION_OVER_CODES.has(body.code)
       ) {
+        // The first exchange can set the cookie, then lose its response
+        // body during replacement. Its bearer has already been retired.
+        // Confirm the cookie independently before ending the session.
+        if (await this.cookieSessionAlive()) {
+          this.adoptAttempts = 0;
+          this.announce({ type: 'adopted' });
+          return 'adopted' as const;
+        }
         this.end();
         return 'ended' as const;
       }

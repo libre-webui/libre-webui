@@ -227,6 +227,34 @@ test('an instance that cannot trade the token yet leaves it in place', async () 
   }
 });
 
+test('adoption checks for the installed cookie after an interrupted response', async () => {
+  const storage = memoryStorage({ [LEGACY_TOKEN_KEY]: 'old-token' });
+  let first = true;
+  const { transport, calls } = harness(
+    call => {
+      if (pathOf(call) === '/auth/session/adopt') {
+        if (first) {
+          first = false;
+          // The browser received Set-Cookie but the response body was lost.
+          return new Response('{', { status: 200 });
+        }
+        return refusal('SESSION_ENDED');
+      }
+      assert.equal(pathOf(call), '/auth/session');
+      assert.equal('Authorization' in headersOfCall(call), false);
+      return json({ success: true, data: { session: description() } });
+    },
+    { storage }
+  );
+  assert.equal(await transport.adopt(), 'pending');
+  assert.equal(await transport.adopt(), 'adopted');
+  assert.equal(calls.length, 3);
+  assert.equal(storage.values.has(LEGACY_TOKEN_KEY), false);
+  assert.equal(transport.session()?.transport, 'cookie');
+  assert.equal(transport.isSignedIn(), true);
+  transport.clear();
+});
+
 test('a token the server declares over ends the session', async () => {
   const storage = memoryStorage({ [LEGACY_TOKEN_KEY]: 'old-token' });
   const { transport } = harness(() => refusal('SESSION_ENDED'), { storage });
