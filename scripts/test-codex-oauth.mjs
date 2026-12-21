@@ -178,6 +178,7 @@ test('the bundled codex plugin omits sampling parameters and adds ChatGPT header
   assert.equal(plugin.id, CODEX_OAUTH_PLUGIN_ID);
   assert.equal(plugin.api_mode, 'responses');
   for (const model of [
+    'gpt-6.3-astra',
     'gpt-6.2-astra',
     'gpt-6.2-sol',
     'gpt-6-astra',
@@ -211,6 +212,7 @@ test('the bundled codex plugin omits sampling parameters and adds ChatGPT header
     ).href
   );
   for (const model of [
+    'gpt-6.3-astra',
     'gpt-6.2-astra',
     'gpt-6.2-sol',
     'gpt-6-astra',

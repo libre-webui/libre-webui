@@ -29,7 +29,7 @@ export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
   baseten: 'd0486c8c44a5f2ca7bdb5407869f411fe3ca7ba0ee2b2a30d1cd5f96a18cfc35',
   bedrock: '3cfcf2c3728f621b4b9f22ecb8f6d30cb4aec2164302a3fb65268bdc2f6eca64',
   'codex-oauth':
-    '4459af83bbf53e469323fd31ae0c62149436f4db915a79612ea9ece582bba83a',
+    'beede660c75989bf4d3de147d84df507358e5f7543bd89d760047ffcb27c599c',
   comfyui: 'eaefe81897b58bffdf92bae8f0d0b675a062af276d5379e43147d6a0adaf0f47',
   deepseek: '32cc8662939e304869f9e02ef3b7c8ced6ffe14c333bea9230bfabe2f2350181',
   elevenlabs:

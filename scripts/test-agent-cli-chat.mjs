@@ -128,6 +128,10 @@ test('muse runs headless with approvals off and its own sandbox on', () => {
       'muse-spark-1.3',
       'muse-spark-1.3-contributor',
       'muse-wonder-1.0',
+      'muse-ember-1.1',
+      'muse-spark-1.2',
+      'muse-spark-1.1',
+      'muse-wonder-full-1.0',
     ]
   );
 });
@@ -205,6 +209,7 @@ test('Codex lists the GPT-6 family alongside the bundled ChatGPT models', async 
       ['codex', ...plugin.model_map.map(model => `codex:${model}`)]
     );
     for (const [model, label] of [
+      ['gpt-6.3-astra', 'GPT-6.3 Astra'],
       ['gpt-6.2-astra', 'GPT-6.2 Astra'],
       ['gpt-6.2-sol', 'GPT-6.2 Sol'],
       ['gpt-6-astra', 'GPT-6 Astra'],
@@ -255,6 +260,18 @@ test('Claude Code lists explicit Sonnet 5.5, Opus 5.5, and Haiku 5.5 while prese
         'claude-code:claude-fable-5-2',
         'claude-code:haiku',
         'claude-code:claude-haiku-5-5',
+        'claude-code:claude-opus-5-6',
+        'claude-code:claude-sonnet-5-6',
+        'claude-code:fable',
+        'claude-code:claude-fable-5-1',
+        'claude-code:claude-fable-5',
+        'claude-code:claude-opus-5',
+        'claude-code:claude-opus-4-8',
+        'claude-code:claude-opus-4-7',
+        'claude-code:claude-opus-4-6',
+        'claude-code:claude-sonnet-5',
+        'claude-code:claude-sonnet-4-6',
+        'claude-code:claude-haiku-4-5-20251001',
       ]
     );
     const opus = models.find(
@@ -580,6 +597,18 @@ test('listAgentModels expands CLIs into per-model entries with a shared agentId'
       'claude-code:claude-fable-5-2',
       'claude-code:haiku',
       'claude-code:claude-haiku-5-5',
+      'claude-code:claude-opus-5-6',
+      'claude-code:claude-sonnet-5-6',
+      'claude-code:fable',
+      'claude-code:claude-fable-5-1',
+      'claude-code:claude-fable-5',
+      'claude-code:claude-opus-5',
+      'claude-code:claude-opus-4-8',
+      'claude-code:claude-opus-4-7',
+      'claude-code:claude-opus-4-6',
+      'claude-code:claude-sonnet-5',
+      'claude-code:claude-sonnet-4-6',
+      'claude-code:claude-haiku-4-5-20251001',
       'opencode:opencode/big-pickle',
       'opencode:openai/gpt-5.4',
     ]);
@@ -1117,6 +1146,9 @@ for (const [agent, model] of [
   ['claude-code', 'claude-opus-5-5'],
   ['claude-code', 'claude-haiku-5-5'],
   ['claude-code', 'claude-fable-5-2'],
+  ['claude-code', 'claude-opus-5-6'],
+  ['claude-code', 'claude-sonnet-5-6'],
+  ['muse', 'muse-wonder-full-1.0'],
   ['muse', 'muse-ember-1.0'],
   ['codex', 'gpt-6.1-sol'],
   ['codex', 'gpt-6.1-terra'],

@@ -93,7 +93,7 @@ export const WORK_AGENT_CLIS: Readonly<
     install: {
       kind: 'npm',
       package: '@anthropic-ai/claude-code',
-      version: '2.1.295',
+      version: '2.1.354',
     },
     executable: 'claude',
     supportHosts: [],
@@ -116,7 +116,7 @@ export const WORK_AGENT_CLIS: Readonly<
   codex: {
     id: 'codex',
     name: 'Codex',
-    install: { kind: 'npm', package: '@openai/codex', version: '0.162.0' },
+    install: { kind: 'npm', package: '@openai/codex', version: '0.179.0' },
     executable: 'codex',
     supportHosts: [],
     env: {},
