@@ -233,3 +233,53 @@ test('a weak JWT_SECRET stops the auth service from loading', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /JWT_SECRET must be at least 32 characters long/);
 });
+
+test('the v0.46.3 development example uses a private, persistent solo key', () => {
+  const dataDirectory = temporaryDirectory();
+  const published = 'your-super-secret-jwt-key-change-this-in-production';
+  const envUrl = pathToFileURL(path.resolve('backend/dist/env.js')).href;
+  const script = `
+    await import(${JSON.stringify(envUrl)});
+    const { signingSecret } = await import(${JSON.stringify(moduleUrl)});
+    const { secret, source } = signingSecret();
+    if (secret === ${JSON.stringify(published)}) process.exit(2);
+    console.log(source);
+  `;
+  const start = overrides =>
+    spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      env: {
+        DATA_DIR: dataDirectory,
+        NODE_ENV: 'development',
+        JWT_SECRET: published,
+        ...overrides,
+      },
+    });
+  for (const overrides of [
+    { NODE_ENV: 'production' },
+    { LIBRE_PLATFORM_MODE: 'TEAM' },
+    { DATABASE_BACKEND: 'postgres' },
+    { DOCKER_ENV: 'true' },
+    { JWT_SECRET: 'too-short' },
+    { JWT_SECRET: 'replace-with-another-placeholder' },
+  ]) {
+    const run = start(overrides);
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /JWT_SECRET/);
+  }
+  assert.deepEqual(fs.readdirSync(dataDirectory), []);
+  const first = start({});
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /data-directory/);
+  const file = path.join(dataDirectory, SIGNING_SECRET_FILE);
+  const kept = fs.readFileSync(file, 'utf8');
+  assert.match(kept, /^[a-f0-9]{128}$/);
+  if (posix) assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  const second = start({ NODE_ENV: '', npm_lifecycle_event: 'dev' });
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /data-directory/);
+  assert.equal(fs.readFileSync(file, 'utf8'), kept);
+  const configured = start({ JWT_SECRET: 's'.repeat(48) });
+  assert.equal(configured.status, 0, configured.stderr);
+  assert.match(configured.stdout, /environment/);
+});

@@ -340,7 +340,12 @@ of the data directory carries the secret. If the file cannot be written the
 server says so and uses a secret that lasts until the process stops. Team mode
 has no shared data directory and requires `JWT_SECRET`.
 
-The server does not start with a `JWT_SECRET` shorter than 32 characters, or
+For local SQLite development, a copy of the v0.46.3 `backend/.env.example`
+may still contain its public placeholder. The development server ignores
+that exact value and generates a private key in the data directory. Sign
+in once after upgrading. The server leaves the copied file unchanged.
+
+The server otherwise refuses to start with a `JWT_SECRET` shorter than 32 characters, or
 with a value copied from an example file (one that begins with `your-` or
 `replace-with-`). Anyone holding one signed credential can find a short
 secret by trying candidates, and the examples are public. Changing
