@@ -195,25 +195,33 @@ client can supply.
 
 ### Team upgrades
 
-The default upgrade stops the old apps and workers before starting the new
-version. Helm uses `Recreate`. SQLite remains single-process. Keep a verified
-backup and restore it to clean targets with the matching binary for rollback.
+The normal image update from 0.46.3 uses the default
+`POSTGRES_MIGRATION_MODE=apply`. No manual migration or new setting is
+required. On PostgreSQL schema 30, the new application or worker validates the
+source, adds the session columns, verifies schema 31 and updates the migration
+record in one transaction. If a busy table blocks the change for 250 ms, the
+transaction rolls back and startup retries within the migration lock timeout.
+A failed attempt leaves a healthy schema 30 intact.
 
-For the **PostgreSQL 30 to 31** transition from 0.46.3, a deployment with an
-independent gateway can instead stage a private application and worker using
-`POSTGRES_MIGRATION_MODE=rolling-31`. This setting alone does not orchestrate a
-rollout. Use it only with an operator or updater that performs all of these
-steps.
+An image cannot serve traffic while every application replica or the gateway
+is stopped. Compose can replace all replicas together. Helm uses `Recreate`.
+SQLite remains single-process. Keep a verified backup and restore it to clean
+targets with the matching binary for rollback.
+
+For continuous service during **PostgreSQL 30 to 31**, keep the gateway and
+the old application serving until the replacement is ready. The default
+`apply` mode works for a healthy 0.46.3 source. A deployment that must reject
+any other starting version can select `POSTGRES_MIGRATION_MODE=rolling-31`
+for the private replacement. That optional mode accepts only a healthy schema
+30 or 31, and returns a lock timeout immediately for the updater to retry.
 
 1. Verify recovery data, available memory and connection capacity for the
    extra processes. Check the existing gateway, workers, app and backing
    services. Preserve the origin, signing secret, keyring and shared storage.
    Drain active jobs and Work runs.
 2. Keep the existing app running and serving requests. Start the new app
-   privately, outside the live upstream pool. Its startup accepts an exact,
-   healthy schema 30 or 31, verifies the ledger and fingerprint, and applies
-   only the additive session migration in one transaction. A lock wait over
-   250 ms aborts the transaction. Retry after contention clears.
+   privately, outside the live upstream pool. Wait for startup to verify the
+   ledger and schema fingerprint and finish the session migration.
 3. Start the new worker and verify its poll loop and the new application's
    `/health/ready`. Switch the entire gateway to the new app. Retain the prior
    hashed assets briefly for open tabs. Drain old connections and jobs before

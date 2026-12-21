@@ -306,7 +306,8 @@ const applyMigration = async (
 const expandSessionSchema = async (
   client: PoolClient,
   migrations: readonly PostgresMigration[],
-  owner: string
+  owner: string,
+  retryInterruptedUpgrade = false
 ): Promise<void> => {
   const target = migrations[migrations.length - 1]!;
   if (
@@ -334,13 +335,19 @@ const expandSessionSchema = async (
     );
     const state = await client.query(
       `SELECT 1 FROM ${STATE_TABLE}
-        WHERE singleton = 1 AND status = 'compatible'
-          AND current_version = $1 AND target_version = $1
-          AND minimum_reader_version = $2 AND schema_fingerprint = $3`,
+        WHERE singleton = 1 AND current_version = $1 AND (
+          (status = 'compatible' AND target_version = $1
+            AND minimum_reader_version = $2 AND schema_fingerprint = $3)
+          OR ($4 AND current_version = 30 AND target_version = 31
+            AND minimum_reader_version = 31 AND schema_fingerprint IS NULL
+            AND (status = 'migrating' OR (status = 'incompatible'
+              AND failure_code = 'migration_failed')))
+        )`,
       [
         version,
         migrations[version - 1]!.minimumCompatibleVersion,
         before.fingerprint,
+        retryInterruptedUpgrade,
       ]
     );
     const importing = await inspectSQLiteImportCompletion(client);
@@ -351,7 +358,7 @@ const expandSessionSchema = async (
       importing === 'failed'
     ) {
       throw new Error(
-        'rolling-31 requires a healthy, fully imported source schema'
+        'The session migration requires a healthy, fully imported source schema'
       );
     }
     if (version === 30) {
@@ -431,6 +438,38 @@ export const runPostgresMigrationCoordinator = async (
           'PostgreSQL schema does not exactly match this binary'
         );
         throw new PostgresMigrationError(compatibility.reason!, compatibility);
+      }
+
+      // A normal image replacement must leave v30 fully usable if DDL or
+      // the ledger write fails. Older builds could have recorded their
+      // in-progress marker before the transaction, so allow that exact
+      // retry state only after verifying the ledger and the complete schema.
+      if (
+        config.migrationMode === 'apply' &&
+        currentVersion === 30 &&
+        target.version === 31 &&
+        target.checksum === POSTGRES_AUTH_SESSION_HARDENING_MIGRATION.checksum
+      ) {
+        const deadline = Date.now() + config.migrationLockTimeoutMs;
+        for (;;) {
+          try {
+            await expandSessionSchema(client, migrations, owner, true);
+            return targetCompatibility(
+              migrations,
+              'compatible',
+              target.version
+            );
+          } catch (error) {
+            // Release the table lock queue between short attempts. A busy
+            // session query should not require an operator to restart us.
+            if (
+              (error as { code?: string })?.code !== '55P03' ||
+              Date.now() >= deadline
+            )
+              throw error;
+            await pause(100);
+          }
+        }
       }
 
       // A joining replica must not turn every healthy peer unready.
