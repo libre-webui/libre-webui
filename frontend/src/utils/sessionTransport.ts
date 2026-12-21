@@ -596,7 +596,12 @@ export class SessionTransport {
         // The first exchange can set the cookie, then lose its response
         // body during replacement. Its bearer has already been retired.
         // Confirm the cookie independently before ending the session.
-        if (await this.cookieSessionAlive()) {
+        const cookie = await this.checkCookieSession();
+        if (cookie === 'unavailable') {
+          this.scheduleAdoption();
+          return 'pending' as const;
+        }
+        if (cookie === 'active') {
           this.adoptAttempts = 0;
           this.announce({ type: 'adopted' });
           return 'adopted' as const;
@@ -711,7 +716,9 @@ export class SessionTransport {
    * Whether the cookie alone carries a live session: another tab may have
    * traded the token for it. The token is left out of this one request only.
    */
-  private async cookieSessionAlive(): Promise<boolean> {
+  private async checkCookieSession(): Promise<
+    'active' | 'absent' | 'unavailable'
+  > {
     try {
       const response = await this.environment.fetch(
         `${this.environment.apiBaseUrl}/auth/session`,
@@ -721,16 +728,23 @@ export class SessionTransport {
           headers: { 'X-Libre-Client': 'web' },
         }
       );
-      const description = response.ok
-        ? ((await bodyOf(response))?.data?.session ?? null)
-        : null;
-      if (!description) return false;
+      // A legacy server has no cookie endpoint. A temporary outage, or a
+      // truncated success response, cannot tell us whether the cookie works.
+      if (
+        response.status === 401 ||
+        (response.status === 404 && !response.headers.has(SERVER_MARK_HEADER))
+      ) {
+        return 'absent';
+      }
+      if (!response.ok) return 'unavailable';
+      const description = (await bodyOf(response))?.data?.session;
+      if (description?.transport !== 'cookie') return 'unavailable';
       this.setToken(null);
       this.setDescription(description);
       this.signedIn = true;
-      return true;
+      return 'active';
     } catch {
-      return false;
+      return 'unavailable';
     }
   }
 
@@ -836,13 +850,7 @@ export class SessionTransport {
     if (!this.signedIn && !sentWithToken) return 'give-up';
 
     if (code !== undefined && SESSION_OVER_CODES.has(code)) {
-      if (
-        sentWithToken &&
-        this.environment.cookieCapable &&
-        (await this.cookieSessionAlive())
-      ) {
-        return 'retry';
-      }
+      if (sentWithToken) return this.recoverRefusedToken();
       this.end();
       return 'signed-out';
     }
@@ -856,8 +864,14 @@ export class SessionTransport {
     if (!sentWithToken) return 'give-up';
     // A token only ever meets servers that may not mark their answers, so
     // for it a persistent 401 is the verdict, unless the cookie took over.
-    if (this.environment.cookieCapable && (await this.cookieSessionAlive())) {
-      return 'retry';
+    return this.recoverRefusedToken();
+  }
+
+  private async recoverRefusedToken(): Promise<Recovery> {
+    if (this.environment.cookieCapable) {
+      const cookie = await this.checkCookieSession();
+      if (cookie === 'active') return 'retry';
+      if (cookie === 'unavailable') return 'give-up';
     }
     this.end();
     return 'signed-out';

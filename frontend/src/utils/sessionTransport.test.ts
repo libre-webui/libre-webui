@@ -255,6 +255,58 @@ test('adoption checks for the installed cookie after an interrupted response', a
   transport.clear();
 });
 
+test('an unavailable cookie check cannot discard a completed exchange', async () => {
+  for (const unavailable of [
+    () => json({}, 503),
+    () => new Response('{', { status: 200 }),
+    () => {
+      throw new TypeError('connection closed');
+    },
+  ]) {
+    const storage = memoryStorage({ [LEGACY_TOKEN_KEY]: 'old-token' });
+    const keys = memoryKeys();
+    const pair = {} as CryptoKeyPair;
+    await keys.save(pair);
+    let ready = false;
+    const { transport } = harness(
+      call => {
+        if (pathOf(call) === '/auth/session/adopt')
+          return refusal('SESSION_ENDED');
+        assert.equal(pathOf(call), '/auth/session');
+        assert.equal('Authorization' in headersOfCall(call), false);
+        if (!ready) return unavailable();
+        return json({
+          success: true,
+          data: { session: description({ bound: true }) },
+        });
+      },
+      { storage, keys }
+    );
+    let ended = 0;
+    transport.onEnded(() => {
+      ended += 1;
+    });
+    assert.equal(await transport.adopt(), 'pending');
+    assert.equal(
+      await transport.recover({
+        code: 'SESSION_ENDED',
+        marked: true,
+        sentWithToken: true,
+        attempt: 0,
+      }),
+      'give-up'
+    );
+    assert.equal(ended, 0);
+    assert.equal(keys.pair, pair);
+    ready = true;
+    assert.equal(await transport.adopt(), 'adopted');
+    assert.equal(transport.holdsToken(), false);
+    assert.equal(transport.session()?.bound, true);
+    assert.equal(keys.pair, pair);
+    transport.clear();
+  }
+});
+
 test('a token the server declares over ends the session', async () => {
   const storage = memoryStorage({ [LEGACY_TOKEN_KEY]: 'old-token' });
   const { transport } = harness(() => refusal('SESSION_ENDED'), { storage });

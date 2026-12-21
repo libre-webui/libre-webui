@@ -72,6 +72,11 @@ const probeSession = async (): Promise<SessionProbe> => {
     const marked = response?.headers.has(SERVER_MARK_HEADER) === true;
     if (response?.status === 401 && marked) {
       const body = response.data as { code?: unknown } | null;
+      // A refused bearer stays in storage only when recovery could not
+      // establish whether a replacement cookie is already valid.
+      if (session.holdsToken() && session.isCookieCapable()) {
+        return { state: 'unknown' };
+      }
       // Recovery already tried renewal. An unavailable renewal service says
       // nothing about whether the session ended; preserve the key and retry.
       if (

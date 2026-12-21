@@ -361,3 +361,57 @@ for (const code of ['CREDENTIAL_EXPIRED', 'CREDENTIAL_STALE']) {
     expect(await bindingKey()).toEqual(originalKey);
   });
 }
+
+test('a retired token and unavailable cookie check recover without another login', async ({
+  page,
+}) => {
+  await mockLibreWebUiApi(page, { systemInfo, authUsers: [alice] });
+  await page.goto('/login');
+  await signIn(page);
+  await expect(page).toHaveURL(url => url.pathname === '/');
+  await page.getByRole('link', { name: 'Calendar' }).click();
+  await expect(page.getByTestId('calendar-month-grid')).toBeVisible();
+
+  // An exchange on the previous page installed the cookie but lost its
+  // response. The bearer is now retired, and a replica is restarting.
+  const { user, description } = await serveCookieSession(page);
+  const headers = { 'x-libre-auth': '1' };
+  const retired = {
+    status: 401,
+    headers,
+    json: { success: false, code: 'SESSION_ENDED' },
+  };
+  let available = false;
+  let refused = 0;
+  let unavailable = 0;
+  await page.route('**/api/auth/session/adopt', route =>
+    route.fulfill(retired)
+  );
+  await page.route('**/api/auth/session', async route => {
+    if (route.request().headers().authorization) {
+      refused += 1;
+      await route.fulfill(retired);
+    } else if (!available) {
+      unavailable += 1;
+      await route.fulfill({ status: 503, json: { success: false } });
+    } else {
+      await route.fulfill({
+        headers,
+        json: { success: true, data: { user, session: description } },
+      });
+    }
+  });
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => unavailable).toBeGreaterThanOrEqual(2);
+  expect(refused).toBeGreaterThan(0);
+  await expect(page).toHaveURL(/\/calendar$/);
+  available = true;
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('auth-token')), {
+      timeout: 10_000,
+    })
+    .toBeNull();
+  await expect(page.getByTestId('calendar-month-grid')).toBeVisible();
+  await expect(page).toHaveURL(/\/calendar$/);
+});
