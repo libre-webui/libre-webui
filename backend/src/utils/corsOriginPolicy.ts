@@ -36,6 +36,33 @@ function isNetworkHostname(hostname: string): boolean {
   );
 }
 
+/** Return only a single canonical origin, with no path or credentials. */
+export function parseCorsOrigin(origin: string) {
+  // An opaque origin can qualify for an explicit read grant only.
+  if (origin === 'null') return { value: 'null', protocol: '', hostname: '' };
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return undefined;
+  }
+  // Node treats extension schemes as opaque; their explicitly configured
+  // browser origins still have a scheme and authority. They never gain the
+  // automatic HTTP(S) network exception below.
+  const serializedOrigin =
+    parsed.origin === 'null'
+      ? `${parsed.protocol}//${parsed.host}`
+      : parsed.origin;
+  // Reject credentials, paths, query/fragment components, multiple origins,
+  // and alternate IP spellings instead of normalizing them into trusted hosts.
+  if (!parsed.host || serializedOrigin !== origin) return undefined;
+  return {
+    value: serializedOrigin,
+    protocol: parsed.protocol,
+    hostname: parsed.hostname,
+  };
+}
+
 /**
  * Build the application's CORS policy without importing its stateful server.
  * Origin headers are serialized origins, not arbitrary URLs or origin lists.
@@ -49,25 +76,8 @@ export function createCorsOriginPolicy({
     // Native clients may omit Origin; an empty or malformed header is different.
     if (origin === undefined) return true;
     if (typeof origin !== 'string') return false;
-    // Opaque origins remain an explicit operator choice, never a LAN exception.
-    if (origin === 'null') return configured.has('*') || configured.has(origin);
-
-    let parsed: URL;
-    try {
-      parsed = new URL(origin);
-    } catch {
-      return false;
-    }
-    // Node treats extension schemes as opaque; their explicitly configured
-    // browser origins still have a scheme and authority. They never gain the
-    // automatic HTTP(S) network exception below.
-    const serializedOrigin =
-      parsed.origin === 'null'
-        ? `${parsed.protocol}//${parsed.host}`
-        : parsed.origin;
-    // Reject credentials, paths, query/fragment components, multiple origins,
-    // and alternate IP spellings instead of normalizing them into trusted hosts.
-    if (!parsed.host || serializedOrigin !== origin) return false;
+    const parsed = parseCorsOrigin(origin);
+    if (!parsed) return false;
     if (configured.has('*') || configured.has(origin)) return true;
     return (
       allowNetworkOrigins &&

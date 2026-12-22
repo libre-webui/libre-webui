@@ -104,24 +104,29 @@ const addressedHosts = (req: Request): string[] => {
   return hosts.map(host => host.trim().toLowerCase()).filter(Boolean);
 };
 
-/** True when `origin` is the origin this very request was addressed to. */
-export const isOwnOrigin = (req: Request, origin: string): boolean => {
-  let parsed: URL;
-  try {
-    parsed = new URL(origin);
-  } catch {
-    return false;
+/** Build the server's own origins independently of the browser's Origin. */
+const ownOrigins = (req: Request): string[] => {
+  // An HTTPS page can reach us through a TLS proxy over HTTP. Once HTTPS
+  // is known, never grant the plain-HTTP page of the same host access.
+  const schemes = isHttpsRequest(req) ? ['https'] : ['https', 'http'];
+  const origins: string[] = [];
+  for (const host of new Set(addressedHosts(req))) {
+    for (const scheme of schemes) {
+      const candidate = `${scheme}://${host}`;
+      // Discard malformed hosts instead of normalizing them into trusted ones.
+      if (serializedOrigin(candidate) === candidate) origins.push(candidate);
+    }
   }
-  if (parsed.origin !== origin) return false;
-  if (!addressedHosts(req).includes(parsed.host.toLowerCase())) return false;
-  // Behind a TLS proxy the server may see plain HTTP for an HTTPS page.
-  if (parsed.protocol === 'https:') return true;
-  // The reverse is never accepted. Once the browser is known to have used
-  // HTTPS, by the socket or by the scheme a proxy announced, a plain-HTTP page
-  // of the same host is another origin: anyone on the network path can write
-  // it, so it must not act with the cookie.
-  return parsed.protocol === 'http:' && !isHttpsRequest(req);
+  return origins;
 };
+
+export const isOwnOrigin = (req: Request, origin: string): boolean =>
+  ownOrigins(req).includes(origin);
+
+/** The exact HTTP(S) origins eligible for credentialed CORS responses. */
+export const credentialedOriginsForRequest = (
+  req: Request
+): readonly string[] => [...trustedOrigins(), ...ownOrigins(req)];
 
 /** Whether `origin` may send and receive cookie credentials. */
 export const isCredentialedOrigin = (req: Request, origin: unknown): boolean =>
