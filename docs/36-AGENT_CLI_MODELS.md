@@ -78,7 +78,10 @@ Each CLI can expose several entries in the Agents group:
   It signs in with `muse login` (a Meta account) or a Meta Model API key from
   `META_API_KEY` or `muse auth set`. Contributor models are billed at a lower
   rate because Meta may train on what you send them.
-- **Pi** runs with the model configured in the CLI itself.
+- **Pi** offers its configured default and the provider/model pairs listed by
+  `pi --offline --no-extensions --list-models`. Discovery uses local credentials
+  and configuration without loading extensions or refreshing the network catalog.
+  Older Pi versions without these flags still offer the configured default.
 - **OpenCode** lists the models of every provider it is authenticated with
   (from `opencode models`), and always requires an explicit choice — its
   CLI-level default can point at a local server that is not reachable from the

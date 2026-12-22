@@ -1384,3 +1384,82 @@ for (const stop of ['abort', 'return', 'throw']) {
     assert.equal(records.length, 1);
   });
 }
+
+test('Chat and Work keep late CLI choices and list Pi provider models offline', async t => {
+  const { findInstalledAgentCli } = await import(serviceUrl);
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-catalog-'));
+  const previousPath = process.env.PATH;
+  t.after(() => {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+    fs.rmSync(binDir, { recursive: true, force: true });
+  });
+  const cli = (name, args, data) =>
+    fs.writeFileSync(
+      path.join(binDir, name),
+      [
+        '#!/bin/sh',
+        `[ "$*" = "${args}" ] || exit 1`,
+        "printf '%s\\n' '" + data + "'",
+        '',
+      ].join('\n'),
+      { mode: 0o755 }
+    );
+  const ids = Array.from({ length: 75 }, (_, i) => 'example/model-' + i);
+  cli(
+    'opencode',
+    'models',
+    [...ids, ids[0], 'other/nested/model:free'].join('\n')
+  );
+  cli(
+    'kiro-cli',
+    'chat --list-models --format json --no-interactive',
+    JSON.stringify({
+      models: ids.map((_, i) => ({
+        model_id: 'model-' + i,
+        model_name: 'Choice ' + i,
+      })),
+    })
+  );
+  cli(
+    'pi',
+    '--offline --no-extensions --list-models',
+    [
+      'provider  model  context  max-out  thinking  images',
+      'example  team/model-v1  128K  16K  yes  no',
+      'other    team/model-v1  1M  32K  no  yes',
+      'other    team/model-v1  1M  32K  no  yes',
+      'No other models were found.',
+    ].join('\n')
+  );
+  process.env.PATH = binDir;
+  const listed = await agentCliService.listAgentModels();
+  for (const [id, expected] of [
+    ['opencode', [...ids, 'other/nested/model:free']],
+    ['kiro', ids.map((_, i) => 'model-' + i)],
+    ['pi', ['example/team/model-v1', 'other/team/model-v1']],
+  ]) {
+    const installed = await findInstalledAgentCli(id);
+    assert.deepEqual(
+      installed.options.map(option => option.id),
+      expected,
+      id
+    );
+    assert.deepEqual(
+      listed.filter(m => m.agentId === id && m.id !== id).map(m => m.id),
+      expected.map(model => id + ':' + model),
+      id
+    );
+  }
+  assert.ok(listed.some(m => m.id === 'pi'));
+});
+
+test('CLI discovery rejects partial output when the process fails', async t => {
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-partial-'));
+  t.after(() => fs.rmSync(binDir, { recursive: true, force: true }));
+  const binary = path.join(binDir, 'opencode');
+  fs.writeFileSync(binary, '#!/bin/sh\necho provider/model\nexit 1\n', {
+    mode: 0o755,
+  });
+  assert.deepEqual(await definition('opencode').discoverModels(binary), []);
+});
