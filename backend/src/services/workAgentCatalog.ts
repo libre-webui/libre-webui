@@ -222,7 +222,7 @@ export const WORK_AGENT_CLIS: Readonly<
     install: {
       kind: 'npm',
       package: '@earendil-works/pi-coding-agent',
-      version: '1.1.0',
+      version: '1.11.0',
     },
     executable: 'pi',
     supportHosts: [],

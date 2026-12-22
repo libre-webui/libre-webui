@@ -183,6 +183,7 @@ test('agent CLIs run non-interactively with their tools approved in the sandbox'
 test('Work agent CLI versions stay pinned', () => {
   assert.equal(WORK_AGENT_CLIS['claude-code'].install.version, '2.1.354');
   assert.equal(WORK_AGENT_CLIS.codex.install.version, '0.179.0');
+  assert.equal(WORK_AGENT_CLIS.pi.install.version, '1.11.0');
 });
 
 test('Work lists and prepares current Claude, Codex, and Muse models', async t => {
@@ -277,6 +278,10 @@ test('Work passes the selected Pi provider and nested model to the CLI', async t
       '#!/bin/sh',
       'echo "provider  model  context  max-out  thinking  images"',
       'echo "example   team/model  128K  16K  yes  no"',
+      'echo "anthropic   claude-opus-5-6  1M  128K  yes  yes"',
+      'echo "anthropic   claude-sonnet-5-6  1M  128K  yes  yes"',
+      'echo "openrouter  anthropic/claude-opus-5.6  1M  128K  yes  yes"',
+      'echo "openrouter  anthropic/claude-sonnet-5.6  1M  128K  yes  yes"',
     ].join('\n'),
     { mode: 0o755 }
   );
@@ -288,23 +293,31 @@ test('Work passes the selected Pi provider and nested model to the CLI', async t
   t.mock.method(workAgentToolchain, 'unavailableReason', () => null);
   t.mock.method(agentHostLogins.pi, 'status', async () => ({ ready: true }));
   const user = 'pi-regression';
-  const selection = 'pi:example/team/model';
+  const choices = [
+    ['example', 'team/model'],
+    ['anthropic', 'claude-opus-5-6'],
+    ['anthropic', 'claude-sonnet-5-6'],
+    ['openrouter', 'anthropic/claude-opus-5.6'],
+    ['openrouter', 'anthropic/claude-sonnet-5.6'],
+  ];
   const { agents } = await listWorkAgents(user);
   assert.deepEqual(
     agents.find(agent => agent.id === 'pi')?.models.map(model => model.id),
-    ['pi', selection]
+    ['pi', ...choices.map(([provider, model]) => `pi:${provider}/${model}`)]
   );
-  const run = await prepareWorkAgentRun(
-    selection,
-    { providerType: 'agent', providerId: 'pi' },
-    user
-  );
-  assert.deepEqual(run.cli.buildArgs(run.model).slice(-4), [
-    '--provider',
-    'example',
-    '--model',
-    'team/model',
-  ]);
+  for (const [provider, model] of choices) {
+    const run = await prepareWorkAgentRun(
+      `pi:${provider}/${model}`,
+      { providerType: 'agent', providerId: 'pi' },
+      user
+    );
+    assert.deepEqual(run.cli.buildArgs(run.model).slice(-4), [
+      '--provider',
+      provider,
+      '--model',
+      model,
+    ]);
+  }
 });
 
 test('Claude Code streams text, tools, and its final result', () => {

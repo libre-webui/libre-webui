@@ -1409,10 +1409,15 @@ test('Chat and Work keep late CLI choices and list Pi provider models offline', 
       { mode: 0o755 }
     );
   const ids = Array.from({ length: 75 }, (_, i) => 'example/model-' + i);
+  const claude = ['anthropic/claude-opus-5-6', 'anthropic/claude-sonnet-5-6'];
+  const router = [
+    'openrouter/anthropic/claude-opus-5.6',
+    'openrouter/anthropic/claude-sonnet-5.6',
+  ];
   cli(
     'opencode',
     'models',
-    [...ids, ids[0], 'other/nested/model:free'].join('\n')
+    [...ids, ids[0], 'other/nested/model:free', ...claude, ...router].join('\n')
   );
   cli(
     'kiro-cli',
@@ -1432,15 +1437,22 @@ test('Chat and Work keep late CLI choices and list Pi provider models offline', 
       'example  team/model-v1  128K  16K  yes  no',
       'other    team/model-v1  1M  32K  no  yes',
       'other    team/model-v1  1M  32K  no  yes',
+      'anthropic   claude-opus-5-6             1M  128K  yes  yes',
+      'anthropic   claude-sonnet-5-6           1M  128K  yes  yes',
+      'openrouter  anthropic/claude-opus-5.6   1M  128K  yes  yes',
+      'openrouter  anthropic/claude-sonnet-5.6 1M  128K  yes  yes',
       'No other models were found.',
     ].join('\n')
   );
   process.env.PATH = binDir;
   const listed = await agentCliService.listAgentModels();
   for (const [id, expected] of [
-    ['opencode', [...ids, 'other/nested/model:free']],
+    ['opencode', [...ids, 'other/nested/model:free', ...claude, ...router]],
     ['kiro', ids.map((_, i) => 'model-' + i)],
-    ['pi', ['example/team/model-v1', 'other/team/model-v1']],
+    [
+      'pi',
+      ['example/team/model-v1', 'other/team/model-v1', ...claude, ...router],
+    ],
   ]) {
     const installed = await findInstalledAgentCli(id);
     assert.deepEqual(

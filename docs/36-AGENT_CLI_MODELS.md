@@ -82,6 +82,9 @@ Each CLI can expose several entries in the Agents group:
 - **Pi** offers its configured default and the provider/model pairs listed by
   `pi --offline --no-extensions --list-models`. Discovery uses local credentials
   and configuration without loading extensions or refreshing the network catalog.
+  For Opus 5.6 and Sonnet 5.6, use Pi 1.11.0 or later on the server. Work
+  pins Pi 1.11.0 in the sandbox. Both pickers use the server's model list,
+  so updating the sandbox alone cannot add models to an older server CLI.
   Older Pi versions without these flags still offer the configured default.
 - **OpenCode** lists the models of every provider it is authenticated with
   (from `opencode models`), and always requires an explicit choice — its
