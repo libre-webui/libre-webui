@@ -198,21 +198,38 @@ export function anthropicMaxOutputTokens(model: string): number | undefined {
   return undefined;
 }
 
+// OpenRouter uses dotted versions. Its catalog lists the same output limit
+// and fixed sampling for these two models on both OpenAI-compatible routes.
+function isOpenRouterClaude56(
+  plugin: Pick<Plugin, 'id'>,
+  model: string | undefined
+): boolean {
+  return (
+    plugin.id === 'openrouter' &&
+    (model === 'anthropic/claude-opus-5.6' ||
+      model === 'anthropic/claude-sonnet-5.6')
+  );
+}
+
 export function resolvePluginChatParameters(
+  plugin: Pick<Plugin, 'id'>,
+  model: string,
   options: GenerationOptions = {},
   pluginVars: PluginVariables = {}
 ): PluginChatParameters {
+  const maxTokens =
+    options.num_predict === -1
+      ? undefined
+      : (options.num_predict ?? (pluginVars.max_tokens as number | undefined));
   return {
     temperature:
       options.temperature ??
       (pluginVars.temperature as number | undefined) ??
       0.7,
     maxTokens:
-      options.num_predict === -1
-        ? undefined
-        : (options.num_predict ??
-          (pluginVars.max_tokens as number | undefined) ??
-          undefined),
+      maxTokens !== undefined && isOpenRouterClaude56(plugin, model)
+        ? Math.min(maxTokens, 128000)
+        : maxTokens,
     topP:
       options.top_p ?? (pluginVars.top_p as number | undefined) ?? undefined,
     frequencyPenalty:
@@ -332,7 +349,11 @@ export function getOpenAICompatibleSamplingParameters(
   // Kimi Code models choose fixed sampling values for their active mode and
   // reject generic application preferences. Moonshot recommends omitting
   // these fields instead of sending explicit fixed values.
-  if (plugin.id === 'kimi-code' || omitsOpenAISampling(plugin, model)) {
+  if (
+    plugin.id === 'kimi-code' ||
+    omitsOpenAISampling(plugin, model) ||
+    isOpenRouterClaude56(plugin, model)
+  ) {
     return {};
   }
 
@@ -989,7 +1010,12 @@ function buildPluginChatRequest(
   apiMode: PluginApiMode,
   providerStateScope: string | undefined
 ): PluginChatPayloadResult {
-  const params = resolvePluginChatParameters(options, pluginVars);
+  const params = resolvePluginChatParameters(
+    plugin,
+    model,
+    options,
+    pluginVars
+  );
   if (streamOverride !== undefined) {
     params.shouldStream = streamOverride;
   }
@@ -1006,8 +1032,11 @@ function buildPluginChatRequest(
     // The ChatGPT-backed codex endpoint rejects sampling parameters and an
     // answer cap outright; OpenAI's reasoning models take the cap only.
     const codexEndpoint = plugin.id === 'codex-oauth';
-    const supportsSampling =
-      !codexEndpoint && !omitsOpenAISampling(plugin, model);
+    const sampling = getOpenAICompatibleSamplingParameters(
+      plugin,
+      params,
+      model
+    );
     return {
       payload: buildOpenAIResponsesPayload(
         model,
@@ -1016,13 +1045,13 @@ function buildPluginChatRequest(
         }),
         {
           accessPrograms: openAIResponseAccess(plugin, model),
-          ...(codexEndpoint ? {} : { max_tokens: params.maxTokens }),
-          ...(supportsSampling
-            ? {
-                temperature: params.temperature,
-                top_p: params.topP,
-              }
-            : {}),
+          ...(codexEndpoint
+            ? {}
+            : {
+                max_tokens: params.maxTokens,
+                temperature: sampling.temperature,
+                top_p: sampling.top_p,
+              }),
           stream: shouldStreamResponses(plugin, model, params.shouldStream),
           stateScope: providerStateScope,
           reasoningEffort: reasoningEffortFor(plugin, model, options.think),

@@ -908,7 +908,12 @@ function buildPluginWorkRequest(
   providerStateScope: string | undefined
 ): { payload: JsonObject; extraHeaders: Record<string, string> } {
   const options = (request.options || {}) as GenerationOptions;
-  const params = resolvePluginChatParameters(options, variables);
+  const params = resolvePluginChatParameters(
+    plugin,
+    request.model,
+    options,
+    variables
+  );
   if (pluginChatProtocol(plugin, request.model) === 'anthropic') {
     return {
       payload: buildAnthropicWorkPayload(
@@ -1347,23 +1352,22 @@ function buildAnthropicWorkPayload(
   // An unset level keeps Work's own output ceiling. A chosen one sizes the
   // request as Chat does, with Work's answer room on top of the budget so a
   // large tool call is not squeezed out by thinking.
-  const thinking =
-    normalizeThinkingPreference(think) === undefined
-      ? undefined
-      : resolveAnthropicThinking(
-          model,
-          think,
-          maxTokens ?? workCeilingForThinking(think, undefined),
-          WORK_DEFAULT_MAX_TOKENS
-        );
+  const thinking = resolveAnthropicThinking(
+    model,
+    think,
+    maxTokens ??
+      (normalizeThinkingPreference(think) === undefined
+        ? WORK_DEFAULT_MAX_TOKENS
+        : workCeilingForThinking(think, undefined)),
+    WORK_DEFAULT_MAX_TOKENS
+  );
   return {
     model,
     system: system || undefined,
     messages: providerMessages,
     tools: toAnthropicTools(tools),
-    ...(thinking
-      ? { max_tokens: thinking.maxTokens, ...thinking.fields }
-      : { max_tokens: maxTokens ?? WORK_DEFAULT_MAX_TOKENS }),
+    max_tokens: thinking.maxTokens,
+    ...thinking.fields,
     stream,
   };
 }

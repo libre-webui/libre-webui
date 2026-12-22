@@ -115,15 +115,20 @@ on a second Chat Completions route; Libre WebUI tries that route when Bedrock
 says a model lives there and remembers it. Chat, Work, and the Strands engine
 can all use these models, and usage appears under the provider in analytics.
 
-In commercial Regions, AWS serves Claude Haiku 5.5 and Claude Sonnet 5.5 only
-on `bedrock-runtime`, through cross-Region inference profiles, so Mantle's model
-list never includes them. The catalog adds
-`global.anthropic.claude-haiku-5-5` and `global.anthropic.claude-sonnet-5-5`,
-and any Claude inference profile ID (`global.`, `us.`, `eu.`, `au.`, or `jp.`)
-is sent with the same API key to the selected Region's
-`bedrock-runtime.<region>.amazonaws.com/anthropic/v1/messages`. The key still
-only goes to that Region's two Bedrock hosts. Your account still needs access
-to the model in Amazon Bedrock.
+Bedrock serves [Claude Opus 5.6](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-6.html)
+and [Claude Sonnet 5.6](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5-6.html)
+through cross-Region inference profiles. In Chat and Work, check the profile
+badge before sending a prompt. **GLOBAL** allows worldwide routing. **US**
+keeps inference in the United States and is available for both models from
+`us-east-1`, `us-east-2` and `us-west-2`. **IN** keeps inference in India and
+is available for Sonnet 5.6 from `ap-south-1`. Selecting a geographic profile
+never falls back to a global profile.
+
+The catalog keeps runtime profiles that Mantle omits, including
+`global.anthropic.claude-haiku-5-5` and `global.anthropic.claude-sonnet-5-5`.
+Profiles use the same API key at the selected Region's
+`bedrock-runtime.<region>.amazonaws.com/anthropic/v1/messages`. Your Bedrock
+account must allow the model and the profile's destination Regions.
 
 ## Modal
 

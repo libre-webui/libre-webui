@@ -159,6 +159,18 @@ export function modelNameParts(
   const prettify = options.prettify ?? segments.length > 1;
   if (!prettify || segments.length === 0) return { name: trimmed };
 
+  // Keep the inference scope visible when several Bedrock profiles share a name.
+  const profile = /^(global|us|in|eu|au|jp)\.anthropic\.(claude-[\w.-]+)$/.exec(
+    trimmed
+  );
+  if (profile) {
+    return {
+      name: formatModelName(profile[2]),
+      vendor: formatVendor('anthropic'),
+      tag: profile[1].toUpperCase(),
+    };
+  }
+
   let base = segments[segments.length - 1];
   let tag: string | undefined;
   const colon = base.lastIndexOf(':');

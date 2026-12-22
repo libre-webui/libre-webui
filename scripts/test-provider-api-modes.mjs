@@ -3023,6 +3023,154 @@ test('Chat and Work send provider-specific model IDs and tools from the updated 
   }
 });
 
+test('Claude 5.6 keeps provider IDs, tools and output limits with thinking unset or off', () => {
+  const messages = [{ role: 'user', content: 'Read the note' }];
+  const tool = {
+    name: 'read_note',
+    description: 'Read a note',
+    parameters: { type: 'object', properties: {} },
+  };
+  const variables = {
+    temperature: 0.6,
+    top_p: 0.8,
+    presence_penalty: 1,
+    frequency_penalty: 1,
+  };
+  for (const family of ['opus', 'sonnet']) {
+    const id = 'claude-' + family + '-5-6';
+    const profiles =
+      family === 'opus' ? ['global', 'us'] : ['global', 'us', 'in'];
+    for (const [provider, model] of [
+      ['anthropic', id],
+      ['openrouter', 'anthropic/claude-' + family + '-5.6'],
+      ...profiles.map(scope => ['bedrock', scope + '.anthropic.' + id]),
+    ]) {
+      const plugin = JSON.parse(
+        fs.readFileSync(
+          path.join(repoRoot, 'plugins', provider + '.json'),
+          'utf8'
+        )
+      );
+      assert.ok(plugin.model_map.includes(model), model);
+      for (const think of [undefined, false, 'high']) {
+        const options = { think, num_predict: think === false ? 2048 : 200000 };
+        for (const { payload } of [
+          chatAdapter.buildPluginChatPayload(
+            plugin,
+            model,
+            messages,
+            { ...options, tools: [tool] },
+            variables,
+            true
+          ),
+          workProvider.buildPluginWorkPayload(
+            plugin,
+            {
+              model,
+              messages,
+              options,
+              stream: true,
+              tools: [{ type: 'function', function: tool }],
+            },
+            variables
+          ),
+        ]) {
+          assert.equal(payload.model, model);
+          assert.equal(payload.stream, true);
+          assert.equal(
+            payload.max_tokens,
+            think === false ? 2048 : 128000,
+            model
+          );
+          assert.equal(payload.tools.length, 1);
+          for (const key of [
+            'temperature',
+            'top_p',
+            'presence_penalty',
+            'frequency_penalty',
+          ]) {
+            assert.equal(payload[key], undefined, model + ' ' + key);
+          }
+          if (provider === 'openrouter') {
+            assert.equal(payload.reasoning_effort, think || undefined);
+            assert.equal(payload.tools[0].function.name, tool.name);
+          } else {
+            assert.deepEqual(
+              payload.thinking,
+              think ? { type: 'adaptive' } : undefined
+            );
+            assert.equal(payload.output_config?.effort, think || undefined);
+            assert.equal(payload.tools[0].name, tool.name);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('OpenRouter Responses respects Claude 5.6 limits without changing other models', () => {
+  const plugin = {
+    id: 'openrouter',
+    endpoint: 'https://openrouter.ai/api/v1/responses',
+  };
+  const messages = [{ role: 'user', content: 'Hello' }];
+  const variables = { temperature: 0.6, top_p: 0.8, max_tokens: 200000 };
+  for (const model of [
+    'anthropic/claude-opus-5.6',
+    'anthropic/claude-sonnet-5.6',
+    'other/model',
+  ]) {
+    const claude = model.startsWith('anthropic/');
+    for (const { payload } of [
+      chatAdapter.buildPluginChatPayload(
+        plugin,
+        model,
+        messages,
+        {},
+        variables,
+        true,
+        'responses'
+      ),
+      workProvider.buildPluginWorkPayload(
+        plugin,
+        { model, messages, stream: true },
+        variables,
+        'responses'
+      ),
+    ]) {
+      assert.equal(payload.model, model);
+      assert.equal(payload.temperature, claude ? undefined : 0.6);
+      assert.equal(payload.top_p, claude ? undefined : 0.8);
+      assert.equal(payload.max_output_tokens, claude ? 128000 : 200000);
+    }
+  }
+});
+
+test('Bedrock filters fallback and stored Claude 5.6 profiles by account Region', async () => {
+  const service = new pluginServiceModule.PluginService();
+  const us = ['us.anthropic.claude-opus-5-6', 'us.anthropic.claude-sonnet-5-6'];
+  const india = ['in.anthropic.claude-sonnet-5-6'];
+  const global = [
+    'global.anthropic.claude-opus-5-6',
+    'global.anthropic.claude-sonnet-5-6',
+  ];
+  service.getPluginVariables = async (_, userId) => ({ region: userId });
+  const profiles = async region =>
+    (await service.getPlugin('bedrock', region)).model_map.filter(id =>
+      id.endsWith('-5-6')
+    );
+  assert.deepEqual(await profiles('us-east-1'), [...global, ...us]);
+  assert.deepEqual(await profiles('ap-south-1'), [...global, ...india]);
+  assert.deepEqual(await profiles('eu-central-1'), global);
+
+  // A stale list includes out-of-region profiles and excludes global Opus.
+  // Filtering it cannot grant an excluded model or change another account.
+  service.getDiscoveredModels = async () => [global[1], ...us, ...india];
+  assert.deepEqual(await profiles('ap-south-1'), [global[1], ...india]);
+  assert.deepEqual(await profiles('us-west-2'), [global[1], ...us]);
+  assert.deepEqual(await profiles('eu-west-1'), [global[1]]);
+});
+
 test('Mistral and Kimi use only supported effort levels', () => {
   for (const model of [
     'mistral-small-2603',

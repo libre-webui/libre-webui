@@ -48,10 +48,20 @@ Libre WebUI includes provider definitions for common services:
 - ComfyUI
 - ElevenLabs
 
-Chat and Work use provider-specific model IDs. For example, Claude Fable 5.2
-uses `claude-fable-5-2` on Anthropic, `global.anthropic.claude-fable-5-2` on
-Amazon Bedrock and `anthropic/claude-fable-5.2` on OpenRouter. Mistral Large 4
-uses `mistral-large-4` on Mistral and `mistralai/mistral-large-4-0` on
+Chat, Work and Strands keep the selected provider's exact model ID.
+
+| Model             | Anthropic           | Amazon Bedrock (global)              | OpenRouter                    |
+| ----------------- | ------------------- | ------------------------------------ | ----------------------------- |
+| Claude Opus 5.6   | `claude-opus-5-6`   | `global.anthropic.claude-opus-5-6`   | `anthropic/claude-opus-5.6`   |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | `global.anthropic.claude-sonnet-5-6` | `anthropic/claude-sonnet-5.6` |
+| Claude Fable 5.2  | `claude-fable-5-2`  | `global.anthropic.claude-fable-5-2`  | `anthropic/claude-fable-5.2`  |
+
+Opus 5.6 and Sonnet 5.6 use adaptive thinking even when thinking is off in
+the app. Their output limit is 128,000 tokens, including thinking. Bedrock
+also offers [geographic profiles](./PROVIDER_CONNECTIONS#amazon-bedrock).
+
+Mistral Large 4 uses `mistral-large-4` on Mistral and
+`mistralai/mistral-large-4-0` on
 OpenRouter. Bedrock sends Claude inference profiles to the regional runtime
 Messages endpoint. Refreshing Mantle retains those runtime profiles unless
 the listing marks them unavailable. Bedrock's hosted GPT and Daybreak models

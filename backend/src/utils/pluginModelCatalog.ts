@@ -310,7 +310,7 @@ export function readModelContextMap(
 
 // Bump when discovery changes which models or metadata the same provider
 // response yields. Older catalogs remain usable until one refresh succeeds.
-const DISCOVERED_CATALOG_VERSION = 3;
+const DISCOVERED_CATALOG_VERSION = 4;
 
 export interface DiscoveredPluginCatalog {
   models: string[];

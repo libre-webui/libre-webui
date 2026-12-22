@@ -226,6 +226,9 @@ test('Claude inference profiles go to the same Region bedrock-runtime Messages r
     'global.anthropic.claude-sonnet-5-5',
     'global.anthropic.claude-opus-5-6',
     'global.anthropic.claude-sonnet-5-6',
+    'us.anthropic.claude-opus-5-6',
+    'us.anthropic.claude-sonnet-5-6',
+    'in.anthropic.claude-sonnet-5-6',
     'global.anthropic.claude-mythos-5-1',
     'global.anthropic.claude-mythos-5-2',
     'global.anthropic.claude-fable-5',
@@ -241,6 +244,54 @@ test('Claude inference profiles go to the same Region bedrock-runtime Messages r
       plugin.model_map.includes(model),
       `${model} ships in the manifest`
     );
+  }
+});
+
+test('Claude 5.6 profiles follow the selected Bedrock source Region', async () => {
+  const global = [
+    'global.anthropic.claude-opus-5-6',
+    'global.anthropic.claude-sonnet-5-6',
+  ];
+  const us = ['us.anthropic.claude-opus-5-6', 'us.anthropic.claude-sonnet-5-6'];
+  const india = ['in.anthropic.claude-sonnet-5-6'];
+  const all = [...global, ...us, ...india];
+  for (const id of all) assert.ok(plugin.model_map.includes(id), id);
+  for (const region of bedrock.BEDROCK_MANTLE_REGIONS) {
+    const geo = ['us-east-1', 'us-east-2', 'us-west-2'].includes(region)
+      ? us
+      : region === 'ap-south-1'
+        ? india
+        : [];
+    const endpoint = mantle(region);
+    const expected = [...global, ...geo];
+    for (const catalog of [
+      plugin.model_map,
+      bedrock.BEDROCK_RUNTIME_CLAUDE_MODELS,
+    ]) {
+      const offered = bedrock.bedrockModelsForEndpoint(endpoint, catalog);
+      assert.deepEqual(
+        offered.filter(id => all.includes(id)),
+        expected,
+        region
+      );
+    }
+    for (const model of expected) {
+      const urls = [];
+      await bedrock.fetchPluginChat(
+        plugin,
+        endpoint,
+        model,
+        { method: 'POST', body: JSON.stringify({ model }) },
+        async (url, init) => {
+          urls.push(url);
+          assert.equal(JSON.parse(init.body).model, model);
+          return new Response('{}', { status: 200 });
+        }
+      );
+      assert.deepEqual(urls, [
+        `https://bedrock-runtime.${region}.amazonaws.com/anthropic/v1/messages`,
+      ]);
+    }
   }
 });
 

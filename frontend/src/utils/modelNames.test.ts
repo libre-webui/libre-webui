@@ -103,6 +103,29 @@ test('provider ids read cleanly when asked', () => {
   assert.equal(formatModelName('model-gguf'), 'Model');
 });
 
+test('Claude 5.6 labels keep Bedrock routing profiles distinct', () => {
+  for (const [family, label] of [
+    ['opus', 'Opus'],
+    ['sonnet', 'Sonnet'],
+  ]) {
+    const id = `claude-${family}-5-6`;
+    const name = `Claude ${label} 5.6`;
+    assert.equal(modelNameParts(id, { prettify: true }).name, name);
+    assert.equal(modelNameParts(`anthropic/claude-${family}-5.6`).name, name);
+    for (const scope of family === 'opus'
+      ? ['global', 'us']
+      : ['global', 'us', 'in']) {
+      const profile = `${scope}.anthropic.${id}`;
+      assert.deepEqual(modelNameParts(profile, { prettify: true }), {
+        name,
+        vendor: 'Anthropic',
+        tag: scope.toUpperCase(),
+      });
+      assert.equal(modelNameParts(profile).name, profile);
+    }
+  }
+});
+
 test('context and size read in short units', () => {
   assert.equal(formatContextLength(200000), '200K');
   assert.equal(formatContextLength(131072), '128K');

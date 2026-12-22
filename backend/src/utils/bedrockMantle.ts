@@ -53,13 +53,21 @@ export const BEDROCK_MANTLE_REGIONS: readonly string[] = [
 
 const MANTLE_HOST = /^bedrock-mantle\.([a-z0-9-]+)\.api\.aws$/;
 const ANTHROPIC_MODEL = /^(?:[a-z]{2,6}\.)?anthropic\./;
-// A cross-Region inference profile ID: `global.`, `us.`, `eu.`, `au.`, `jp.`.
+// A cross-Region inference profile ID, such as `global.`, `us.` or `in.`.
 const ANTHROPIC_INFERENCE_PROFILE = /^[a-z]{2,6}\.anthropic\./;
 const ROUTE_MISMATCH = /(?:isn't|is not|not) supported on this route/i;
 const ROUTE_CACHE_LIMIT = 512;
 
+// Only source Regions available through the bundled Mantle Region selector.
+const US_PROFILE_REGIONS = ['us-east-1', 'us-east-2', 'us-west-2'];
+const GEO_CLAUDE_REGIONS = new Map([
+  ['us.anthropic.claude-opus-5-6', US_PROFILE_REGIONS],
+  ['us.anthropic.claude-sonnet-5-6', US_PROFILE_REGIONS],
+  ['in.anthropic.claude-sonnet-5-6', ['ap-south-1']],
+]);
+
 /**
- * Global Claude inference profiles served through bedrock-runtime Messages.
+ * Claude inference profiles served through bedrock-runtime Messages.
  * Mantle may list the base model but omits runtime profiles. The two use
  * different endpoints and IDs, so keep both choices after a refresh.
  */
@@ -70,6 +78,7 @@ export const BEDROCK_RUNTIME_CLAUDE_MODELS: readonly string[] = [
   'global.anthropic.claude-sonnet-5-5',
   'global.anthropic.claude-opus-5-6',
   'global.anthropic.claude-sonnet-5-6',
+  ...GEO_CLAUDE_REGIONS.keys(),
   'global.anthropic.claude-mythos-5-1',
   'global.anthropic.claude-mythos-5-2',
   'global.anthropic.claude-fable-5',
@@ -129,6 +138,18 @@ function mantleOrigin(endpoint: string): URL | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** A geographic profile must never silently turn into global routing. */
+export function bedrockModelsForEndpoint(
+  endpoint: string,
+  models: readonly string[]
+): string[] {
+  const region = MANTLE_HOST.exec(mantleOrigin(endpoint)?.hostname ?? '')?.[1];
+  return models.filter(model => {
+    const sources = GEO_CLAUDE_REGIONS.get(model);
+    return !sources || (region !== undefined && sources.includes(region));
+  });
 }
 
 /**

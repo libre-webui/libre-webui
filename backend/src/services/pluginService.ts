@@ -17,6 +17,7 @@
 
 import {
   BEDROCK_RUNTIME_CLAUDE_MODELS,
+  bedrockModelsForEndpoint,
   fetchPluginChat,
   isBedrockPlugin,
   pluginChatProtocol,
@@ -1019,15 +1020,25 @@ export class PluginService {
     userId?: string
   ): Promise<Plugin> {
     const plugin = await this.withStoredCatalog(definition, userId);
-    if (plugin.id !== 'openai' || !this.usesTrustedBundledRouting(plugin)) {
+    if (
+      (plugin.id !== 'openai' && !isBedrockPlugin(plugin)) ||
+      !this.usesTrustedBundledRouting(plugin)
+    ) {
       return plugin;
     }
-    // The public /models endpoint covers both APIs. Filter the effective list
-    // even when a stale custom endpoint has been ignored for a non-admin.
     const { apiMode, endpoint } = resolvePluginApiConfig(
       plugin,
       await this.getPluginVariables(plugin, userId)
     );
+    if (isBedrockPlugin(plugin)) {
+      // Apply the same source Region to the fallback and any cached catalog.
+      return {
+        ...plugin,
+        model_map: bedrockModelsForEndpoint(endpoint, plugin.model_map),
+      };
+    }
+    // The public /models endpoint covers both APIs. Filter the effective list
+    // even when a stale custom endpoint has been ignored for a non-admin.
     if (new URL(endpoint).origin !== 'https://api.openai.com') return plugin;
     return {
       ...plugin,
@@ -2017,7 +2028,10 @@ export class PluginService {
           // Respect explicit unavailable entries as well as avoiding duplicates.
           const reported = new Set(listing.map(entry => entry?.id));
           models.push(
-            ...BEDROCK_RUNTIME_CLAUDE_MODELS.filter(id => !reported.has(id))
+            ...bedrockModelsForEndpoint(
+              effectiveEndpoint,
+              BEDROCK_RUNTIME_CLAUDE_MODELS
+            ).filter(id => !reported.has(id))
           );
         }
         // Providers that publish a context window are worth remembering: it is
