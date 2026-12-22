@@ -202,6 +202,12 @@ OpenAI-compatible completion plugins can use either `chat_completions` or
 `responses` request semantics. The bundled OpenAI plugin exposes this choice in
 **Settings → Plugins**.
 
+For the OpenAI API, choose **Responses** to use GPT-5.2 Pro, GPT-5.4 Pro,
+GPT-5.5 Pro or GPT-5.3 Codex. GPT-5.5 Pro returns a complete response at
+once. The GPT Audio models use **Chat Completions**. The selected mode filters
+both the bundled list and models returned by OpenAI. Custom gateways keep
+their own listings.
+
 Connection settings are resolved in this order:
 
 1. A full `endpoint` override, when configured.

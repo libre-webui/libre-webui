@@ -235,6 +235,36 @@ export function applyPluginDefinitionPolicy(plugin: Plugin): Plugin {
     : { ...plugin, variables };
 }
 
+const OPENAI_PRO_MODEL = /^gpt-5\.[245]-pro(?:-\d{4}-\d{2}-\d{2})?$/;
+
+const OPENAI_CODEX_53_MODEL = /^gpt-5\.3-codex(?:-\d{4}-\d{2}-\d{2})?$/;
+
+export function openAIModelSupportsMode(
+  model: string,
+  mode: PluginApiMode
+): boolean {
+  if (OPENAI_PRO_MODEL.test(model) || OPENAI_CODEX_53_MODEL.test(model)) {
+    return mode === 'responses';
+  }
+  if (/^gpt-audio(?:[.-]|$)/.test(model)) return mode === 'chat_completions';
+  return true;
+}
+
+/** Codex OAuth requires SSE. GPT-5.5 Pro returns one Responses document. */
+export function shouldStreamResponses(
+  plugin: Pick<Plugin, 'id'>,
+  model: string,
+  requested: boolean
+): boolean {
+  if (plugin.id === 'codex-oauth') return true;
+  if (
+    plugin.id === 'openai' &&
+    /^gpt-5\.5-pro(?:-\d{4}-\d{2}-\d{2})?$/.test(model)
+  )
+    return false;
+  return requested;
+}
+
 /**
  * OpenAI's reasoning models, GPT-5 onward and the o-series, take no sampling
  * parameters. The GPT-6.2 guide says to leave temperature and top_p out of
@@ -652,8 +682,17 @@ export function reasoningEffortFor(
   model: string,
   think: unknown
 ): string | undefined {
-  // K3.1 has no medium or off mode. Leave its default intact for both.
   const level = thinkingEffort(think);
+  if (plugin.id === 'openai') {
+    if (OPENAI_PRO_MODEL.test(model) && level === 'low') return 'medium';
+    if (
+      level === 'xhigh' &&
+      (OPENAI_PRO_MODEL.test(model) || OPENAI_CODEX_53_MODEL.test(model))
+    ) {
+      return 'xhigh';
+    }
+  }
+  // K3.1 has no medium or off mode. Leave its default intact for both.
   if (
     (plugin.id === 'kimi-code' && /^k3(?:\.|$|-)/.test(model)) ||
     (plugin.id === 'mistral' && model.startsWith('zai-glm-5-3'))
@@ -959,8 +998,7 @@ function buildPluginChatRequest(
                 top_p: params.topP,
               }
             : {}),
-          // The codex endpoint rejects non-streaming requests outright.
-          stream: codexEndpoint ? true : params.shouldStream,
+          stream: shouldStreamResponses(plugin, model, params.shouldStream),
           stateScope: providerStateScope,
           reasoningEffort: reasoningEffortFor(plugin, model, options.think),
           ...(options.tools?.length

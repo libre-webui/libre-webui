@@ -74,6 +74,7 @@ import {
   applyPluginDefinitionPolicy,
   buildPluginChatPayload,
   convertProviderResponse,
+  openAIModelSupportsMode,
 } from '../utils/pluginChatAdapter.js';
 import {
   inferReasoningFromModelId,
@@ -971,6 +972,29 @@ export class PluginService {
   }
 
   private async applyDiscoveredModels(
+    definition: Plugin,
+    userId?: string
+  ): Promise<Plugin> {
+    const plugin = await this.withStoredCatalog(definition, userId);
+    if (plugin.id !== 'openai' || !this.usesTrustedBundledRouting(plugin)) {
+      return plugin;
+    }
+    // The public /models endpoint covers both APIs. Filter the effective list
+    // even when a stale custom endpoint has been ignored for a non-admin.
+    const { apiMode, endpoint } = resolvePluginApiConfig(
+      plugin,
+      await this.getPluginVariables(plugin, userId)
+    );
+    if (new URL(endpoint).origin !== 'https://api.openai.com') return plugin;
+    return {
+      ...plugin,
+      model_map: plugin.model_map.filter(model =>
+        openAIModelSupportsMode(model, apiMode)
+      ),
+    };
+  }
+
+  private async withStoredCatalog(
     plugin: Plugin,
     userId?: string
   ): Promise<Plugin> {

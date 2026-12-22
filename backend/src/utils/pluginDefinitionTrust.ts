@@ -55,7 +55,7 @@ export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
   modal: '1393d2461ea7cfb5ad3ce7227ea10381052fff79a896b37647ca9ed00bc01096',
   'openai-tts':
     'ebc3677f4f0ef2ec1628408d59a9e273059cc50d2f9d462e7a3b7f0c4eefe843',
-  openai: '82876e7a12c89e394200fb379dad547f99aa56c705a10833a198441a4bcdd347',
+  openai: 'b37e2090cb8da90bb5f522a8f731b76975b6e2bdcf89bf24bb6a590dc9a406a8',
   openrouter:
     '9b6e5397b550a12f1bb06ea47cd1fa65d41d480a9d657fd5677b7f3aacd199c1',
   'qwen-tts':

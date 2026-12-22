@@ -36,7 +36,11 @@
     "gpt-4o-mini",
     "gpt-audio-1.5",
     "gpt-audio",
-    "gpt-audio-mini"
+    "gpt-audio-mini",
+    "gpt-5.2-pro",
+    "gpt-5.4-pro",
+    "gpt-5.5-pro",
+    "gpt-5.3-codex"
   ],
   "capabilities": {
     "stt": {

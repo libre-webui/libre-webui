@@ -3047,3 +3047,78 @@ test('Mistral and Kimi use only supported effort levels', () => {
     'xhigh'
   );
 });
+
+test('OpenAI fallback and account discovery respect the selected API in Chat and Work', async () => {
+  const service = new pluginServiceModule.PluginService();
+  const user = 'openai-mode-catalog';
+  const responseModels = [
+    'gpt-5.2-pro',
+    'gpt-5.4-pro',
+    'gpt-5.5-pro',
+    'gpt-5.3-codex',
+  ];
+  let api_mode = 'chat_completions';
+  service.getPluginVariables = async () => ({ api_mode });
+  const chat = await service.getPlugin('openai', user);
+  assert.ok(chat.model_map.includes('gpt-audio-1.5'));
+  for (const model of responseModels)
+    assert.ok(!chat.model_map.includes(model), model);
+  api_mode = 'responses';
+  const responses = await service.getPlugin('openai', user);
+  assert.ok(!responses.model_map.includes('gpt-audio-1.5'));
+  const messages = [{ role: 'user', content: 'Hello' }];
+  for (const model of responseModels) {
+    assert.ok(responses.model_map.includes(model), model);
+    for (const payload of [
+      chatAdapter.buildPluginChatPayload(
+        responses,
+        model,
+        messages,
+        { think: 'xhigh' },
+        {},
+        true,
+        api_mode
+      ).payload,
+      workProvider.buildPluginWorkPayload(
+        responses,
+        { model, messages, options: { think: 'xhigh' }, stream: true },
+        {},
+        api_mode
+      ).payload,
+    ]) {
+      assert.equal(payload.model, model);
+      assert.ok(Array.isArray(payload.input));
+      assert.equal(payload.reasoning.effort, 'xhigh');
+      assert.equal(payload.stream, model !== 'gpt-5.5-pro');
+      assert.equal(payload.temperature, undefined);
+    }
+    if (model.endsWith('-pro'))
+      assert.equal(
+        chatAdapter.reasoningEffortFor(responses, model, 'low'),
+        'medium'
+      );
+  }
+  service.getDiscoveredModels = async () => [
+    'gpt-5.4-pro',
+    'gpt-audio',
+    'gpt-6.3-astra',
+  ];
+  assert.deepEqual((await service.getPlugin('openai', user)).model_map, [
+    'gpt-5.4-pro',
+    'gpt-6.3-astra',
+  ]);
+  api_mode = 'chat_completions';
+  assert.deepEqual((await service.getPlugin('openai', user)).model_map, [
+    'gpt-audio',
+    'gpt-6.3-astra',
+  ]);
+  service.getPluginVariables = async () => ({
+    api_mode,
+    base_url: 'https://gateway.example/v1',
+  });
+  assert.deepEqual((await service.getPlugin('openai', user)).model_map, [
+    'gpt-5.4-pro',
+    'gpt-audio',
+    'gpt-6.3-astra',
+  ]);
+});

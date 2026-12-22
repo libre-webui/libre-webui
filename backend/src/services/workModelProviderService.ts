@@ -42,6 +42,7 @@ import {
   reasoningEffortFor,
   resolveAnthropicThinking,
   resolvePluginChatParameters,
+  shouldStreamResponses,
   type PluginVariables,
 } from '../utils/pluginChatAdapter.js';
 import {
@@ -958,8 +959,11 @@ function buildPluginWorkRequest(
               max_output_tokens: params.maxTokens,
             }
           : {}),
-        // The codex endpoint rejects non-streaming requests outright.
-        stream: supportsSampling ? Boolean(request.stream) : true,
+        stream: shouldStreamResponses(
+          plugin,
+          request.model,
+          Boolean(request.stream)
+        ),
         ...(reasoningEffort
           ? { reasoning: { effort: reasoningEffort, summary: 'auto' } }
           : {}),
