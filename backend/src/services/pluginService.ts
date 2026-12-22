@@ -286,6 +286,46 @@ export interface PluginModelDiscoveryResult {
   reason?: string;
 }
 
+// Mistral documents a bare list and also returns OpenAI-style data pages.
+// A real row takes precedence over an alias, including an archived row.
+function readMistralModels(body: { data?: unknown } | null) {
+  const rows = Array.isArray(body) ? body : body?.data;
+  if (!Array.isArray(rows)) return [];
+  const reserved = new Set(rows.map(row => row?.id));
+  const models: Record<string, unknown>[] = [];
+  for (const row of rows) {
+    if (
+      typeof row?.id !== 'string' ||
+      row.archived === true ||
+      row.status === 'unavailable'
+    )
+      continue;
+    try {
+      validatePluginModel(row.id);
+    } catch {
+      continue;
+    }
+    // The document picker also reads embedding IDs from the primary list.
+    if (row.capabilities?.completion_chat === false) {
+      if (row.id.includes('embed')) models.push(row);
+      continue;
+    }
+    models.push(row);
+    if (!Array.isArray(row.aliases)) continue;
+    for (const alias of row.aliases) {
+      if (typeof alias !== 'string' || reserved.has(alias)) continue;
+      try {
+        validatePluginModel(alias);
+      } catch {
+        continue;
+      }
+      reserved.add(alias);
+      models.push({ ...row, id: alias });
+    }
+  }
+  return models;
+}
+
 function describeModelDiscoveryFailure(error: unknown): string {
   if (isProviderHttpError(error)) {
     return `The provider responded with HTTP ${error.response.status}`;
@@ -1964,7 +2004,9 @@ export class PluginService {
           ? await listGeminiModels(modelsEndpoint, fetchPage)
           : plugin.id === 'anthropic'
             ? await listAnthropicModels(modelsEndpoint, fetchPage)
-            : (await fetchPage(modelsEndpoint))?.data;
+            : plugin.id === 'mistral'
+              ? readMistralModels(await fetchPage(modelsEndpoint))
+              : (await fetchPage(modelsEndpoint))?.data;
       if (listing && Array.isArray(listing)) {
         const entries = listing.filter(entry =>
           isCallableListedModel(pluginId, entry)

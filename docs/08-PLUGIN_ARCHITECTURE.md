@@ -411,10 +411,11 @@ definition.
 
 Discovery expects an OpenAI-compatible response containing model IDs in a
 `data` array. Anthropic discovery follows the list's `after_id` cursor and
-keeps the previous catalog if a later page fails. Activation waits for that
-attempt before returning, so the first
-plugin-list refresh can include the discovered catalog. Successful results are
-stored per user and overlaid on that user's plugin view; Libre WebUI does not
+keeps the previous catalog if a later page fails. Mistral accepts both
+bare and wrapped lists. It includes aliases alongside their model IDs and
+omits archived choices. Activation waits for discovery before returning, so
+the first plugin-list refresh can include the discovered catalog. Libre WebUI
+stores results per user and overlays them on that user's plugin view. It does not
 rewrite the shared plugin JSON or expose one user's discovered model IDs to
 another account. If the provider has no compatible model-list endpoint, cannot
 be reached, or returns another response shape, an ordinary activation keeps

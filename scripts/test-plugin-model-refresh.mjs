@@ -866,3 +866,65 @@ test('Anthropic discovery follows model cursors and never stores a partial page'
     await provider.close();
   }
 });
+
+test('Mistral discovery keeps callable aliases, metadata and fine-tunes in both listing formats', async () => {
+  const app = express();
+  let envelope = false;
+  app.get('/v1/models', (_req, res) => {
+    const rows = [
+      {
+        id: 'mistral-large-4-0',
+        aliases: [
+          'mistral-large-4',
+          'mistral-large-latest',
+          'mistral-large-4',
+          null,
+          '',
+        ],
+        capabilities: { completion_chat: true },
+        max_context_length: 262144,
+      },
+      {
+        id: 'ft:custom',
+        archived: false,
+        capabilities: { completion_chat: true },
+      },
+      { id: 'retired', archived: true, aliases: ['old'] },
+      { id: '../invalid', aliases: ['invalid-parent'] },
+      {
+        id: 'ocr',
+        capabilities: { completion_chat: false },
+        aliases: ['ocr-latest'],
+      },
+      { id: 'blocked', status: 'unavailable', aliases: ['blocked-latest'] },
+      { id: 'custom', aliases: ['same', '../not-a-model'] },
+      { id: 'same', max_context_length: 8192 },
+    ];
+    res.json(envelope ? { data: [...rows, { id: 'envelope-only' }] } : rows);
+  });
+  const provider = await listen(app);
+  const service = new PluginService();
+  const admin = upsertTestUser('model-refresh-mistral-admin', 'admin');
+  await installProvider(service, 'mistral', provider.baseUrl, admin.id);
+  try {
+    for (const mode of [false, true]) {
+      envelope = mode;
+      const ids = await service.discoverModels('mistral', admin.id);
+      assert.deepEqual(ids, [
+        'mistral-large-4-0',
+        'mistral-large-4',
+        'mistral-large-latest',
+        'ft:custom',
+        'custom',
+        'same',
+        ...(mode ? ['envelope-only'] : []),
+      ]);
+      const plugin = await service.getPlugin('mistral', admin.id);
+      assert.equal(plugin.model_context['mistral-large-latest'], 262144);
+      assert.equal(plugin.model_context.same, 8192);
+    }
+  } finally {
+    await service.deletePlugin('mistral');
+    await provider.close();
+  }
+});
