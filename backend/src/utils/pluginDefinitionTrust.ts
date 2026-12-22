@@ -25,22 +25,22 @@ import { Plugin } from '../types/index.js';
 export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
   Record<string, string>
 > = Object.freeze({
-  anthropic: '22dd38869e2a3fc71bc906a9cef5055ee45458c1f948ac54e4fe3e8f0df10bb2',
-  baseten: 'd0486c8c44a5f2ca7bdb5407869f411fe3ca7ba0ee2b2a30d1cd5f96a18cfc35',
-  bedrock: '3cfcf2c3728f621b4b9f22ecb8f6d30cb4aec2164302a3fb65268bdc2f6eca64',
+  anthropic: '79e4eb42098d96fdc90724aa25f2af5b59ad0564b93ed78ad712fcdb89439cc9',
+  baseten: 'bc52bbf52e16bf41919c8f8c73023aa718e68e4feda865a45170c19fe0a91673',
+  bedrock: 'a312899acf0579836588d1f6860ec369eb219d3b6051a71d38fed40789329281',
   'codex-oauth':
     'beede660c75989bf4d3de147d84df507358e5f7543bd89d760047ffcb27c599c',
   comfyui: 'eaefe81897b58bffdf92bae8f0d0b675a062af276d5379e43147d6a0adaf0f47',
-  deepseek: '32cc8662939e304869f9e02ef3b7c8ced6ffe14c333bea9230bfabe2f2350181',
+  deepseek: '03e4cdf4e40244029ee2866f04701c987da23e22e27eef018eaf8a0cddcee030',
   elevenlabs:
-    'de6afcbd123600f484a078227618b5c9687bc56f6e2637b57514349fbcea63d6',
-  gemini: '0e603268e7cce086b0c8ef6880ad3c2f01eb15f0fff27ead2aa81c65c6de66e3',
+    'dcaf36dc7c0674b86ffe5a64fad20d9c86c8be35de51bc50d1d1f30a8d80a62e',
+  gemini: 'b748b6c18d23c9f779ac4cd9df969bac251b7a1a1c7e1a3d895dc7eba21990da',
   github: '482f22da003d73fe0d6684572dc2d959b46d7f8dbecf0f92205c2b4ef2f03817',
-  groq: 'd03908e9caddae5ad838de9967fdc0b5dfb249d13f24391af1c9822fcf28e823',
+  groq: '0efd59a6e25d10abb681479c925d8eca4f7a2baa25aa5f1c1686b6ecafcb6799',
   huggingface:
-    'be7e0840746816d6adaf6638a36d1339b7a557f7a2b0994c1574782977578a24',
+    '06e65d37b7724c183df32bec7be8f29dc3ce66c94cd77ccb65c8d90d0b815ea2',
   'kimi-code':
-    '0b861caf086e5fdeeb029b6053447e673f2f8e121246d79b8102b157c109b557',
+    '9926d7fa5fac6dcf62aae30c24161907d98a25f36eb4ee7e0e8d25240e6fb172',
   'kyutai-tts-1.6b':
     'd280ba89d43d23c1554c524cbccf4da4a40f9be5672d3e925c87484719d56d2f',
   'kyutai-tts':
@@ -49,15 +49,15 @@ export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
     '3f33346f01c22fd051c342a2dad66497c8b1a5562cab731f96bd646d04e21101',
   'longcat-audiodit':
     'ac898aaad95181722b4f53303edd4939a9f9b0fcd0c5a8126f39fa80e45cba25',
-  meta: '4e3a7061dd82562ff9978d98aedf25e9e247dd73b5f3df2b60cf8e5afa14a270',
-  mistral: 'a8a188cc75799a4b0a4c8fa4b448a8601b5ed72babc358ee460683459a75fbed',
+  meta: 'ebedb2f2df1421883d0da986f6ab38a6d9213a23f5c4602a164c51ac61644b7e',
+  mistral: 'a1a5822a4bdfd35a68e573e661589baa1cd7908d6b06cd031f1df6e007e17884',
   'mlx-lm': '574f5b9469c48c1defe1664ac149a94ba3f80ab53ca615a13e148c450be402fb',
-  modal: '1090d56f1358d0bfeaea52db7551d2a0e10ce19898a4999b754a2cb801c67189',
+  modal: '1393d2461ea7cfb5ad3ce7227ea10381052fff79a896b37647ca9ed00bc01096',
   'openai-tts':
     'ebc3677f4f0ef2ec1628408d59a9e273059cc50d2f9d462e7a3b7f0c4eefe843',
-  openai: '787c224c9026a7763f2a95fb55d3ba57c3a063acca9ab27ea446b84b82b415bf',
+  openai: '82876e7a12c89e394200fb379dad547f99aa56c705a10833a198441a4bcdd347',
   openrouter:
-    'ad54eb5ebe576cd861d120d18a5d64c14d1097deaee1a13a2ebd1ec1d461fb23',
+    '9b6e5397b550a12f1bb06ea47cd1fa65d41d480a9d657fd5677b7f3aacd199c1',
   'qwen-tts':
     '3a663efb46a9a228a78f850996b8006e886a67c32b52d0e31627586f856a9ba9',
 });
@@ -128,6 +128,19 @@ function someString(
 /** Model catalog fields: which models exist, never where a request goes. */
 const MODEL_CATALOG_FIELDS = ['model_map', 'model_context', 'model_reasoning'];
 
+const withoutCatalog = (value: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(value).filter(([key]) => !MODEL_CATALOG_FIELDS.includes(key))
+  );
+
+// v0.46.3 bound the full Hugging Face manifest because variable descriptions
+// contain `{model}`. Keep that digest only for its audited, unchanged routing
+// definition; catalog additions alone must not strand existing credentials.
+const HUGGING_FACE_CATALOG_FREE_FINGERPRINT =
+  'ce44d68a77836ad9244dd60b7f397245d4e3e18b1bfb749363868f3eb67fca40';
+const HUGGING_FACE_V0463_FINGERPRINT =
+  'be7e0840746816d6adaf6638a36d1339b7a557f7a2b0994c1574782977578a24';
+
 const ABSOLUTE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
 function originOf(value: unknown): string | undefined {
@@ -176,6 +189,38 @@ export function getCredentialBindingDefinitionFingerprint(
   plugin: Plugin,
   connectionValues: unknown = []
 ): string {
+  const definition = withoutCatalog(
+    plugin as unknown as Record<string, unknown>
+  );
+  if (plugin.id === 'huggingface') {
+    const capabilityEntries = Object.entries(plugin.capabilities ?? {});
+    const catalogFreeDefinition = {
+      ...definition,
+      capabilities: Object.fromEntries(
+        capabilityEntries.map(([name, capability]) => [
+          name,
+          capability && typeof capability === 'object'
+            ? withoutCatalog(capability as unknown as Record<string, unknown>)
+            : capability,
+        ])
+      ),
+    };
+    if (
+      getPluginDefinitionFingerprint(
+        catalogFreeDefinition as unknown as Plugin
+      ) === HUGGING_FACE_CATALOG_FREE_FINGERPRINT &&
+      !someString(
+        [
+          plugin.endpoint,
+          ...capabilityEntries.map(([, capability]) => capability?.endpoint),
+          connectionValues,
+        ],
+        text => !modelPlaceholderStaysInPath(text)
+      )
+    ) {
+      return HUGGING_FACE_V0463_FINGERPRINT;
+    }
+  }
   if (
     someString(
       [plugin, connectionValues],
@@ -184,15 +229,6 @@ export function getCredentialBindingDefinitionFingerprint(
   ) {
     return getPluginDefinitionFingerprint(plugin);
   }
-  const withoutCatalog = (value: Record<string, unknown>) =>
-    Object.fromEntries(
-      Object.entries(value).filter(
-        ([key]) => !MODEL_CATALOG_FIELDS.includes(key)
-      )
-    );
-  const definition = withoutCatalog(
-    plugin as unknown as Record<string, unknown>
-  );
   const capabilities = definition.capabilities;
   if (capabilities && typeof capabilities === 'object') {
     const bound = Object.entries(capabilities as Record<string, unknown>)

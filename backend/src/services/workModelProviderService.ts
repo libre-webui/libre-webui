@@ -64,6 +64,7 @@ import {
   toOpenAIResponsesTools,
 } from '../utils/openAIResponsesAdapter.js';
 import {
+  pluginContentChunks,
   streamAnthropicResponse,
   streamOpenAICompatibleResponse,
   streamOpenAIResponsesResponse,
@@ -1482,20 +1483,28 @@ function normalizeOpenAIWorkResponse(
       'WORK_PLUGIN_INVALID_RESPONSE'
     );
   }
+  const chunks = pluginContentChunks(message.content);
+  const reasoning =
+    typeof message.reasoning_content === 'string'
+      ? message.reasoning_content
+      : typeof message.reasoning === 'string'
+        ? message.reasoning
+        : chunks
+            .filter(chunk => chunk.type === 'reasoning')
+            .map(chunk => chunk.content)
+            .join('');
   const toolCalls = normalizeInboundToolCalls(message.tool_calls);
-  if (typeof message.reasoning_content === 'string' && toolCalls[0]) {
+  if (reasoning && toolCalls[0]) {
     toolCalls[0].providerMetadata = {
       ...asObject(toolCalls[0].providerMetadata),
-      openAIReasoningContent: message.reasoning_content,
+      openAIReasoningContent: reasoning,
     };
   }
   return workResponse(
     model,
     contentText(message.content),
     toolCalls,
-    typeof message.reasoning_content === 'string'
-      ? message.reasoning_content
-      : ''
+    reasoning
   );
 }
 

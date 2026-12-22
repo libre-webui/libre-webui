@@ -153,6 +153,35 @@ function applyToolCallDelta(
   }
 }
 
+/** Mistral mixes nested thinking chunks and text chunks in content/deltas. */
+export function pluginContentChunks(
+  value: unknown
+): Array<{ type: 'content' | 'reasoning'; content: string }> {
+  if (typeof value === 'string') {
+    return value ? [{ type: 'content', content: value }] : [];
+  }
+  if (!Array.isArray(value)) return [];
+  const chunks: Array<{ type: 'content' | 'reasoning'; content: string }> = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const block = item as Record<string, unknown>;
+    if (block.type === 'text' && typeof block.text === 'string') {
+      if (block.text) chunks.push({ type: 'content', content: block.text });
+    } else if (block.type === 'thinking' && Array.isArray(block.thinking)) {
+      for (const inner of block.thinking) {
+        if (
+          inner?.type === 'text' &&
+          typeof inner.text === 'string' &&
+          inner.text
+        ) {
+          chunks.push({ type: 'reasoning', content: inner.text });
+        }
+      }
+    }
+  }
+  return chunks;
+}
+
 export async function* streamOpenAICompatibleResponse(
   response: Awaited<ReturnType<typeof fetch>>
 ): AsyncGenerator<PluginStreamChunk, void, unknown> {
@@ -259,8 +288,9 @@ export async function* streamOpenAICompatibleResponse(
           yield { type: 'reasoning', content: reasoning };
         }
 
-        if (typeof delta.content === 'string' && delta.content) {
-          yield { type: 'content', content: delta.content };
+        for (const chunk of pluginContentChunks(delta.content)) {
+          if (chunk.type === 'reasoning') reasoningContent += chunk.content;
+          yield chunk;
         }
 
         if (Array.isArray(delta.tool_calls)) {

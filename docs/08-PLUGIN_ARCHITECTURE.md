@@ -48,7 +48,16 @@ Libre WebUI includes provider definitions for common services:
 - ComfyUI
 - ElevenLabs
 
-Provider catalogs change frequently. The UI should be treated as the source of truth for live model discovery when a plugin supports it.
+Chat and Work use provider-specific model IDs. For example, Claude Fable 5.2
+uses `claude-fable-5-2` on Anthropic, `global.anthropic.claude-fable-5-2` on
+Amazon Bedrock and `anthropic/claude-fable-5.2` on OpenRouter. Mistral Large 4
+uses `mistral-large-4` on Mistral and `mistralai/mistral-large-4-0` on
+OpenRouter. Bedrock sends Claude inference profiles to the regional runtime
+Messages endpoint. Account approval and regional availability still apply.
+
+The bundled catalogs are fallbacks. A provider's successful discovery result
+determines which models that account sees. OpenRouter batch jobs and models
+requiring source media cannot run from a text-only prompt.
 
 ## Ownership and Authorization
 
@@ -168,10 +177,9 @@ or response shape needs a small backend adapter.
 ### OpenAI Image Generation
 
 The bundled OpenAI provider exposes the Image API at
-`https://api.openai.com/v1/images/generations`. `gpt-image-2` is the current
-model. The catalog also retains the deprecated `gpt-image-1.5`, `gpt-image-1`,
-and `gpt-image-1-mini` IDs for existing compatible deployments; new
-configurations should select `gpt-image-2`.
+`https://api.openai.com/v1/images/generations`. The bundled list includes
+GPT Image 2.6 and 2.5 Flare and Sunburst. Earlier model IDs remain available
+for compatible deployments. Check your provider account for availability.
 
 Image generation uses the same effective OpenAI credential as Chat: the current
 user's saved key, or the trusted bundled provider's environment fallback. It
@@ -262,8 +270,11 @@ and method, such as `/v1beta/models/{model}:generateContent`, discovers from
 its `/v1beta/models` collection. The bundled Gemini provider reads Google's
 `models.list` pages and keeps the text chat models that answer
 `generateContent`, with their input limits as context windows and Google's own
-thinking flag; speech, image, video, embedding, live, and Gemma models are left
-out. Providers without a compatible model-list endpoint can still use a manual
+thinking flag. The hosted Gemma 4 models `gemma-4-31b-it` and
+`gemma-4-26b-a4b-it` accept system instructions and tools. They use `HIGH`
+when thinking is enabled and `MINIMAL` when disabled. Discovery excludes
+other Gemma variants and specialized speech, image, video, embedding and
+live models. Providers without a compatible model-list endpoint can use a manual
 `model_map`. Discovery is scoped to the current
 user's variables and credentials. Results are persisted per user rather than
 written into the shared plugin manifest. Discovery runs after activation,

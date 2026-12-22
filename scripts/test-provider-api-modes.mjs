@@ -2928,3 +2928,122 @@ test('discovered model maps persist per user without mutating the plugin manifes
     fs.rmSync(tempDirectory, { recursive: true, force: true });
   }
 });
+
+test('Chat and Work send provider-specific model IDs and tools from the updated catalogs', () => {
+  const tool = {
+    name: 'read_note',
+    description: 'Read one note',
+    parameters: { type: 'object', properties: {} },
+  };
+  const messages = [
+    { id: 'm1', role: 'user', content: 'Read the note', timestamp: 1 },
+  ];
+  const variables = { max_tokens: 4096, temperature: 0.7 };
+  for (const [provider, model] of [
+    ['anthropic', 'claude-fable-5-2'],
+    ['anthropic', 'claude-opus-5-6'],
+    ['anthropic', 'claude-sonnet-5-6'],
+    ['bedrock', 'global.anthropic.claude-opus-5-6'],
+    ['bedrock', 'global.anthropic.claude-sonnet-5-6'],
+    ['bedrock', 'global.anthropic.claude-mythos-5-1'],
+    ['bedrock', 'global.anthropic.claude-mythos-5-2'],
+    ['bedrock', 'openai.gpt-6.1-terra'],
+    ['bedrock', 'openai.gpt-6.3-astra'],
+    ['openrouter', 'anthropic/claude-opus-5.6'],
+    ['openrouter', 'anthropic/claude-sonnet-5.6'],
+    ['modal', 'minimax/minimax-m4'],
+    ['openai', 'gpt-5.6'],
+    ['groq', 'qwen/qwen3.8-27b'],
+    ['anthropic', 'claude-fable-5-1'],
+    ['bedrock', 'global.anthropic.claude-fable-5-2'],
+    ['bedrock', 'global.anthropic.claude-fable-5-1'],
+    ['openrouter', 'anthropic/claude-fable-5.2'],
+    ['mistral', 'mistral-large-4'],
+    ['mistral', 'mistral-large-4-0'],
+    ['mistral', 'mistral-small-2603'],
+    ['openrouter', 'mistralai/mistral-large-4-0'],
+    ['huggingface', 'mistralai/Mistral-Large-4-1T-A52B'],
+    ['kimi-code', 'k3.1-pro'],
+    ['baseten', 'zai-org/GLM-5.4'],
+    ['modal', 'Qwen/Qwen4-35B-A3B'],
+    ['meta', 'muse-ember-1.1'],
+    ['bedrock', 'openai.gpt-6.2-astra'],
+    ['openai', 'gpt-6.3-astra'],
+    ['codex-oauth', 'gpt-6.3-astra'],
+  ]) {
+    const plugin = JSON.parse(
+      fs.readFileSync(
+        path.join(repoRoot, 'plugins', provider + '.json'),
+        'utf8'
+      )
+    );
+    assert.ok(plugin.model_map.includes(model), provider + ' ' + model);
+    for (const payload of [
+      chatAdapter.buildPluginChatPayload(
+        plugin,
+        model,
+        messages,
+        { think: 'high', tools: [tool] },
+        variables,
+        true
+      ).payload,
+      workProvider.buildPluginWorkPayload(
+        plugin,
+        {
+          model,
+          options: { think: 'high' },
+          messages,
+          tools: [{ type: 'function', function: tool }],
+          stream: true,
+        },
+        variables
+      ).payload,
+    ]) {
+      assert.equal(payload.model, model, provider);
+      assert.equal(payload.tools?.length, 1, model);
+      const entry = payload.tools[0];
+      assert.equal(entry.name ?? entry.function?.name, tool.name, model);
+      if (provider === 'anthropic' || model.startsWith('global.anthropic.')) {
+        assert.deepEqual(payload.thinking, { type: 'adaptive' }, model);
+      }
+      if (model.startsWith('openai.gpt-6')) {
+        assert.equal(payload.max_completion_tokens, 4096);
+        assert.equal(payload.temperature, undefined);
+      }
+    }
+  }
+});
+
+test('Mistral and Kimi use only supported effort levels', () => {
+  for (const model of [
+    'mistral-small-2603',
+    'mistral-small-4-0-26-03',
+    'mistral-medium-3-5',
+  ]) {
+    const fields = think =>
+      chatAdapter.openAICompatibleReasoningFields(
+        { id: 'mistral' },
+        model,
+        think
+      );
+    assert.deepEqual(fields(false), { reasoning_effort: 'none' });
+    assert.deepEqual(fields('low'), { reasoning_effort: 'high' });
+    assert.deepEqual(fields(undefined), {});
+  }
+  assert.equal(
+    chatAdapter.reasoningEffortFor({ id: 'kimi-code' }, 'k3.1-pro', 'medium'),
+    undefined
+  );
+  assert.equal(
+    chatAdapter.reasoningEffortFor({ id: 'kimi-code' }, 'k3.1-pro', 'xhigh'),
+    'max'
+  );
+  assert.equal(
+    chatAdapter.reasoningEffortFor(
+      { id: 'bedrock' },
+      'openai.gpt-6.2-astra',
+      'xhigh'
+    ),
+    'xhigh'
+  );
+});

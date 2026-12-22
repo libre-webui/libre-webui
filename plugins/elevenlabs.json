@@ -15,7 +15,9 @@
     "eleven_monolingual_v1",
     "eleven_multilingual_v1",
     "eleven_flash_v2_5",
-    "eleven_flash_v2"
+    "eleven_flash_v2",
+    "eleven_v4",
+    "eleven_v4_turbo"
   ],
   "capabilities": {
     "tts": {
@@ -28,7 +30,9 @@
         "eleven_monolingual_v1",
         "eleven_multilingual_v1",
         "eleven_flash_v2_5",
-        "eleven_flash_v2"
+        "eleven_flash_v2",
+        "eleven_v4",
+        "eleven_v4_turbo"
       ],
       "config": {
         "voices": [
@@ -50,11 +54,7 @@
           "Serena"
         ],
         "default_voice": "Rachel",
-        "formats": [
-          "mp3",
-          "pcm",
-          "ulaw"
-        ],
+        "formats": ["mp3", "pcm", "ulaw"],
         "default_format": "mp3",
         "max_characters": 5000,
         "supports_streaming": true

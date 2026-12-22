@@ -64,12 +64,35 @@ const asContextLength = (value: unknown): number | undefined => {
 export function isCallableListedModel(
   pluginId: string,
   entry:
-    | { id?: unknown; status?: unknown; architecture?: unknown }
+    | {
+        id?: unknown;
+        status?: unknown;
+        architecture?: unknown;
+        required_input_modalities?: unknown;
+      }
     | null
     | undefined
 ): boolean {
   if (!entry || typeof entry.id !== 'string') return false;
   if (entry.status === 'unavailable') return false;
+  // Interactive prompts cannot start an asynchronous batch or supply mandatory
+  // source media. Optional attachments are fine if the model accepts text.
+  if (pluginId === 'openrouter') {
+    if (entry.id.endsWith(':batch')) return false;
+    const required = entry.required_input_modalities;
+    if (Array.isArray(required) && required.some(input => input !== 'text')) {
+      return false;
+    }
+    const inputs = (entry.architecture as { input_modalities?: unknown } | null)
+      ?.input_modalities;
+    if (
+      Array.isArray(inputs) &&
+      inputs.length > 0 &&
+      !inputs.includes('text')
+    ) {
+      return false;
+    }
+  }
   if (pluginId === 'baseten' && entry.id.startsWith('decision-models/')) {
     return false;
   }
@@ -177,9 +200,16 @@ export function inferReasoningFromModelId(id: string): boolean | undefined {
   const name = id.toLowerCase();
   const tail = name.split('/').pop() ?? name;
 
-  // OpenAI: the o-series, gpt-5 family, and gpt-oss reason; the gpt-4/4o and
+  // OpenAI: the o-series, GPT-5, GPT-6, and gpt-oss reason; the gpt-4/4o and
   // earlier chat families do not.
-  if (/^o[134](-|$)/.test(tail) || tail.startsWith('gpt-5')) return true;
+  if (
+    /^o[134](-|$)/.test(tail) ||
+    /^(?:openai\.)?gpt-[56](?:[.-]|$)/.test(tail)
+  )
+    return true;
+  if (/^mistral-(?:large-4(?:-0)?|small-(?:2603|4-0-26-03))$/.test(tail))
+    return true;
+  if (tail === 'gemini-helium') return true;
   if (tail.includes('gpt-oss')) return true;
   if (/^(chatgpt-|gpt-4|gpt-3)/.test(tail)) return false;
 

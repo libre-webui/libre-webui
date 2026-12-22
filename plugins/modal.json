@@ -16,7 +16,19 @@
     "deepseek-ai/DeepSeek-V4.1-Flash",
     "Qwen/Qwen3.8-2.4T-A95B",
     "meta-models/Muse-Spark-Open-816B-A42B",
-    "thinkingmachines/Inkling-NVFP4"
+    "thinkingmachines/Inkling-NVFP4",
+    "moonshotai/Kimi-K3.1-Pro",
+    "zai-org/GLM-5.4",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-EU",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-EU",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+    "thinkingmachines/inkling-2-small",
+    "Qwen/Qwen3.8-Max-VL-Thinking",
+    "Qwen/Qwen4-35B-A3B",
+    "minimax/minimax-m4"
   ],
   "variables": [
     {

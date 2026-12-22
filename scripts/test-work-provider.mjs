@@ -1482,3 +1482,46 @@ test('Work payloads carry the run reasoning level per provider', () => {
   assert.equal(geminiOff.generationConfig.maxOutputTokens, 4096);
   assert.equal('thinkingConfig' in geminiOff.generationConfig, false);
 });
+
+test('Work retains Mistral chunked thinking beside text and tool calls', () => {
+  const response = normalizePluginWorkResponse(
+    plugin('mistral'),
+    {
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            content: [
+              {
+                type: 'thinking',
+                thinking: [
+                  { type: 'text', text: 'Inspect ' },
+                  { type: 'text', text: 'the file.' },
+                ],
+              },
+              { type: 'text', text: 'Reading now.' },
+            ],
+            tool_calls: [
+              {
+                id: 'mistral-call',
+                type: 'function',
+                function: {
+                  name: 'read_file',
+                  arguments: '{"path":"README.md"}',
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    'mistral-large-4-0'
+  );
+  assert.equal(response.message.content, 'Reading now.');
+  assert.equal(response.message.thinking, 'Inspect the file.');
+  assert.equal(response.message.tool_calls[0].function.name, 'read_file');
+  assert.equal(
+    response.message.tool_calls[0].providerMetadata.openAIReasoningContent,
+    'Inspect the file.'
+  );
+});

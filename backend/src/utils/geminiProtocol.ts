@@ -66,9 +66,10 @@ export const GEMINI_MAX_OUTPUT_TOKENS = 65536;
  * Models whose lowest thinking level is `minimal` ("near-off"), per Google's
  * thinking guide. Thinking cannot be switched off on Gemini 3 and later, so
  * this is what **Off** becomes where it exists. Gemini 3.8 Flash and the
- * Gemini 4 models reject `minimal`.
+ * numbered Gemini 4 models reject `minimal`. Helium supports it.
  */
 const GEMINI_MINIMAL_THINKING_MODELS = new Set([
+  'gemini-helium',
   'gemini-3-flash-preview',
   'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
@@ -77,10 +78,11 @@ const GEMINI_MINIMAL_THINKING_MODELS = new Set([
 
 /**
  * Models that take the `xhigh` level above high. Google's thinking guide lists
- * it for Gemini 4 Hydrogen and Neon only; elsewhere extra high asks for
+ * it for Helium, Gemini 4 Hydrogen and Neon; elsewhere extra high asks for
  * `high`.
  */
 const GEMINI_XHIGH_THINKING_MODELS = new Set([
+  'gemini-helium',
   'gemini-4-hydrogen',
   'gemini-4-neon',
 ]);
@@ -99,8 +101,16 @@ function asObject(value: unknown): JsonObject | undefined {
     : undefined;
 }
 
-/** `gemini-3.8-flash` is generation 3.8; aliases have no generation. */
+/** Only these hosted Gemma models support system instructions and tools. */
+const GEMMA_CHAT_MODELS = new Set(['gemma-4-31b-it', 'gemma-4-26b-a4b-it']);
+
+function isHostedGemma(model: string): boolean {
+  return GEMMA_CHAT_MODELS.has(model.toLowerCase().replace(/^models\//, ''));
+}
+
+/** Helium uses generation 4 semantics; numeric names report their generation. */
 export function geminiModelGeneration(model: string): number | undefined {
+  if (/(?:^|\/)gemini-helium$/.test(model.toLowerCase())) return 4;
   const match = /(?:^|\/)gemini-(\d+(?:\.\d+)?)/.exec(model.toLowerCase());
   return match ? Number(match[1]) : undefined;
 }
@@ -112,6 +122,7 @@ export function geminiModelGeneration(model: string): number | undefined {
  * `-latest` aliases point at Gemini 3 models.
  */
 export function geminiUsesThinkingLevels(model: string): boolean {
+  if (isHostedGemma(model)) return true;
   const generation = geminiModelGeneration(model);
   if (generation !== undefined) return generation >= 3;
   return /(?:^|\/)gemini-(?:flash|flash-lite|pro)-latest$/.test(
@@ -148,6 +159,19 @@ export function resolveGeminiThinking(
     requestedMaxTokens === undefined
       ? {}
       : { maxOutputTokens: capOutputTokens(requestedMaxTokens) };
+
+  // Hosted Gemma 4 accepts only binary thinking: high on, minimal off.
+  // Intermediate UI levels must not become unsupported LOW/MEDIUM budgets.
+  if (isHostedGemma(model)) {
+    return preference === undefined
+      ? requested
+      : {
+          ...requested,
+          thinkingConfig: {
+            thinkingLevel: preference === false ? 'MINIMAL' : 'HIGH',
+          },
+        };
+  }
 
   if (geminiUsesThinkingLevels(model)) {
     if (preference === undefined) return requested;
@@ -348,11 +372,11 @@ export function toGeminiTools(
 /**
  * Model families the Gemini API serves through generateContent that are not
  * text chat: speech, images, video, music, embeddings, live audio, and agents.
- * Gemma is left out too: the Gemini API serves it without system
- * instructions, which every chat here can carry.
+ * Older and smaller Gemma models stay excluded below; only the two hosted
+ * Gemma 4 sizes support the system instructions and tools used by Chat/Work.
  */
 const GEMINI_NON_CHAT_MODEL =
-  /(?:^|-)(?:tts|image|imagen|veo|lyria|embedding|aqa|live|audio|native-audio|computer-use|robotics|nano-banana|omni|decision|deep-research|antigravity|learnlm)(?:-|$)|^gemma-/;
+  /(?:^|-)(?:tts|image|imagen|veo|lyria|embedding|aqa|live|audio|native-audio|computer-use|robotics|nano-banana|omni|decision|deep-research|antigravity|learnlm)(?:-|$)/;
 
 /**
  * One page of `models.list` as listing entries in the shape model discovery
@@ -378,6 +402,7 @@ export function readGeminiModelListing(
       !id ||
       seen.has(id) ||
       !methods.includes('generateContent') ||
+      (id.toLowerCase().startsWith('gemma-') && !isHostedGemma(id)) ||
       GEMINI_NON_CHAT_MODEL.test(id.toLowerCase())
     ) {
       continue;

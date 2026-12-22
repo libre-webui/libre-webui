@@ -16,6 +16,7 @@
  */
 
 import { createHash } from 'crypto';
+import { pluginContentChunks } from './pluginStreamAdapter.js';
 import {
   bedrockAnthropicModelName,
   pluginChatProtocol,
@@ -113,6 +114,7 @@ const ANTHROPIC_MAX_OUTPUT_TOKENS: ReadonlyArray<[string, number]> = [
   ['claude-opus-4-5', 64000],
   ['claude-opus-4', 32000],
   ['claude-fable-5', 128000],
+  ['claude-mythos-5', 128000],
   ['claude-opus-5', 128000],
   ['claude-sonnet-5', 128000],
   ['claude-haiku-5-5', 128000],
@@ -128,13 +130,19 @@ const ANTHROPIC_MAX_OUTPUT_TOKENS: ReadonlyArray<[string, number]> = [
  */
 const ANTHROPIC_ADAPTIVE_THINKING_MODELS = new Set([
   'claude-fable-5',
+  'claude-fable-5-1',
   'claude-fable-5-2',
+  'claude-mythos-5',
+  'claude-mythos-5-1',
+  'claude-mythos-5-2',
   'claude-opus-4-7',
   'claude-opus-4-8',
   'claude-opus-5',
   'claude-opus-5-5',
   'claude-sonnet-5',
   'claude-sonnet-5-5',
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
   'claude-haiku-5-5',
 ]);
 
@@ -148,7 +156,7 @@ const ANTHROPIC_BETWEEN_TOOLS_MODELS = new Set(['claude-sonnet-5-5']);
  * Adaptive models that accept `disabled`. Claude Opus 5 and Haiku 5.5 accept
  * it only at high effort or below; off sends no effort, so the request runs at
  * the model's default level (high and medium). Adaptive models in neither set
- * (Fable 5, Fable 5.2, Opus 5.5) have no way to switch thinking off.
+ * (Fable 5.x, Mythos 5.x, Opus 5.5/5.6 and Sonnet 5.6) have no way to switch thinking off.
  */
 const ANTHROPIC_DISABLED_THINKING_MODELS = new Set([
   'claude-haiku-5-5',
@@ -246,11 +254,11 @@ function omitsOpenAISampling(
   plugin: Pick<Plugin, 'id'>,
   model: string | undefined
 ): boolean {
-  return (
-    plugin.id === 'openai' &&
-    model !== undefined &&
-    openAIModelIsReasoningOnly(model)
-  );
+  if (!model) return false;
+  if (plugin.id === 'bedrock' && model.startsWith('openai.')) {
+    return openAIModelIsReasoningOnly(model.slice('openai.'.length));
+  }
+  return plugin.id === 'openai' && openAIModelIsReasoningOnly(model);
 }
 
 /** The Chat Completions field an answer cap goes out under. */
@@ -644,7 +652,22 @@ export function reasoningEffortFor(
   model: string,
   think: unknown
 ): string | undefined {
-  if (thinkingEffort(think) !== 'xhigh') return standardThinkingEffort(think);
+  // K3.1 has no medium or off mode. Leave its default intact for both.
+  const level = thinkingEffort(think);
+  if (
+    (plugin.id === 'kimi-code' && /^k3(?:\.|$|-)/.test(model)) ||
+    (plugin.id === 'mistral' && model.startsWith('zai-glm-5-3'))
+  ) {
+    if (level === 'medium') return undefined;
+    return level === 'xhigh' ? 'max' : level;
+  }
+  if (level !== 'xhigh') return standardThinkingEffort(think);
+  if (
+    plugin.id === 'bedrock' &&
+    model.startsWith('openai.') &&
+    openAIModelTakesExtraHigh(model.slice('openai.'.length))
+  )
+    return 'xhigh';
   const providerLevel = EXTRA_HIGH_REASONING_EFFORT[plugin.id];
   if (providerLevel) return providerLevel;
   if (
@@ -671,6 +694,18 @@ export function openAICompatibleReasoningFields(
   model: string,
   think: unknown
 ): Record<string, unknown> {
+  // Small 4 and Medium 3.5 accept only high or none, unlike Large 4.
+  if (
+    plugin.id === 'mistral' &&
+    /^mistral-(?:small-(?:2603|4-0-26-03|latest)|medium-(?:3-5(?:-26-04)?|latest))$/.test(
+      model
+    )
+  ) {
+    const preference = normalizeThinkingPreference(think);
+    return preference === undefined
+      ? {}
+      : { reasoning_effort: preference === false ? 'none' : 'high' };
+  }
   if (plugin.id === 'baseten' && normalizeThinkingPreference(think) === false) {
     return { reasoning_effort: 'none' };
   }
@@ -1043,5 +1078,28 @@ export function convertProviderResponse(
     );
   }
 
-  return response as unknown as PluginResponse;
+  const choices = Array.isArray(response.choices)
+    ? response.choices.map(choice => {
+        const message = choice?.message;
+        if (!Array.isArray(message?.content)) return choice;
+        const chunks = pluginContentChunks(message.content);
+        const reasoning = chunks
+          .filter(chunk => chunk.type === 'reasoning')
+          .map(chunk => chunk.content)
+          .join('');
+        if (!reasoning) return choice;
+        return {
+          ...choice,
+          message: {
+            ...message,
+            content: chunks
+              .filter(chunk => chunk.type === 'content')
+              .map(chunk => chunk.content)
+              .join(''),
+            reasoning_content: reasoning,
+          },
+        };
+      })
+    : response.choices;
+  return { ...response, choices } as unknown as PluginResponse;
 }

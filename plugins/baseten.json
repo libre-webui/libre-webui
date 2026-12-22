@@ -20,7 +20,16 @@
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
     "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
     "openai/gpt-oss-120b",
-    "reflection/Beam-1.0"
+    "reflection/Beam-1.0",
+    "zai-org/GLM-5.4",
+    "zai-org/GLM-5.2",
+    "zai-org/GLM-5.2-Fast",
+    "moonshotai/Kimi-K3.1-Pro",
+    "deepseek-ai/DeepSeek-V4-Flash-0731",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+    "deepseek-ai/DeepSeek-V4.1-Flash-Fast"
   ],
   "capabilities": {
     "decision": {
@@ -28,7 +37,9 @@
       "model_map": [
         "decision-models/baseten-elephant-9b-latest",
         "decision-models/baseten-mammoth-27b-latest",
-        "decision-models/baseten-joey-2b-latest"
+        "decision-models/baseten-joey-2b-latest",
+        "decision-models/baseten-bison-latest",
+        "decision-models/baseten-groundhog-latest"
       ],
       "config": {
         "api": "systemone",

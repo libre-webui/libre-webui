@@ -607,7 +607,13 @@ test('Bedrock discovery adds the Claude models only bedrock-runtime serves', asy
       'anthropic.claude-opus-5-5',
       'global.anthropic.claude-sonnet-5-5',
       'deepseek.v3.2',
+      'global.anthropic.claude-fable-5-1',
+      'global.anthropic.claude-fable-5-2',
       'global.anthropic.claude-haiku-5-5',
+      'global.anthropic.claude-opus-5-6',
+      'global.anthropic.claude-sonnet-5-6',
+      'global.anthropic.claude-mythos-5-1',
+      'global.anthropic.claude-mythos-5-2',
     ]);
   } finally {
     await service.deletePlugin('bedrock');

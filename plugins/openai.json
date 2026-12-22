@@ -17,7 +17,26 @@
     "gpt-5.5",
     "gpt-6.1-terra",
     "gpt-6.2-astra",
-    "gpt-6.2-sol"
+    "gpt-6.2-sol",
+    "gpt-5.2",
+    "gpt-5.6-luna",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-6-astra",
+    "gpt-6-luna",
+    "gpt-6-sol",
+    "gpt-6.1-sol",
+    "gpt-6.3-astra",
+    "gpt-5.6",
+    "chat-latest",
+    "gpt-5.1",
+    "gpt-4.1",
+    "gpt-4.1-mini",
+    "gpt-4o",
+    "gpt-4o-mini",
+    "gpt-audio-1.5",
+    "gpt-audio",
+    "gpt-audio-mini"
   ],
   "capabilities": {
     "stt": {
@@ -25,13 +44,11 @@
       "model_map": [
         "gpt-4o-transcribe",
         "gpt-4o-mini-transcribe",
-        "whisper-1"
+        "whisper-1",
+        "gpt-transcribe"
       ],
       "config": {
-        "formats": [
-          "wav",
-          "webm"
-        ],
+        "formats": ["wav", "webm"],
         "max_audio_bytes": 26214400,
         "max_duration_seconds": 300,
         "supports_timestamps": false,
@@ -41,11 +58,7 @@
     },
     "tts": {
       "endpoint": "https://api.openai.com/v1/audio/speech",
-      "model_map": [
-        "gpt-4o-mini-tts",
-        "tts-1",
-        "tts-1-hd"
-      ],
+      "model_map": ["gpt-4o-mini-tts", "tts-1", "tts-1-hd"],
       "config": {
         "voices": [
           "alloy",
@@ -59,14 +72,7 @@
           "shimmer"
         ],
         "default_voice": "alloy",
-        "formats": [
-          "mp3",
-          "opus",
-          "aac",
-          "flac",
-          "wav",
-          "pcm"
-        ],
+        "formats": ["mp3", "opus", "aac", "flac", "wav", "pcm"],
         "default_format": "mp3",
         "max_characters": 4096,
         "supports_streaming": true
@@ -78,21 +84,16 @@
         "gpt-image-2",
         "gpt-image-1.5",
         "gpt-image-1",
-        "gpt-image-1-mini"
+        "gpt-image-1-mini",
+        "gpt-image-2.5-flare",
+        "gpt-image-2.5-sunburst",
+        "gpt-image-2.6-flare",
+        "gpt-image-2.6-sunburst"
       ],
       "config": {
-        "sizes": [
-          "1024x1024",
-          "1536x1024",
-          "1024x1536"
-        ],
+        "sizes": ["1024x1024", "1536x1024", "1024x1536"],
         "default_size": "1024x1024",
-        "qualities": [
-          "auto",
-          "low",
-          "medium",
-          "high"
-        ],
+        "qualities": ["auto", "low", "medium", "high"],
         "default_quality": "auto",
         "supports_n": true,
         "max_n": 10,
@@ -101,18 +102,12 @@
         "edit_endpoint": "https://api.openai.com/v1/images/edits",
         "supports_mask": true,
         "max_reference_images": 4,
-        "edit_mime_types": [
-          "image/png",
-          "image/jpeg",
-          "image/webp"
-        ]
+        "edit_mime_types": ["image/png", "image/jpeg", "image/webp"]
       }
     },
     "decision": {
       "endpoint": "https://api.openai.com/v1/decisions",
-      "model_map": [
-        "gpt-6-luna-decisions"
-      ],
+      "model_map": ["gpt-6-luna-decisions"],
       "config": {
         "api": "openai",
         "path": "decisions",
@@ -129,10 +124,7 @@
       "label": "API Mode",
       "description": "Choose Chat Completions or Responses request semantics.",
       "default": "chat_completions",
-      "options": [
-        "chat_completions",
-        "responses"
-      ]
+      "options": ["chat_completions", "responses"]
     },
     {
       "name": "base_url",
