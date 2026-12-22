@@ -5002,3 +5002,54 @@ test('the Hugging Face catalog update preserves v0.46.3 key bindings only on unc
     fingerprint(plugin)
   );
 });
+
+test('OpenRouter media discovery keeps prompt models and excludes batch and source-only transformations', async () => {
+  const user = upsertTestUser('openrouter-media-discovery-admin', 'admin');
+  const service = new PluginService();
+  const plugin = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'plugins', 'openrouter.json'), 'utf8')
+  );
+  await withPatchedProperties(
+    service,
+    {
+      getPlugin: () => plugin,
+      getPluginVariables: () => ({}),
+      getApiKey: () => 'synthetic-key',
+    },
+    () =>
+      withStubbedFetch(
+        async () =>
+          jsonResponse({
+            data: [
+              { id: 'vendor/text-video', required_input_modalities: ['text'] },
+              { id: 'vendor/text-video:batch' },
+              {
+                id: 'vendor/animate',
+                required_input_modalities: ['text', 'image'],
+              },
+              {
+                id: 'vendor/background',
+                architecture: { input_modalities: ['image'] },
+              },
+              {
+                id: 'vendor/optional-image',
+                architecture: { input_modalities: ['image', 'text'] },
+              },
+            ],
+          }),
+        async () => {
+          for (const capability of ['image', 'video']) {
+            const result = await service.discoverCapabilityModels(
+              'openrouter',
+              capability,
+              user.id
+            );
+            assert.deepEqual(result.models, [
+              'vendor/text-video',
+              'vendor/optional-image',
+            ]);
+          }
+        }
+      )
+  );
+});

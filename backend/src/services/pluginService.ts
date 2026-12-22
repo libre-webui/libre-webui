@@ -1801,6 +1801,11 @@ export class PluginService {
         ? Array.from(
             new Set(
               data
+                .filter(
+                  entry =>
+                    pluginId !== 'openrouter' ||
+                    isCallableListedModel(pluginId, entry)
+                )
                 .map((entry: { id?: unknown }) => entry?.id)
                 .filter(
                   (id: unknown): id is string =>
