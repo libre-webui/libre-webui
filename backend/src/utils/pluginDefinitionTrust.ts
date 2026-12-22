@@ -27,7 +27,7 @@ export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
 > = Object.freeze({
   anthropic: '79e4eb42098d96fdc90724aa25f2af5b59ad0564b93ed78ad712fcdb89439cc9',
   baseten: 'bc52bbf52e16bf41919c8f8c73023aa718e68e4feda865a45170c19fe0a91673',
-  bedrock: 'a312899acf0579836588d1f6860ec369eb219d3b6051a71d38fed40789329281',
+  bedrock: 'e68eabd3f707566e7df1c73a799f969bf82cf4f639bc02be261eb09bff6b35c2',
   'codex-oauth':
     'beede660c75989bf4d3de147d84df507358e5f7543bd89d760047ffcb27c599c',
   comfyui: 'eaefe81897b58bffdf92bae8f0d0b675a062af276d5379e43147d6a0adaf0f47',

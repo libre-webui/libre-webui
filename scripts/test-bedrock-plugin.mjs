@@ -228,6 +228,13 @@ test('Claude inference profiles go to the same Region bedrock-runtime Messages r
     'global.anthropic.claude-sonnet-5-6',
     'global.anthropic.claude-mythos-5-1',
     'global.anthropic.claude-mythos-5-2',
+    'global.anthropic.claude-fable-5',
+    'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+    'global.anthropic.claude-opus-4-7',
+    'global.anthropic.claude-opus-4-8',
+    'global.anthropic.claude-opus-5',
+    'global.anthropic.claude-opus-5-5',
+    'global.anthropic.claude-sonnet-5',
   ]);
   for (const model of bedrock.BEDROCK_RUNTIME_CLAUDE_MODELS) {
     assert.ok(
@@ -544,7 +551,7 @@ test('the refreshed Bedrock catalog includes compatible chat families', () => {
 
 test('hosted GPT models prefer OpenAI routes while GPT-OSS keeps Mantle', async () => {
   const models = plugin.model_map.filter(model =>
-    /^openai\.gpt-[56]/.test(model)
+    /^openai\.gpt-(?:daybreak-blue-)?[56]/.test(model)
   );
   assert.ok(models.length >= 10);
   for (const model of models) {

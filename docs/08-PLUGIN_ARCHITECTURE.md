@@ -53,7 +53,10 @@ uses `claude-fable-5-2` on Anthropic, `global.anthropic.claude-fable-5-2` on
 Amazon Bedrock and `anthropic/claude-fable-5.2` on OpenRouter. Mistral Large 4
 uses `mistral-large-4` on Mistral and `mistralai/mistral-large-4-0` on
 OpenRouter. Bedrock sends Claude inference profiles to the regional runtime
-Messages endpoint. Account approval and regional availability still apply.
+Messages endpoint. Refreshing Mantle retains those runtime profiles unless
+the listing marks them unavailable. Bedrock's hosted GPT and Daybreak models
+use the OpenAI-compatible route. Account approval and regional availability
+still apply.
 
 The bundled catalogs are fallbacks. A provider's successful discovery result
 determines which models that account sees. OpenRouter batch jobs and models

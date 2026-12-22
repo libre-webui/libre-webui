@@ -204,7 +204,7 @@ export function inferReasoningFromModelId(id: string): boolean | undefined {
   // earlier chat families do not.
   if (
     /^o[134](-|$)/.test(tail) ||
-    /^(?:openai\.)?gpt-[56](?:[.-]|$)/.test(tail)
+    /^(?:openai\.)?gpt-(?:daybreak-blue-)?[56](?:[.-]|$)/.test(tail)
   )
     return true;
   if (/^mistral-(?:large-4(?:-0)?|small-(?:2603|4-0-26-03))$/.test(tail))
@@ -270,7 +270,7 @@ export function readModelContextMap(
 
 // Bump when discovery changes which models or metadata the same provider
 // response yields. Older catalogs remain usable until one refresh succeeds.
-const DISCOVERED_CATALOG_VERSION = 2;
+const DISCOVERED_CATALOG_VERSION = 3;
 
 export interface DiscoveredPluginCatalog {
   models: string[];

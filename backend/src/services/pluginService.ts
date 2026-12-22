@@ -1974,16 +1974,14 @@ export class PluginService {
           isCallableListedModel(pluginId, entry)
         );
         const listed = entries.map((m: { id: string }) => m.id);
-        // Mantle cannot list the Claude models only bedrock-runtime serves.
-        const models =
-          isBedrockPlugin(plugin) && listed.length > 0
-            ? [
-                ...listed,
-                ...BEDROCK_RUNTIME_CLAUDE_MODELS.filter(
-                  id => !listed.includes(id)
-                ),
-              ]
-            : listed;
+        const models = [...new Set(listed)];
+        if (isBedrockPlugin(plugin) && models.length > 0) {
+          // Respect explicit unavailable entries as well as avoiding duplicates.
+          const reported = new Set(listing.map(entry => entry?.id));
+          models.push(
+            ...BEDROCK_RUNTIME_CLAUDE_MODELS.filter(id => !reported.has(id))
+          );
+        }
         // Providers that publish a context window are worth remembering: it is
         // the only way the application can say how full a conversation is.
         const modelContext = readModelContextMap(entries);

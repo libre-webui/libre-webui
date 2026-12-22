@@ -276,7 +276,7 @@ export function shouldStreamResponses(
 export function openAIModelIsReasoningOnly(model: string): boolean {
   const name = model.toLowerCase().replace(/^openai\//, '');
   if (/^o\d/.test(name)) return true;
-  const match = /^gpt-(\d+)/.exec(name);
+  const match = /^gpt-(?:daybreak-blue-)?(\d+)/.exec(name);
   return match !== null && Number(match[1]) >= 5;
 }
 
@@ -661,9 +661,10 @@ const EXTRA_HIGH_REASONING_EFFORT: Readonly<Record<string, string>> = {
  * gpt-5.3-codex-spark, which has no model page, are left at high.
  */
 export function openAIModelTakesExtraHigh(model: string): boolean {
-  const match = /^(?:openai\/)?gpt-(\d+)(?:\.(\d+))?(?![\d.])/.exec(
-    model.toLowerCase()
-  );
+  const match =
+    /^(?:openai\/)?gpt-(?:daybreak-blue-)?(\d+)(?:\.(\d+))?(?![\d.])/.exec(
+      model.toLowerCase()
+    );
   if (!match) return false;
   const major = Number(match[1]);
   const minor = Number(match[2] ?? 0);

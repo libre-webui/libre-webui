@@ -2949,6 +2949,11 @@ test('Chat and Work send provider-specific model IDs and tools from the updated 
     ['bedrock', 'global.anthropic.claude-mythos-5-2'],
     ['bedrock', 'openai.gpt-6.1-terra'],
     ['bedrock', 'openai.gpt-6.3-astra'],
+    ['bedrock', 'openai.gpt-5.6-cyber'],
+    ['bedrock', 'openai.gpt-6-cyber'],
+    ['bedrock', 'openai.gpt-daybreak-blue-5.6-sol'],
+    ['bedrock', 'openai.gpt-daybreak-blue-6-luna'],
+    ['bedrock', 'openai.gpt-daybreak-blue-6-sol'],
     ['openrouter', 'anthropic/claude-opus-5.6'],
     ['openrouter', 'anthropic/claude-sonnet-5.6'],
     ['modal', 'minimax/minimax-m4'],
@@ -3006,7 +3011,7 @@ test('Chat and Work send provider-specific model IDs and tools from the updated 
       if (provider === 'anthropic' || model.startsWith('global.anthropic.')) {
         assert.deepEqual(payload.thinking, { type: 'adaptive' }, model);
       }
-      if (model.startsWith('openai.gpt-6')) {
+      if (model.startsWith('openai.gpt-')) {
         assert.equal(payload.max_completion_tokens, 4096);
         assert.equal(payload.temperature, undefined);
       }

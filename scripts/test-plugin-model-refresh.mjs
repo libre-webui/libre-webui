@@ -659,13 +659,14 @@ test('discovery drops models the provider marks unavailable', async () => {
   }
 });
 
-test('Bedrock discovery adds the Claude models only bedrock-runtime serves', async () => {
+test('Bedrock discovery keeps runtime profiles without restoring unavailable IDs', async () => {
   const app = express();
   app.get('/v1/models', (_req, res) => {
     res.json({
       data: [
         { id: 'anthropic.claude-opus-5-5', status: 'available' },
         { id: 'global.anthropic.claude-sonnet-5-5' },
+        { id: 'global.anthropic.claude-sonnet-5', status: 'unavailable' },
         { id: 'deepseek.v3.2' },
       ],
     });
@@ -687,6 +688,12 @@ test('Bedrock discovery adds the Claude models only bedrock-runtime serves', asy
       'global.anthropic.claude-sonnet-5-6',
       'global.anthropic.claude-mythos-5-1',
       'global.anthropic.claude-mythos-5-2',
+      'global.anthropic.claude-fable-5',
+      'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+      'global.anthropic.claude-opus-4-7',
+      'global.anthropic.claude-opus-4-8',
+      'global.anthropic.claude-opus-5',
+      'global.anthropic.claude-opus-5-5',
     ]);
   } finally {
     await service.deletePlugin('bedrock');
