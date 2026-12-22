@@ -9,13 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ New Features
 
+### 🔧 Improvements
+
+### 🐛 Bug Fixes
+
+### 📚 Documentation
+
+## [0.47.0] - 2026-12-22
+
+Libre WebUI now keeps same-origin browser sessions in HttpOnly cookies and asks for a recent identity check before sensitive actions. Chat and Work add Mistral 5 Nano and Flash, Claude Opus 5.6 and Sonnet 5.6, and a wider choice of models for agents.
+
+### ✨ New Features
+
+- **Mistral 5 Nano and Flash** are searchable by name in Chat and Work, including the NemoChonk weights on Hugging Face. Direct Mistral and OpenRouter keep their own model IDs. The Mistral catalog also includes DeepSeek V4.1 Flash 1214.
+- **Claude Opus 5.6, Sonnet 5.6 and Fable 5.2** appear on Anthropic, Amazon Bedrock and OpenRouter where the account and region support them. The picker shows which Bedrock profile a request will use.
+- **Agent model selection** keeps the provider and model together when Pi or OpenCode lists the same model through several providers. Chat, Work and Strands use the selected route. Claude Code, Codex and Muse Code also have updated model choices.
 - **Sessions in an HttpOnly cookie**: when the server hosts the interface,
   the browser stores the session in a cookie that page script cannot read.
   A valid session from 0.46.3 can move to the cookie on the next visit if
   the signing secret stays the same and the session meets the new deadlines.
-  PostgreSQL teams with a separate gateway can stage the
-  [one-way upgrade from 0.46.3](docs/26-ENVIRONMENT_VARIABLES.md#team-upgrades).
-  Other deployments still need a stopped upgrade.
+  The normal image update applies the session migration automatically.
+  On PostgreSQL, the schema and migration record change together. Keep
+  a serving replica and gateway available for a
+  [continuous handover](docs/26-ENVIRONMENT_VARIABLES.md#team-upgrades).
+  A single stopped server cannot answer requests while it restarts.
   Native clients and separately hosted interfaces still use tokens
   unless `SESSION_BEARER_MODE=off`.
 - **Sessions tied to the browser**: a browser that can hold a key registers a
@@ -47,9 +64,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Improvements
 
+- **Dependency updates** bring Mermaid 13, the Strands harness 0.8, TypeScript 7.1 and React Router 8.5.5. The workspaces share a single version of the React type definitions.
+
+- **Provider catalogs** refresh after an upgrade and keep the last complete account-specific list if the provider is unavailable. Anthropic follows every page, Mistral keeps aliases and Bedrock keeps available runtime profiles.
+- **Model compatibility** follows the selected OpenAI API and separates chat, media, embedding and decision models. Text-capable media models remain available for Chat and Work.
+- **Work and Chat tools** use provider-specific reasoning settings and preserve tool calls alongside streamed text. Search can reach models beyond the first 40 CLI results.
+- **User management** keeps the role filter readable on narrow screens and waits for the audit write before reporting a successful change.
 - **Tabs stay in step**: signing in or out in one tab applies to the other
   tabs at once.
-- **Sessions settings**: the list says whether a session is tied to its
+- **Session settings**: the list says whether a session is tied to its
   browser, and whether an ended one was signed out, expired or went idle.
 - **Changing a password ends other sessions**: every session opened with the
   old password ends; an administrator changing their own password keeps the
@@ -64,6 +87,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Bug Fixes
 
+- **Interrupted sign-ins** resume after a lost cookie exchange or a temporary outage during key renewal. Tabs wait for shared sign-in state before resuming the session.
+- **Local development** starts with a copied 0.46.3 SQLite example by generating a private signing secret. Production and team deployments still reject published placeholders.
+- **PostgreSQL startup** recognizes all the new session columns and retries brief table lock conflicts. SQLite startup and recovery check for an incomplete session table.
+- **Provider selection** refreshes a stale Work list before rejecting a model, combines duplicate catalog errors and reports OpenID Connect in the startup summary.
 - **Back to where you were**: when a session ended while a chat or page was
   open, signing in again started from the home page. The interface now returns
   to the page that was open. A deliberate sign-out does not.
@@ -204,14 +231,13 @@ detail.
 - **Weak signing secret accepted** (every release up to 0.46.3, high where
   such a secret is in use): `JWT_SECRET` could be of any length, and the value
   from the example configuration worked. Such a secret can be found offline
-  from one signed credential, or simply read. A server whose `JWT_SECRET` is
+  from one signed credential, or simply read. A production or team server whose `JWT_SECRET` is
   shorter than 32 characters, or begins with `your-` or `replace-with-`, no
   longer starts: set a long random value, or remove the setting to have one
   generated and kept in the data directory. Either signs everyone out once.
 - **Dependency advisory**: semver moves to 6.3.2 and 7.8.6
   (GHSA-rfgr-cjwv-66j6, moderate). The 7.x copy ships with the backend
-  through jsonwebtoken; the 6.x copies are development tooling. `npm audit`
-  reports no vulnerabilities.
+  through jsonwebtoken. The 6.x copies are development tooling.
 
 One limit remains and is documented: GitHub and Hugging Face cannot attest a
 fresh authentication. For an account without a passkey, a repeated sign-in is
@@ -248,6 +274,9 @@ configure.
 
 ### 📚 Documentation
 
+- **Provider and agent guides** explain model names, regional availability, catalog refresh and which CLI version supplies the picker.
+- **MLX on Apple Silicon** now requires Python 3.11 or later and pins Transformers 5.25.0 for both installation methods to address GHSA-p9cj-vqc4-6qf6.
+- **Upgrade guidance** covers the default migration, session continuity requirements, rollback limits and the optional PostgreSQL handover procedure.
 - **Authentication guide**: sessions, deadlines, browser-tied sessions,
   identity confirmation, API key expiry, the origin rules and the list of
   weaknesses fixed in this release.
