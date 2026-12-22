@@ -578,6 +578,11 @@ Two questions are kept apart:
   did, the plain-HTTP address of the same host is not the server's own
   origin, for the cookie and for WebSockets alike.
 
+An opaque browser origin (`Origin: null`) can read only when `CORS_ORIGIN`
+includes `null` or `*`. For that request the server returns
+`Access-Control-Allow-Origin: *` without credentials and varies the response
+by origin. Every other origin still needs to pass its own check.
+
 A production server with no `CORS_ORIGIN` names no foreign origin at all: the
 interface it serves is its own origin and needs no entry. Development keeps
 the usual local dev-server origins:

@@ -132,7 +132,7 @@ test('a wildcard or opaque origin can never authorize credentials, even on prefl
         assert.equal(response.status, method === 'OPTIONS' ? 204 : 200);
         assert.equal(
           response.headers.get('access-control-allow-origin'),
-          origin
+          origin === 'null' ? '*' : origin
         );
         assert.equal(
           response.headers.get('access-control-allow-credentials'),
@@ -144,6 +144,56 @@ test('a wildcard or opaque origin can never authorize credentials, even on prefl
     }
   } finally {
     await close();
+  }
+});
+
+test('an explicit opaque read grant does not admit any other origin', async () => {
+  const { base, close } = await startApp({ allowedOrigins: ['null'] });
+  try {
+    for (const method of ['GET', 'OPTIONS']) {
+      const read = await fetch(`${base}/ping`, {
+        method,
+        headers: { Origin: 'null' },
+      });
+      assert.equal(read.status, method === 'OPTIONS' ? 204 : 200);
+      assert.equal(read.headers.get('access-control-allow-origin'), '*');
+      assert.equal(read.headers.get('access-control-allow-credentials'), null);
+      assert.match(read.headers.get('vary'), /\bOrigin\b/);
+      await read.arrayBuffer();
+      const denied = await fetch(`${base}/ping`, {
+        method,
+        headers: { Origin: ALLOWED },
+      });
+      assert.equal(denied.status, 500); // Test app's rejection handler.
+      assert.equal(denied.headers.get('access-control-allow-origin'), null);
+      assert.equal(
+        denied.headers.get('access-control-allow-credentials'),
+        null
+      );
+      await denied.arrayBuffer();
+    }
+  } finally {
+    await close();
+  }
+});
+
+test('a read-only response clears an earlier credential header', () => {
+  const middleware = createCorsMiddleware({
+    isOriginAllowed: createCorsOriginPolicy({
+      allowedOrigins: ['*'],
+      allowNetworkOrigins: false,
+    }),
+  });
+  for (const origin of ['null', ALLOWED]) {
+    const req = { method: 'GET', headers: { origin } };
+    const res = new http.ServerResponse(req);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    middleware(req, res, assert.ifError);
+    assert.equal(res.getHeader('Access-Control-Allow-Credentials'), undefined);
+    assert.equal(
+      res.getHeader('Access-Control-Allow-Origin'),
+      origin === 'null' ? '*' : origin
+    );
   }
 });
 
@@ -465,7 +515,7 @@ test('cookies are offered only to this server and to origins named exactly', asy
     for (const origin of ['null', undefined]) {
       const result = await probe(origin);
       assert.equal(result.credentials, null);
-      assert.equal(result.origin, origin ?? null);
+      assert.equal(result.origin, origin === 'null' ? '*' : null);
     }
 
     // This server does not trust its proxy, so it sees plain HTTP. When the

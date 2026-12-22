@@ -87,7 +87,9 @@ export const createCorsMiddleware = (options: CorsOptions) => {
     // Both headers in a credentialed response come from one exact grant.
     // A broad read policy can never supply the value used for that grant.
     const trusted =
-      origin && (origin.protocol === 'https:' || origin.protocol === 'http:')
+      origin &&
+      !origin.opaque &&
+      (origin.protocol === 'https:' || origin.protocol === 'http:')
         ? options
             .credentialedOrigins?.(req)
             .find(entry => entry === origin.value)
@@ -99,9 +101,7 @@ export const createCorsMiddleware = (options: CorsOptions) => {
       if (!options.isOriginAllowed(requestOrigin, req)) {
         return next(rejection(requestOrigin));
       }
-      if (origin) {
-        res.setHeader('Access-Control-Allow-Origin', origin.value);
-      }
+      if (origin) setReadOnlyOrigin(res, origin.opaque ? '*' : origin.value);
     }
     appendVary(res, 'Origin');
 
@@ -127,6 +127,15 @@ export const createCorsMiddleware = (options: CorsOptions) => {
     res.end();
   };
 };
+
+/** An approved opaque request can only receive a credential-free response.
+ * The browser rejects '*' with credentials, even if a later handler adds them.
+ * Other requests still need their own grant and vary by Origin.
+ */
+function setReadOnlyOrigin(res: Response, origin: string): void {
+  res.removeHeader('Access-Control-Allow-Credentials');
+  res.setHeader('Access-Control-Allow-Origin', origin);
+}
 
 export interface ApplicationCorsOptions {
   /** Origins from CORS_ORIGIN, or the development defaults. */

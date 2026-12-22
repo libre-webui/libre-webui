@@ -38,8 +38,8 @@ function isNetworkHostname(hostname: string): boolean {
 
 /** Return only a single canonical origin, with no path or credentials. */
 export function parseCorsOrigin(origin: string) {
-  // An opaque origin can qualify for an explicit read grant only.
-  if (origin === 'null') return { value: 'null', protocol: '', hostname: '' };
+  // An opaque origin has no individual name to put in a response header.
+  if (origin === 'null') return { opaque: true } as const;
   let parsed: URL;
   try {
     parsed = new URL(origin);
@@ -57,6 +57,7 @@ export function parseCorsOrigin(origin: string) {
   // and alternate IP spellings instead of normalizing them into trusted hosts.
   if (!parsed.host || serializedOrigin !== origin) return undefined;
   return {
+    opaque: false as const,
     value: serializedOrigin,
     protocol: parsed.protocol,
     hostname: parsed.hostname,
@@ -80,6 +81,7 @@ export function createCorsOriginPolicy({
     if (!parsed) return false;
     if (configured.has('*') || configured.has(origin)) return true;
     return (
+      !parsed.opaque &&
       allowNetworkOrigins &&
       (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
       isNetworkHostname(parsed.hostname)
