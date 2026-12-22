@@ -505,3 +505,83 @@ test('chat, Work, discovery, and generated media clients disable redirects', () 
     'pluginVideoGenerationService.ts'
   );
 });
+
+test('the document picker exposes the separate embedding catalogs only on bundled routes', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({ url: String(url), body: JSON.parse(init.body) });
+    return Response.json({ data: [{ embedding: [0.5, 0.25] }] });
+  });
+  for (const [provider, count, example] of [
+    ['openrouter', 43, 'mongodb/voyage-4-large'],
+    ['openai', 3, 'text-embedding-3-small'],
+    ['mistral', 4, 'codestral-embed-2505'],
+  ]) {
+    const plugin = readBundledPlugin(provider);
+    let variables = {};
+    let trusted = true;
+    const service = new PluginEmbeddingService({
+      getAllPlugins: () => [plugin],
+      getApiKey: (_plugin, user) => (user === 'owner' ? 'fixture-key' : null),
+      getPluginVariables: () => variables,
+      usesTrustedBundledRouting: () => trusted,
+      validateEndpointUrl: endpoint => endpoint,
+    });
+    const choices = async () =>
+      (await service.getAvailableEmbeddingModels('owner'))
+        .filter(m => m.fromEmbeddingCapability)
+        .map(m => m.model);
+    const ids = await choices();
+    assert.equal(ids.length, count, provider);
+    assert.ok(ids.includes(example));
+    assert.equal(new Set(ids).size, count);
+    for (const id of ids) {
+      assert.deepEqual(
+        await service.executeEmbeddingRequest(id, 'input', provider, 'owner'),
+        { embeddings: [[0.5, 0.25]] }
+      );
+      assert.deepEqual(calls.pop(), {
+        url: plugin.endpoint.replace('/chat/completions', '/embeddings'),
+        body: { model: id, input: 'input' },
+      });
+      assert.ok(!plugin.model_map.includes(id), id);
+      assert.equal(
+        await service.getPluginForEmbedding(id, provider, 'owner'),
+        plugin
+      );
+    }
+    assert.equal(
+      await service.getPluginForEmbedding(example, undefined, 'owner'),
+      null
+    );
+    assert.deepEqual(await service.getAvailableEmbeddingModels('other'), []);
+    assert.equal(
+      await service.getPluginForEmbedding(example, provider, 'other'),
+      null
+    );
+    plugin.model_map.push(example);
+    assert.deepEqual(await choices(), []);
+    assert.equal(
+      (await service.getAvailableEmbeddingModels('owner')).filter(
+        row => row.model === example
+      ).length,
+      1
+    );
+    plugin.model_map.pop();
+    trusted = false;
+    assert.deepEqual(await choices(), []);
+    trusted = true;
+    for (const overrides of [
+      { endpoint: 'https://gateway.example/v1/chat/completions' },
+      { base_url: 'https://gateway.example/v1' },
+      { models_endpoint: 'https://gateway.example/v1/models' },
+    ]) {
+      variables = overrides;
+      assert.deepEqual(await choices(), []);
+      assert.equal(
+        await service.getPluginForEmbedding(example, provider, 'owner'),
+        null
+      );
+    }
+  }
+});

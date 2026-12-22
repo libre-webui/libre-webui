@@ -455,6 +455,8 @@ export class PluginService {
       this.ensurePluginsDirectory();
     }
     this.embeddingService = new PluginEmbeddingService({
+      usesTrustedBundledRouting: plugin =>
+        this.usesTrustedBundledRouting(plugin),
       getAllPlugins: userId => this.getActivePluginsUnchecked(userId),
       getApiKey: (plugin, userId) => this.getApiKey(plugin, userId),
       getPluginVariables: (plugin, userId) =>

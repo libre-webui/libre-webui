@@ -518,6 +518,13 @@ policies before enabling a service for sensitive projects.
 
 Embedding-capable plugins can appear in the document embedding settings. Libre WebUI also detects likely Ollama embedding models such as `nomic-embed-text`, `bge`, `e5`, `gte`, and similar model names.
 
+For the bundled OpenAI, Mistral and OpenRouter connections the document
+picker also knows the text embedding IDs published separately from chat.
+Those fallback choices require a credential, use the existing provider's
+derived embeddings URL, and require an explicit provider selection. They do
+not override a provider's discovered embedding list or apply to custom
+gateways. They stay out of Chat and Work.
+
 When no embedding model is discovered, the UI falls back to `nomic-embed-text` as the local default candidate.
 
 ## Plugin Development Notes
