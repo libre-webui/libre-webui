@@ -1605,9 +1605,7 @@ export class PluginService {
     const updatedAt = this.discoveredModelsUpdatedAt.get(cacheKey);
     if (!models || !updatedAt) return true;
 
-    // A catalog stored before context windows were captured has none of them.
-    // Waiting out the whole refresh interval would leave every provider model
-    // without a window for hours after an upgrade, so it is refreshed once.
+    // Refresh earlier parser versions once without dropping the last good list.
     if (this.discoveredCatalogIsLegacy.get(cacheKey)) return true;
 
     return Date.now() - updatedAt >= modelDiscoveryTtlMs();
@@ -2404,6 +2402,25 @@ export class PluginService {
     return pluginActivationService.deactivate(id, userId);
   }
 
+  /**
+   * Chat and Work may see a selection before a worker has the corresponding
+   * catalog. Refresh only a due, active provider and re-read its user-scoped
+   * definition so a concurrent deactivation cannot authorize a request.
+   */
+  async refreshMissingModel(
+    plugin: Plugin,
+    userId?: string
+  ): Promise<Plugin | null> {
+    if (
+      !plugin.active ||
+      !(await this.isModelDiscoveryDue(plugin.id, userId))
+    ) {
+      return plugin;
+    }
+    await this.discoverModelsResult(plugin.id, userId).catch(() => undefined);
+    return this.getPlugin(plugin.id, userId);
+  }
+
   // Get the active plugin for a specific model
   async getActivePluginForModel(
     model: string,
@@ -2419,18 +2436,8 @@ export class PluginService {
         throw new Error(`Plugin is not active: ${pluginId}`);
       }
       if (!plugin.model_map.includes(model)) {
-        // The UI offers a live-fetched catalog, so a just-released provider
-        // model can be requested before the shared store carries it — and an
-        // external worker resolves from the shared store only. Refresh a due
-        // catalog once before rejecting; the discovery backoff keeps a
-        // mistyped model from probing the provider on every request.
-        if (await this.isModelDiscoveryDue(pluginId, userId)) {
-          await this.discoverModelsResult(pluginId, userId).catch(
-            () => undefined
-          );
-          plugin = await this.getPlugin(pluginId, userId);
-        }
-        if (!plugin?.model_map.includes(model)) {
+        plugin = await this.refreshMissingModel(plugin, userId);
+        if (!plugin?.active || !plugin.model_map.includes(model)) {
           throw new Error(
             `Model ${model} is not supported by plugin ${pluginId}`
           );

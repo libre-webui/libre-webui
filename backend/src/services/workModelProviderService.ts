@@ -147,7 +147,8 @@ interface WorkModelProviderDependencies {
   plugins: Pick<
     typeof pluginService,
     'getActivePlugins' | 'getPlugin' | 'getApiKey' | 'getPluginVariables'
-  >;
+  > &
+    Partial<Pick<typeof pluginService, 'refreshMissingModel'>>;
   post: ProviderPost;
   recordPluginUsage?: (usage: PluginUsageEventInput) => void;
   strandsAccess?: (userId: string) => Promise<boolean>;
@@ -451,10 +452,21 @@ export class WorkModelProviderService {
         'WORK_PLUGIN_ID_REQUIRED'
       );
     }
-    const plugin = await this.dependencies.plugins.getPlugin(
+    let plugin = await this.dependencies.plugins.getPlugin(
       cleanedProviderId,
       userId
     );
+    if (
+      plugin?.active &&
+      !plugin.model_map.includes(model) &&
+      this.dependencies.plugins.refreshMissingModel
+    ) {
+      assertWorkPluginType(plugin);
+      plugin = await this.dependencies.plugins.refreshMissingModel(
+        plugin,
+        userId
+      );
+    }
     if (!plugin || !plugin.active) {
       throw new WorkModelProviderError(
         `Plugin "${cleanedProviderId}" is not active.`,

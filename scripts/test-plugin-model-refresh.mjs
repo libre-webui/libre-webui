@@ -760,3 +760,59 @@ test('Gemini discovery reads every models.list page from the generateContent end
     await provider.close();
   }
 });
+
+test('Work refreshes a missing model only for a due, active provider owned by this user', async () => {
+  const { WorkModelProviderService } = await import(
+    pathToFileURL(
+      path.join(distRoot, 'services', 'workModelProviderService.js')
+    ).href
+  );
+  const provider = await startProvider();
+  const service = new PluginService();
+  const admin = upsertTestUser('work-model-admin', 'admin');
+  const user = upsertTestUser('work-model-user', 'user');
+  const other = upsertTestUser('work-model-other', 'user');
+  const pluginId = 'work-model-provider';
+  await installProvider(service, pluginId, provider.baseUrl, admin.id);
+  try {
+    await service.activatePlugin(pluginId, user.id);
+    provider.state.models = ['model-b'];
+    const requests = provider.state.requests;
+    const selection = { providerType: 'plugin', providerId: pluginId };
+    const work = new WorkModelProviderService({ plugins: service });
+    const check = (model, owner) =>
+      work.assertModelSupportsTools(model, selection, owner.id);
+    await assert.rejects(check('model-b', other), {
+      code: 'WORK_PLUGIN_UNAVAILABLE',
+    });
+    await assert.rejects(check('model-b', user), {
+      code: 'WORK_PLUGIN_MODEL_UNAVAILABLE',
+    });
+    assert.equal(provider.state.requests, requests);
+
+    // Advance the persisted catalog's age without sleeping or changing the clock.
+    databaseModule
+      .getDatabase()
+      .prepare(
+        'UPDATE plugin_discovered_models SET updated_at = 1 WHERE user_id = ? AND plugin_id = ?'
+      )
+      .run(user.id, pluginId);
+    const worker = new WorkModelProviderService({
+      plugins: new PluginService(),
+    });
+    await worker.assertModelSupportsTools('model-b', selection, user.id);
+    assert.equal(provider.state.requests, requests + 1);
+    await assert.rejects(
+      worker.assertModelSupportsTools('model-a', selection, user.id),
+      { code: 'WORK_PLUGIN_MODEL_UNAVAILABLE' }
+    );
+    await assert.rejects(
+      worker.assertModelSupportsTools('model-b', selection, other.id),
+      { code: 'WORK_PLUGIN_UNAVAILABLE' }
+    );
+    assert.equal(provider.state.requests, requests + 1);
+  } finally {
+    await service.deletePlugin(pluginId);
+    await provider.close();
+  }
+});
