@@ -58,10 +58,10 @@ conflicts with the packaged `npx libre-webui` server.
 ## Requirements
 
 - An Apple Silicon Mac (M1 or newer).
-- macOS with the Xcode command-line tools available.
-- Python 3.10 to 3.14. MLX 0.32.0, which the Bonsai pack is built against,
-  publishes no wheels for newer Python versions. `uv` picks a matching Python
-  on its own.
+- macOS 14 or later with the Xcode command-line tools available.
+- Python 3.11 to 3.14. Transformers 5.25.0 requires Python 3.11 or later.
+  MLX 0.32.0 publishes no wheels after Python 3.14. `uv` picks a matching
+  Python on its own.
 - Enough unified memory for the selected model, its KV cache, and macOS.
 - Libre WebUI running natively. The source development workflow is the simplest
   setup because both backends can use the Mac loopback interface.
@@ -84,8 +84,8 @@ The script:
 
 1. Installs the versions the pack's loader was built against (`mlx` 0.32.0,
    `mlx-lm` 0.31.3, `mlx-vlm` 0.6.3) in an isolated environment, with
-   `transformers` 5.10.4 instead of the pack's 5.5.0 to stay clear of two
-   file-write advisories in older releases.
+   `transformers` 5.25.0 to address the earlier file-write advisories and
+   [the model pin advisory](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6).
 2. Downloads the model into the Hugging Face cache at a pinned revision. The
    first run fetches about 8.6 GB; later runs use the cache. The optional MTP
    draft head is skipped because the server does not use it.
@@ -104,7 +104,7 @@ Inspect the resolved launch without loading anything:
 uv run server.py --dry-run
 ```
 
-Without uv, use a virtual environment on Python 3.10 to 3.14:
+Without uv, use a virtual environment on Python 3.11 to 3.14.
 
 ```bash
 cd examples/mlx-lm-server
