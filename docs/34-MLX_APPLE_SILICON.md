@@ -301,7 +301,7 @@ uv tool upgrade mlx-lm
 
 The Python in use is newer than 3.14. `uv run server.py` picks a supported
 version by itself; for a virtual environment, create it with `python3.13` or
-another version from 3.10 to 3.14.
+another version from 3.11 to 3.14.
 
 **Libre WebUI shows the model but requests fail**
 
