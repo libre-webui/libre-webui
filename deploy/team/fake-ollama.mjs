@@ -134,9 +134,15 @@ const server = http.createServer(async (request, response) => {
                   function: {
                     name: 'run_command',
                     arguments: {
-                      command:
-                        'printf ready > /workspace/.libre-work-tool-ready.tmp && mv /workspace/.libre-work-tool-ready.tmp /workspace/.libre-work-tool-ready && sleep 60; printf LIBRE_WORK_TOOL_FINISHED',
-                      timeout_ms: 90000,
+                      // The drill releases the command only after killing its
+                      // worker. A slow replica restart must not win a timer race.
+                      command: [
+                        'printf "%s" "$$" > /workspace/.libre-work-tool-ready.tmp',
+                        'mv /workspace/.libre-work-tool-ready.tmp /workspace/.libre-work-tool-ready',
+                        'while [ ! -f /workspace/.libre-work-tool-release ]; do sleep 0.2; done',
+                        'printf LIBRE_WORK_TOOL_FINISHED',
+                      ].join(' && '),
+                      timeout_ms: 300000,
                     },
                   },
                 },

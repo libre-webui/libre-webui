@@ -239,8 +239,9 @@ test(
           reject(error);
         });
       });
-    const killAndRestartWorker = () => {
+    const killAndRestartWorker = afterKill => {
       command(['kill', '--signal', 'KILL', 'durable-worker']);
+      afterKill?.();
       command(['start', 'durable-worker']);
     };
     const readSseEvent = async response => {
@@ -1112,7 +1113,7 @@ test(
     );
 
     // Exercise an actual Work function call in an isolated sandbox. The
-    // worker dies while `run_command` is sleeping; durable replay records the
+    // worker dies while `run_command` awaits release; durable replay records the
     // missing result as outcome-unknown instead of executing the call twice.
     const jobsBeforeWork = new Set(
       (
@@ -1165,9 +1166,9 @@ test(
         [
           'exec',
           workContainer,
-          'test',
-          '-s',
-          '/workspace/.libre-work-tool-ready',
+          'sh',
+          '-ec',
+          'kill -0 "$(cat /workspace/.libre-work-tool-ready)"',
         ],
         { encoding: 'utf8', timeout: 30_000 }
       );
@@ -1202,12 +1203,21 @@ test(
           .filter(Boolean)
           .map(line => JSON.parse(line))
           .filter(container => container.Service === 'libre-webui')
-          .filter(container => container.State === 'running').length === 3
+          .filter(
+            container =>
+              container.State === 'running' && container.Health === 'healthy'
+          ).length === 3
       );
     });
-    // Give the restarted process time to enter the Work recovery branch; the
-    // shared job, run, and sandbox must remain untouched afterward.
-    await sleep(1_000);
+    // Readiness proves startup finished. The command must still be running,
+    // even if the restart took longer than a typical tool call.
+    hostDocker([
+      'exec',
+      workContainer,
+      'sh',
+      '-ec',
+      'kill -0 "$(cat /workspace/.libre-work-tool-ready)"',
+    ]);
     assert.equal(
       sql(`SELECT state FROM platform_jobs WHERE id = '${workJob.id}'`),
       'running'
@@ -1220,7 +1230,14 @@ test(
       hostDocker(['inspect', '--format', '{{.State.Running}}', workContainer]),
       'true'
     );
-    killAndRestartWorker();
+    killAndRestartWorker(() => {
+      hostDocker([
+        'exec',
+        workContainer,
+        'touch',
+        '/workspace/.libre-work-tool-release',
+      ]);
+    });
     const recoveredWork = await waitForJob(
       workJob.id,
       adminToken,
