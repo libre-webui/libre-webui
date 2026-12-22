@@ -2168,3 +2168,110 @@ test('generated titles never leak model thinking', () => {
   // The prompt itself tells reasoning models to keep their thinking out.
   assert.match(buildTitlePrompt(source), /do not think out loud/i);
 });
+
+test('Mistral non-streaming replies retain nested thinking, text and tool calls', () => {
+  const calls = [
+    {
+      id: 'mistral-call',
+      type: 'function',
+      function: {
+        name: 'read_file',
+        arguments: '{"path":"README.md"}',
+      },
+    },
+  ];
+  const response = pluginChatAdapter.convertProviderResponse(
+    { id: 'mistral', endpoint: 'https://api.mistral.ai/v1/chat/completions' },
+    {
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            content: [
+              {
+                type: 'thinking',
+                thinking: [
+                  { type: 'text', text: 'Inspect ' },
+                  { type: 'text', text: 'the file.' },
+                ],
+              },
+              { type: 'text', text: 'Reading ' },
+              { type: 'text', text: 'now.' },
+            ],
+            tool_calls: calls,
+          },
+          finish_reason: 'tool_calls',
+        },
+      ],
+    },
+    'mistral-large-4-0'
+  );
+  assert.equal(
+    pluginResponse.extractPluginAssistantThinking(response),
+    'Inspect the file.'
+  );
+  assert.match(
+    pluginResponse.extractPluginAssistantContent(response),
+    /^Reading now\./
+  );
+  assert.deepEqual(response.choices[0].message.tool_calls, calls);
+  assert.equal(response.choices[0].finish_reason, 'tool_calls');
+});
+
+test('Mistral streaming handles thinking/text transition arrays and fragmented tool calls', async () => {
+  const events = [
+    {
+      content: [
+        { type: 'thinking', thinking: [{ type: 'text', text: 'Inspect ' }] },
+      ],
+    },
+    {
+      content: [
+        { type: 'thinking', thinking: [{ type: 'text', text: 'the file.' }] },
+        { type: 'text', text: 'Reading ' },
+      ],
+    },
+    {
+      content: 'now.',
+      tool_calls: [
+        {
+          index: 0,
+          id: 'mistral-call',
+          type: 'function',
+          function: { name: 'read_file', arguments: '{"path":' },
+        },
+      ],
+    },
+    { tool_calls: [{ index: 0, function: { arguments: '"README.md"}' } }] },
+  ];
+  const sse =
+    events
+      .map(delta => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`)
+      .join('') + 'data: [DONE]\n\n';
+  const chunks = [];
+  for await (const chunk of pluginStreamAdapter.streamOpenAICompatibleResponse(
+    new Response(sse)
+  ))
+    chunks.push(chunk);
+  assert.equal(
+    chunks
+      .filter(c => c.type === 'reasoning')
+      .map(c => c.content)
+      .join(''),
+    'Inspect the file.'
+  );
+  assert.equal(
+    chunks
+      .filter(c => c.type === 'content')
+      .map(c => c.content)
+      .join(''),
+    'Reading now.'
+  );
+  const call = chunks.find(c => c.type === 'tool_call').toolCall;
+  assert.equal(call.name, 'read_file');
+  assert.equal(call.arguments, '{"path":"README.md"}');
+  assert.equal(
+    call.providerMetadata.openAIReasoningContent,
+    'Inspect the file.'
+  );
+});

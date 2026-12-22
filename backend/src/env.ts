@@ -39,5 +39,25 @@ for (const envFile of [
   }
 }
 
+// v0.46.3 shipped this public value in backend/.env.example. A local
+// developer who copied the file should get the same private, persistent
+// key as a fresh install. Never sign with the published example.
+if (
+  process.env.JWT_SECRET?.trim() ===
+    'your-super-secret-jwt-key-change-this-in-production' &&
+  (process.env.NODE_ENV === 'development' ||
+    (!process.env.NODE_ENV && process.env.npm_lifecycle_event === 'dev')) &&
+  (process.env.LIBRE_PLATFORM_MODE?.trim().toLowerCase() || 'solo') ===
+    'solo' &&
+  (process.env.DATABASE_BACKEND?.trim().toLowerCase() || 'sqlite') ===
+    'sqlite' &&
+  process.env.DOCKER_ENV !== 'true'
+) {
+  delete process.env.JWT_SECRET;
+  console.warn(
+    'Ignoring the public v0.46.3 development JWT_SECRET. Local sessions will use a private signing key.'
+  );
+}
+
 // Export a flag to confirm env is loaded
 export const ENV_LOADED = true;

@@ -17,7 +17,7 @@ export interface PostgresMigration {
   minimumCompatibleVersion: number;
 }
 
-export type PostgresMigrationMode = 'apply' | 'validate';
+export type PostgresMigrationMode = 'apply' | 'validate' | 'rolling-31';
 
 export type PostgresSchemaCompatibilityStatus =
   'uninitialized' | 'migrating' | 'compatible' | 'incompatible';

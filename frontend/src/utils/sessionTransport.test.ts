@@ -227,6 +227,86 @@ test('an instance that cannot trade the token yet leaves it in place', async () 
   }
 });
 
+test('adoption checks for the installed cookie after an interrupted response', async () => {
+  const storage = memoryStorage({ [LEGACY_TOKEN_KEY]: 'old-token' });
+  let first = true;
+  const { transport, calls } = harness(
+    call => {
+      if (pathOf(call) === '/auth/session/adopt') {
+        if (first) {
+          first = false;
+          // The browser received Set-Cookie but the response body was lost.
+          return new Response('{', { status: 200 });
+        }
+        return refusal('SESSION_ENDED');
+      }
+      assert.equal(pathOf(call), '/auth/session');
+      assert.equal('Authorization' in headersOfCall(call), false);
+      return json({ success: true, data: { session: description() } });
+    },
+    { storage }
+  );
+  assert.equal(await transport.adopt(), 'pending');
+  assert.equal(await transport.adopt(), 'adopted');
+  assert.equal(calls.length, 3);
+  assert.equal(storage.values.has(LEGACY_TOKEN_KEY), false);
+  assert.equal(transport.session()?.transport, 'cookie');
+  assert.equal(transport.isSignedIn(), true);
+  transport.clear();
+});
+
+test('an unavailable cookie check cannot discard a completed exchange', async () => {
+  for (const unavailable of [
+    () => json({}, 503),
+    () => new Response('{', { status: 200 }),
+    () => {
+      throw new TypeError('connection closed');
+    },
+  ]) {
+    const storage = memoryStorage({ [LEGACY_TOKEN_KEY]: 'old-token' });
+    const keys = memoryKeys();
+    const pair = {} as CryptoKeyPair;
+    await keys.save(pair);
+    let ready = false;
+    const { transport } = harness(
+      call => {
+        if (pathOf(call) === '/auth/session/adopt')
+          return refusal('SESSION_ENDED');
+        assert.equal(pathOf(call), '/auth/session');
+        assert.equal('Authorization' in headersOfCall(call), false);
+        if (!ready) return unavailable();
+        return json({
+          success: true,
+          data: { session: description({ bound: true }) },
+        });
+      },
+      { storage, keys }
+    );
+    let ended = 0;
+    transport.onEnded(() => {
+      ended += 1;
+    });
+    assert.equal(await transport.adopt(), 'pending');
+    assert.equal(
+      await transport.recover({
+        code: 'SESSION_ENDED',
+        marked: true,
+        sentWithToken: true,
+        attempt: 0,
+      }),
+      'give-up'
+    );
+    assert.equal(ended, 0);
+    assert.equal(keys.pair, pair);
+    ready = true;
+    assert.equal(await transport.adopt(), 'adopted');
+    assert.equal(transport.holdsToken(), false);
+    assert.equal(transport.session()?.bound, true);
+    assert.equal(keys.pair, pair);
+    transport.clear();
+  }
+});
+
 test('a token the server declares over ends the session', async () => {
   const storage = memoryStorage({ [LEGACY_TOKEN_KEY]: 'old-token' });
   const { transport } = harness(() => refusal('SESSION_ENDED'), { storage });
@@ -699,4 +779,36 @@ test('a tab that only heard about a sign-out does not delete the key of the next
   second.transport.clear();
   await new Promise(resolve => setTimeout(resolve, 5));
   assert.equal(firstKeys.pair, sharedPair);
+});
+
+test('a sign-in broadcast can precede token visibility in the other tab', async () => {
+  const storage = memoryStorage();
+  const first = harness(() => json({}), { cookieCapable: false });
+  const second = harness(() => json({}), { storage });
+  const signIns: boolean[] = [];
+  second.transport.subscribe(message => {
+    if (message.type === 'signed-in')
+      signIns.push(second.transport.holdsToken());
+  });
+  const heard = new Promise<void>(resolve => {
+    const channel = new BroadcastChannel('libre-webui-session');
+    channel.onmessage = event => {
+      if (event.data?.type === 'signed-in') {
+        channel.close();
+        resolve();
+      }
+    };
+  });
+  first.transport.acceptSignIn({ token: 'legacy-sign-in' });
+  await heard;
+  assert.deepEqual(signIns, []);
+  storage.setItem(LEGACY_TOKEN_KEY, 'legacy-sign-in');
+  second.transport.storedTokenChanged();
+  second.transport.storedTokenChanged();
+  assert.deepEqual(signIns, [true]);
+  assert.equal(
+    second.transport.requestHeaders().Authorization,
+    'Bearer legacy-sign-in'
+  );
+  first.transport.clear();
 });

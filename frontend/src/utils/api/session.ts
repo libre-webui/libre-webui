@@ -17,6 +17,7 @@
 
 import { API_BASE_URL } from '@/utils/config';
 import {
+  LEGACY_TOKEN_KEY,
   SessionTransport,
   resolveCookieCapability,
 } from '@/utils/sessionTransport';
@@ -46,6 +47,15 @@ export const session = new SessionTransport({
   storage: pageStorage(),
   now: () => Date.now(),
 });
+
+if (
+  typeof window !== 'undefined' &&
+  typeof window.addEventListener === 'function'
+) {
+  window.addEventListener('storage', event => {
+    if (event.key === LEGACY_TOKEN_KEY) session.storedTokenChanged();
+  });
+}
 
 /**
  * `fetch` for requests to the API that do not go through the HTTP client

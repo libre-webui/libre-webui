@@ -84,6 +84,9 @@ test('the bundled Meta manifest routes to the Meta Model API', () => {
     'muse-spark-1.3',
     'muse-spark-1.3-contributor',
     'muse-wonder-1.0',
+    'muse-ember-1.1',
+    'muse-spark-1.2',
+    'muse-spark-1.1',
   ]);
   const maxTokens = plugin.variables.find(
     variable => variable.name === 'max_tokens'

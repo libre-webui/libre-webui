@@ -121,6 +121,10 @@ test('muse runs headless with approvals off and its own sandbox on', () => {
   assert.ok(!args.includes('--yolo'), 'the host run keeps its sandbox');
   assert.equal(muse.promptFileOption, '--prompt-file');
   assert.equal(muse.scratchWorkspace, true);
+  assert.ok(
+    !muse.modelOptions.some(option => option.id === 'muse-spark-1.1'),
+    'Spark 1.1 is available only through the Meta API'
+  );
   assert.deepEqual(
     muse.modelOptions.map(option => option.id),
     [
@@ -128,6 +132,9 @@ test('muse runs headless with approvals off and its own sandbox on', () => {
       'muse-spark-1.3',
       'muse-spark-1.3-contributor',
       'muse-wonder-1.0',
+      'muse-ember-1.1',
+      'muse-spark-1.2',
+      'muse-wonder-full-1.0',
     ]
   );
 });
@@ -205,6 +212,7 @@ test('Codex lists the GPT-6 family alongside the bundled ChatGPT models', async 
       ['codex', ...plugin.model_map.map(model => `codex:${model}`)]
     );
     for (const [model, label] of [
+      ['gpt-6.3-astra', 'GPT-6.3 Astra'],
       ['gpt-6.2-astra', 'GPT-6.2 Astra'],
       ['gpt-6.2-sol', 'GPT-6.2 Sol'],
       ['gpt-6-astra', 'GPT-6 Astra'],
@@ -255,6 +263,18 @@ test('Claude Code lists explicit Sonnet 5.5, Opus 5.5, and Haiku 5.5 while prese
         'claude-code:claude-fable-5-2',
         'claude-code:haiku',
         'claude-code:claude-haiku-5-5',
+        'claude-code:claude-opus-5-6',
+        'claude-code:claude-sonnet-5-6',
+        'claude-code:fable',
+        'claude-code:claude-fable-5-1',
+        'claude-code:claude-fable-5',
+        'claude-code:claude-opus-5',
+        'claude-code:claude-opus-4-8',
+        'claude-code:claude-opus-4-7',
+        'claude-code:claude-opus-4-6',
+        'claude-code:claude-sonnet-5',
+        'claude-code:claude-sonnet-4-6',
+        'claude-code:claude-haiku-4-5-20251001',
       ]
     );
     const opus = models.find(
@@ -580,6 +600,18 @@ test('listAgentModels expands CLIs into per-model entries with a shared agentId'
       'claude-code:claude-fable-5-2',
       'claude-code:haiku',
       'claude-code:claude-haiku-5-5',
+      'claude-code:claude-opus-5-6',
+      'claude-code:claude-sonnet-5-6',
+      'claude-code:fable',
+      'claude-code:claude-fable-5-1',
+      'claude-code:claude-fable-5',
+      'claude-code:claude-opus-5',
+      'claude-code:claude-opus-4-8',
+      'claude-code:claude-opus-4-7',
+      'claude-code:claude-opus-4-6',
+      'claude-code:claude-sonnet-5',
+      'claude-code:claude-sonnet-4-6',
+      'claude-code:claude-haiku-4-5-20251001',
       'opencode:opencode/big-pickle',
       'opencode:openai/gpt-5.4',
     ]);
@@ -1117,6 +1149,9 @@ for (const [agent, model] of [
   ['claude-code', 'claude-opus-5-5'],
   ['claude-code', 'claude-haiku-5-5'],
   ['claude-code', 'claude-fable-5-2'],
+  ['claude-code', 'claude-opus-5-6'],
+  ['claude-code', 'claude-sonnet-5-6'],
+  ['muse', 'muse-wonder-full-1.0'],
   ['muse', 'muse-ember-1.0'],
   ['codex', 'gpt-6.1-sol'],
   ['codex', 'gpt-6.1-terra'],
@@ -1352,3 +1387,82 @@ for (const stop of ['abort', 'return', 'throw']) {
     assert.equal(records.length, 1);
   });
 }
+
+test('Chat and Work keep late CLI choices and list Pi provider models offline', async t => {
+  const { findInstalledAgentCli } = await import(serviceUrl);
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-catalog-'));
+  const previousPath = process.env.PATH;
+  t.after(() => {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+    fs.rmSync(binDir, { recursive: true, force: true });
+  });
+  const cli = (name, args, data) =>
+    fs.writeFileSync(
+      path.join(binDir, name),
+      [
+        '#!/bin/sh',
+        `[ "$*" = "${args}" ] || exit 1`,
+        "printf '%s\\n' '" + data + "'",
+        '',
+      ].join('\n'),
+      { mode: 0o755 }
+    );
+  const ids = Array.from({ length: 75 }, (_, i) => 'example/model-' + i);
+  cli(
+    'opencode',
+    'models',
+    [...ids, ids[0], 'other/nested/model:free'].join('\n')
+  );
+  cli(
+    'kiro-cli',
+    'chat --list-models --format json --no-interactive',
+    JSON.stringify({
+      models: ids.map((_, i) => ({
+        model_id: 'model-' + i,
+        model_name: 'Choice ' + i,
+      })),
+    })
+  );
+  cli(
+    'pi',
+    '--offline --no-extensions --list-models',
+    [
+      'provider  model  context  max-out  thinking  images',
+      'example  team/model-v1  128K  16K  yes  no',
+      'other    team/model-v1  1M  32K  no  yes',
+      'other    team/model-v1  1M  32K  no  yes',
+      'No other models were found.',
+    ].join('\n')
+  );
+  process.env.PATH = binDir;
+  const listed = await agentCliService.listAgentModels();
+  for (const [id, expected] of [
+    ['opencode', [...ids, 'other/nested/model:free']],
+    ['kiro', ids.map((_, i) => 'model-' + i)],
+    ['pi', ['example/team/model-v1', 'other/team/model-v1']],
+  ]) {
+    const installed = await findInstalledAgentCli(id);
+    assert.deepEqual(
+      installed.options.map(option => option.id),
+      expected,
+      id
+    );
+    assert.deepEqual(
+      listed.filter(m => m.agentId === id && m.id !== id).map(m => m.id),
+      expected.map(model => id + ':' + model),
+      id
+    );
+  }
+  assert.ok(listed.some(m => m.id === 'pi'));
+});
+
+test('CLI discovery rejects partial output when the process fails', async t => {
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-partial-'));
+  t.after(() => fs.rmSync(binDir, { recursive: true, force: true }));
+  const binary = path.join(binDir, 'opencode');
+  fs.writeFileSync(binary, '#!/bin/sh\necho provider/model\nexit 1\n', {
+    mode: 0o755,
+  });
+  assert.deepEqual(await definition('opencode').discoverModels(binary), []);
+});

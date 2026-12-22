@@ -9,7 +9,8 @@ import express from 'express';
 import { initializeSQLitePlatformStorageFixture } from './lib/platform-storage-fixture.mjs';
 
 process.env.ENCRYPTION_KEY ||= '0'.repeat(64);
-process.env.JWT_SECRET ||= 'plugin-routing-test-jwt-secret-of-at-least-32-characters';
+process.env.JWT_SECRET ||=
+  'plugin-routing-test-jwt-secret-of-at-least-32-characters';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -4927,6 +4928,127 @@ test('Chat streams Gemini from streamGenerateContent with the whole conversation
               },
             },
           ]);
+        }
+      )
+  );
+});
+
+test('the Hugging Face catalog update preserves v0.46.3 key bindings only on unchanged routes', () => {
+  const plugin = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'plugins', 'huggingface.json'), 'utf8')
+  );
+  const {
+    getCredentialBindingDefinitionFingerprint: binding,
+    getPluginDefinitionFingerprint: fingerprint,
+  } = pluginDefinitionTrust;
+  const previous = structuredClone(plugin);
+  previous.model_map.length = 124;
+  previous.capabilities.image.model_map.length = 10;
+  previous.capabilities.embedding.model_map.length = 14;
+  assert.equal(
+    fingerprint(previous),
+    'be7e0840746816d6adaf6638a36d1339b7a557f7a2b0994c1574782977578a24'
+  );
+  assert.equal(binding(plugin), fingerprint(previous));
+  assert.equal(
+    binding(plugin, ['https://example.test/models/{model}']),
+    binding(previous, ['https://example.test/models/{model}'])
+  );
+  assert.notEqual(
+    binding(plugin, ['https://{model}.example.test']),
+    binding(previous, ['https://{model}.example.test'])
+  );
+  const changed = structuredClone(plugin);
+  changed.capabilities.image.endpoint = 'https://other.example.test/{model}';
+  assert.notEqual(binding(changed), binding(plugin));
+
+  const catalogOnly = structuredClone(previous);
+  catalogOnly.capabilities.image.model_map.push('new-owner/new-image-model');
+  assert.equal(
+    catalogOnly.capabilities.image.endpoint,
+    'https://router.huggingface.co/hf-inference/models/{model}'
+  );
+  assert.equal(binding(catalogOnly), fingerprint(previous));
+
+  for (const mutate of [
+    definition => {
+      definition.endpoint = 'https://other.example.test/v1/chat/completions';
+    },
+    definition => {
+      definition.capabilities.image.endpoint =
+        'https://router.huggingface.co/other-path/{model}';
+    },
+    definition => {
+      definition.capabilities.image.endpoint =
+        'https://{model}.example.test/generate';
+    },
+    definition => {
+      definition.auth.header = 'X-Api-Key';
+    },
+    definition => {
+      definition.auth.prefix = '';
+    },
+    definition => {
+      definition.auth.key_env = 'OTHER_API_KEY';
+    },
+  ]) {
+    const altered = structuredClone(plugin);
+    mutate(altered);
+    assert.notEqual(binding(altered), fingerprint(previous));
+    assert.equal(binding(altered), fingerprint(altered));
+  }
+  assert.equal(
+    binding(plugin, [{ image_endpoint: 'https://{model}.example.test' }]),
+    fingerprint(plugin)
+  );
+});
+
+test('OpenRouter media discovery keeps prompt models and excludes batch and source-only transformations', async () => {
+  const user = upsertTestUser('openrouter-media-discovery-admin', 'admin');
+  const service = new PluginService();
+  const plugin = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'plugins', 'openrouter.json'), 'utf8')
+  );
+  await withPatchedProperties(
+    service,
+    {
+      getPlugin: () => plugin,
+      getPluginVariables: () => ({}),
+      getApiKey: () => 'synthetic-key',
+    },
+    () =>
+      withStubbedFetch(
+        async () =>
+          jsonResponse({
+            data: [
+              { id: 'vendor/text-video', required_input_modalities: ['text'] },
+              { id: 'vendor/text-video:batch' },
+              {
+                id: 'vendor/animate',
+                required_input_modalities: ['text', 'image'],
+              },
+              {
+                id: 'vendor/background',
+                architecture: { input_modalities: ['image'] },
+              },
+              {
+                id: 'vendor/optional-image',
+                architecture: { input_modalities: ['image', 'text'] },
+              },
+            ],
+          }),
+        async () => {
+          for (const capability of ['image', 'video']) {
+            const result = await service.discoverCapabilityModels(
+              'openrouter',
+              capability,
+              user.id
+            );
+            assert.deepEqual(result.models, [
+              'vendor/text-video',
+              'vendor/optional-image',
+            ]);
+          }
         }
       )
   );

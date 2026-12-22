@@ -142,3 +142,20 @@ test('searches provider identity and configured model ids', () => {
   assert.equal(pluginMatchesProviderSearch(plugin, 'missing'), false);
   assert.equal(pluginMatchesProviderSearch(plugin, '   '), true);
 });
+
+test('OpenRouter can list a model in both text and media catalogs', () => {
+  const text = 'google/gemini-3-pro-image';
+  const audio = 'openai/gpt-audio-mini';
+  const decision = 'subquadratic/subq-snap-1.3';
+  const input = {
+    id: 'openrouter',
+    model_map: [text, audio, decision],
+    capabilities: {
+      image: { model_map: [text, 'image-only'] },
+      audio: { model_map: [audio] },
+      decision: { model_map: [decision] },
+    },
+  };
+  assert.deepEqual(getPluginChatModels(input), [text, audio]);
+  assert.deepEqual(getPluginChatModels({ ...input, id: 'other' }), []);
+});

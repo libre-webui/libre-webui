@@ -51,6 +51,7 @@ export interface OpenAIResponsesPayloadOptions {
   stateScope?: string;
   /** How hard the model should reason, when the caller has an opinion. */
   reasoningEffort?: string;
+  accessPrograms?: { cyber: string };
 }
 
 export interface OpenAIResponsesPayload extends JsonObject {
@@ -432,6 +433,9 @@ export function buildOpenAIResponsesPayload(
   return {
     model,
     input: toOpenAIResponsesInput(messages, options.stateScope),
+    ...(options.accessPrograms
+      ? { access_programs: options.accessPrograms }
+      : {}),
     store: false,
     include: ['reasoning.encrypted_content'],
     ...(tools.length > 0 ? { tools } : {}),

@@ -214,6 +214,7 @@ export class PluginSTTService {
     model: string,
     audio: STTAudioFile,
     options: {
+      pluginId: string;
       language?: string;
       prompt?: string;
       signal?: AbortSignal;
@@ -227,7 +228,13 @@ export class PluginSTTService {
     form.append('model', model);
     form.append('response_format', 'json');
     if (options.language) form.append('language', options.language);
-    if (options.prompt) form.append('prompt', options.prompt);
+    if (
+      options.pluginId === 'openai' &&
+      model === 'gpt-4o-transcribe-diarize'
+    ) {
+      // Required above 30 seconds. This model does not accept a prompt.
+      form.append('chunking_strategy', 'auto');
+    } else if (options.prompt) form.append('prompt', options.prompt);
     return providerRequest({
       url: endpoint,
       method: 'POST',

@@ -179,6 +179,8 @@ test('Claude inference profiles go to the same Region bedrock-runtime Messages r
   // bedrock-runtime, through cross-Region inference profiles.
   for (const region of ['us-east-1', 'eu-central-1', 'ap-southeast-2']) {
     for (const model of [
+      'global.anthropic.claude-fable-5-1',
+      'global.anthropic.claude-fable-5-2',
       'global.anthropic.claude-haiku-5-5',
       'us.anthropic.claude-haiku-5-5',
       'eu.anthropic.claude-sonnet-5-5',
@@ -218,8 +220,21 @@ test('Claude inference profiles go to the same Region bedrock-runtime Messages r
     'non-Mantle endpoints are never rewritten'
   );
   assert.deepEqual(bedrock.BEDROCK_RUNTIME_CLAUDE_MODELS, [
+    'global.anthropic.claude-fable-5-1',
+    'global.anthropic.claude-fable-5-2',
     'global.anthropic.claude-haiku-5-5',
     'global.anthropic.claude-sonnet-5-5',
+    'global.anthropic.claude-opus-5-6',
+    'global.anthropic.claude-sonnet-5-6',
+    'global.anthropic.claude-mythos-5-1',
+    'global.anthropic.claude-mythos-5-2',
+    'global.anthropic.claude-fable-5',
+    'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+    'global.anthropic.claude-opus-4-7',
+    'global.anthropic.claude-opus-4-8',
+    'global.anthropic.claude-opus-5',
+    'global.anthropic.claude-opus-5-5',
+    'global.anthropic.claude-sonnet-5',
   ]);
   for (const model of bedrock.BEDROCK_RUNTIME_CLAUDE_MODELS) {
     assert.ok(
@@ -511,4 +526,61 @@ test('clients that throw on a 400 fall back the same way', async () => {
     ),
     /throttled/
   );
+});
+
+// Catalog baseline from AWS endpoint availability and each linked model card.
+// Model access still depends on Region and account permissions.
+test('the refreshed Bedrock catalog includes compatible chat families', () => {
+  for (const model of [
+    'global.anthropic.claude-fable-5-2',
+    'google.gemma-4-31b',
+    'minimax.minimax-m2.5',
+    'mistral.devstral-2-123b',
+    'moonshotai.kimi-k2.5',
+    'nvidia.nemotron-super-3-120b',
+    'openai.gpt-6.2-astra',
+    'qwen.qwen3-coder-next',
+    'xai.grok-4.6',
+    'zai.glm-5',
+  ]) {
+    assert.ok(plugin.model_map.includes(model), model);
+  }
+  assert.equal(new Set(plugin.model_map).size, plugin.model_map.length);
+  assert.ok(!plugin.model_map.includes('openai.gpt-oss-safeguard-120b'));
+});
+
+test('hosted GPT models prefer OpenAI routes while GPT-OSS keeps Mantle', async () => {
+  const models = plugin.model_map.filter(model =>
+    /^openai\.gpt-(?:daybreak-blue-)?[56]/.test(model)
+  );
+  assert.ok(models.length >= 10);
+  for (const model of models) {
+    const expected =
+      'https://bedrock-mantle.us-east-1.api.aws/openai/v1/chat/completions';
+    assert.equal(
+      bedrock.pluginChatEndpoint(plugin, defaultEndpoint, model),
+      expected
+    );
+    const urls = [];
+    await bedrock.requestPluginChat(
+      plugin,
+      defaultEndpoint,
+      model,
+      async url => {
+        urls.push(url);
+        return { ok: true };
+      }
+    );
+    assert.deepEqual(urls, [expected]);
+  }
+  for (const model of [
+    'openai.gpt-oss-20b',
+    'openai.gpt-oss-120b',
+    'openai.gpt-oss-safeguard-120b',
+  ]) {
+    assert.equal(
+      bedrock.pluginChatEndpoint(plugin, defaultEndpoint, model),
+      defaultEndpoint
+    );
+  }
 });

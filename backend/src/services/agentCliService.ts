@@ -122,6 +122,18 @@ export const AGENT_CLI_DEFINITIONS: AgentCliDefinition[] = [
       { id: 'claude-fable-5-2', label: 'Fable 5.2' },
       { id: 'haiku', label: 'Haiku' },
       { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+      { id: 'claude-opus-5-6', label: 'Opus 5.6' },
+      { id: 'claude-sonnet-5-6', label: 'Sonnet 5.6' },
+      { id: 'fable', label: 'Fable' },
+      { id: 'claude-fable-5-1', label: 'Fable 5.1' },
+      { id: 'claude-fable-5', label: 'Fable 5' },
+      { id: 'claude-opus-5', label: 'Opus 5' },
+      { id: 'claude-opus-4-8', label: 'Opus 4.8' },
+      { id: 'claude-opus-4-7', label: 'Opus 4.7' },
+      { id: 'claude-opus-4-6', label: 'Opus 4.6' },
+      { id: 'claude-sonnet-5', label: 'Sonnet 5' },
+      { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6' },
+      { id: 'claude-haiku-4-5-20251001', label: 'Haiku 4.5' },
     ],
   },
   {
@@ -159,6 +171,7 @@ export const AGENT_CLI_DEFINITIONS: AgentCliDefinition[] = [
       { id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' },
       { id: 'gpt-5.5', label: 'GPT-5.5' },
       { id: 'gpt-5.3-codex-spark', label: 'GPT-5.3 Codex Spark' },
+      { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
     ],
   },
   {
@@ -210,7 +223,7 @@ export const AGENT_CLI_DEFINITIONS: AgentCliDefinition[] = [
     ],
     promptFileOption: '--prompt-file',
     scratchWorkspace: true,
-    // The Meta Model API's Muse models; Muse has no command that lists them.
+    // Muse Code also offers subscription models outside the Meta Model API.
     modelOptions: [
       { id: 'muse-ember-1.0', label: 'Muse Ember 1.0' },
       { id: 'muse-spark-1.3', label: 'Muse Spark 1.3' },
@@ -219,6 +232,9 @@ export const AGENT_CLI_DEFINITIONS: AgentCliDefinition[] = [
         label: 'Muse Spark 1.3 Contributor',
       },
       { id: 'muse-wonder-1.0', label: 'Muse Wonder 1.0' },
+      { id: 'muse-ember-1.1', label: 'Muse Ember 1.1' },
+      { id: 'muse-spark-1.2', label: 'Muse Spark 1.2' },
+      { id: 'muse-wonder-full-1.0', label: 'Muse Wonder Full 1.0' },
     ],
   },
   {
@@ -257,6 +273,12 @@ export const AGENT_CLI_DEFINITIONS: AgentCliDefinition[] = [
       NEUTRAL_SYSTEM_PROMPT,
       ...(model ? ['--model', model] : []),
     ],
+    discoverModels: binaryPath =>
+      discoverCliModels(
+        binaryPath,
+        ['--offline', '--no-extensions', '--list-models'],
+        parsePiCatalog
+      ),
   },
 ];
 
@@ -287,7 +309,8 @@ export function resolveBinary(command: string): string | null {
 
 const MODEL_DISCOVERY_TIMEOUT_MS = 10_000;
 const MODEL_DISCOVERY_TTL_MS = 5 * 60_000;
-const MAX_DISCOVERED_MODELS = 40;
+// Bound the process output, not the number of models in a valid catalogue.
+const MAX_DISCOVERY_BYTES = 2_000_000;
 const discoveryCache = new Map<
   string,
   { at: number; options: AgentCliModelOption[] }
@@ -309,22 +332,32 @@ async function discoverCliModels(
       env: process.env,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    let output = '';
+    const chunks: Buffer[] = [];
+    let size = 0;
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       resolve([]);
     }, MODEL_DISCOVERY_TIMEOUT_MS);
     child.stdout.on('data', (data: Buffer) => {
-      output += data.toString();
-      if (output.length > 100_000) child.kill('SIGKILL');
+      size += data.length;
+      if (size > MAX_DISCOVERY_BYTES) child.kill('SIGKILL');
+      else chunks.push(data);
     });
     child.on('error', () => {
       clearTimeout(timer);
       resolve([]);
     });
-    child.on('close', () => {
+    child.on('close', code => {
       clearTimeout(timer);
-      resolve(parse(output));
+      if (code !== 0 || size > MAX_DISCOVERY_BYTES) return resolve([]);
+      const seen = new Set<string>();
+      resolve(
+        parse(Buffer.concat(chunks).toString('utf8')).filter(({ id }) => {
+          if (!/^[\w./:@+-]{1,200}$/.test(id) || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        })
+      );
     });
   });
   discoveryCache.set(cacheKey, { at: Date.now(), options });
@@ -336,9 +369,28 @@ function parseOpencodeCatalog(output: string): AgentCliModelOption[] {
   return output
     .split('\n')
     .map(line => line.trim())
-    .filter(line => /^[\w.-]+\/[\w./:@-]+$/.test(line))
-    .slice(0, MAX_DISCOVERED_MODELS)
+    .filter(line => /^[\w.-]+\/[\w./:@+-]+$/.test(line))
     .map(id => ({ id, label: id }));
+}
+
+/** Pi prints a padded table. Keep the provider, even for nested model IDs. */
+function parsePiCatalog(output: string): AgentCliModelOption[] {
+  const lines = output.split('\n').map(line => line.trim());
+  const header = lines.findIndex(line =>
+    /^provider\s+model\s+context\s+max-out\s+thinking\s+images$/.test(line)
+  );
+  if (header === -1) return [];
+  const options: AgentCliModelOption[] = [];
+  for (const line of lines.slice(header + 1)) {
+    const row =
+      /^([\w.-]+)\s+([\w./:@+-]+)\s+\d+(?:\.\d+)?[KM]?\s+\d+(?:\.\d+)?[KM]?\s+(?:yes|no)\s+(?:yes|no)$/.exec(
+        line
+      );
+    if (!row) continue;
+    const id = row[1] + '/' + row[2];
+    options.push({ id, label: id });
+  }
+  return options;
 }
 
 /** Rows arrive as `{ models: [{ model_id, model_name }] }`. */
@@ -360,7 +412,7 @@ function parseKiroCatalog(output: string): AgentCliModelOption[] {
             : record.model_id,
       });
     }
-    return options.slice(0, MAX_DISCOVERED_MODELS);
+    return options;
   } catch {
     return [];
   }

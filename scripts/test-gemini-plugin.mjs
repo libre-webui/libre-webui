@@ -80,6 +80,10 @@ const collect = async chunks => {
 
 test('the Gemini manifest lists the current models and matches its trust anchor', () => {
   for (const model of [
+    'gemini-helium',
+    'gemini-3.1-pro-preview-customtools',
+    'gemma-4-31b-it',
+    'gemma-4-26b-a4b-it',
     'gemini-4-hydrogen',
     'gemini-4-neon',
     'gemini-4-carbon',
@@ -99,7 +103,8 @@ test('the Gemini manifest lists the current models and matches its trust anchor'
   );
   for (const model of plugin.model_map) {
     assert.equal(
-      pluginModelCatalog.inferReasoningFromModelId(model),
+      plugin.model_reasoning?.[model] ??
+        pluginModelCatalog.inferReasoningFromModelId(model),
       model === 'gemini-flash-latest' ? undefined : true,
       `${model} reasons`
     );
@@ -140,9 +145,25 @@ test('Chat sends Gemini the whole conversation with its system prompt and images
   assert.equal('stream_options' in payload, false);
 });
 
+test('Gemini Helium uses all five thinking levels', () => {
+  for (const [think, expected] of [
+    [false, 'MINIMAL'],
+    ['low', 'LOW'],
+    ['medium', 'MEDIUM'],
+    ['high', 'HIGH'],
+    ['xhigh', 'XHIGH'],
+  ]) {
+    const config = build('gemini-helium', [message('user', 'Hi')], {
+      think,
+    }).generationConfig;
+    assert.equal(config.thinkingConfig.thinkingLevel, expected);
+  }
+});
+
 test('Gemini 3.6 and later get no sampling parameters; earlier models keep them', () => {
   const variables = { temperature: 0.3, top_p: 0.8 };
   for (const model of [
+    'gemini-helium',
     'gemini-4-hydrogen',
     'gemini-4-neon',
     'gemini-4-carbon',
@@ -519,6 +540,49 @@ test('extra high is XHIGH on Gemini 4 Hydrogen and Neon and HIGH or the largest 
   assert.equal(config('gemini-2.5-flash').thinkingConfig.thinkingBudget, 24576);
 });
 
+test('hosted Gemma 4 keeps system instructions, tools and binary thinking for Chat and Work', () => {
+  for (const model of ['gemma-4-31b-it', 'gemma-4-26b-a4b-it']) {
+    const messages = [
+      message('system', 'Use the available tools.'),
+      message('user', 'Read the note.'),
+    ];
+    const payload = build(model, messages);
+    assert.deepEqual(payload.systemInstruction, {
+      parts: [{ text: 'Use the available tools.' }],
+    });
+    assert.deepEqual(gemini.toGeminiContents(messages, model), {
+      systemInstruction: payload.systemInstruction,
+      contents: payload.contents,
+    });
+    const tools = gemini.toGeminiTools([
+      {
+        name: 'read_note',
+        description: 'Read a note',
+        parameters: {
+          type: 'object',
+          properties: { noteId: { type: 'string' } },
+        },
+      },
+    ]);
+    assert.equal(tools[0].functionDeclarations[0].name, 'read_note');
+    assert.deepEqual(tools[0].functionDeclarations[0].parameters, {
+      type: 'object',
+      properties: { noteId: { type: 'string' } },
+    });
+    for (const think of [false, true, 'low', 'medium', 'high', 'xhigh']) {
+      const config = build(model, messages, { think }).generationConfig;
+      assert.deepEqual(config.thinkingConfig, {
+        thinkingLevel: think === false ? 'MINIMAL' : 'HIGH',
+      });
+      assert.equal('thinkingBudget' in config.thinkingConfig, false);
+    }
+    assert.equal(
+      build(model, messages).generationConfig.thinkingConfig,
+      undefined
+    );
+  }
+});
+
 test('models.list becomes the chat models, with their windows and thinking', async () => {
   const pages = {
     '': {
@@ -551,6 +615,12 @@ test('models.list becomes the chat models, with their windows and thinking', asy
           name: 'models/gemma-3-27b-it',
           supportedGenerationMethods: ['generateContent'],
         },
+        ...['gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemma-4-e4b-it'].map(
+          id => ({
+            name: 'models/' + id,
+            supportedGenerationMethods: ['generateContent'],
+          })
+        ),
         {
           name: 'models/gemini-decision-1',
           supportedGenerationMethods: ['decide'],
@@ -598,6 +668,8 @@ test('models.list becomes the chat models, with their windows and thinking', asy
       'gemini-4-carbon',
       'gemini-4-hydrogen',
       'gemini-flash-latest',
+      'gemma-4-26b-a4b-it',
+      'gemma-4-31b-it',
     ]
   );
   assert.deepEqual(pluginModelCatalog.readModelContextMap(entries), {

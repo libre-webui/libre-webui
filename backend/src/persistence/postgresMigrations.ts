@@ -16,6 +16,7 @@ import {
   inspectPostgresSchema,
   POSTGRES_COORDINATOR_SCHEMA_SQL,
 } from './postgresSchemaInspector.js';
+import { POSTGRES_AUTH_SESSION_HARDENING_MIGRATION } from './postgresAuthSessionHardeningMigration.js';
 import { inspectSQLiteImportCompletion } from './postgresImportState.js';
 
 const MIGRATION_ADVISORY_LOCK = '6840141877227442764';
@@ -272,11 +273,121 @@ const updateState = async (
   );
 };
 
+const applyMigration = async (
+  client: PoolClient,
+  migration: PostgresMigration,
+  owner: string
+): Promise<void> => {
+  await client.query(migration.sql);
+  await client.query(
+    `INSERT INTO ${LEDGER_TABLE}
+               (version, name, checksum, minimum_compatible_version,
+                rollback_plan, applied_at, applied_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      migration.version,
+      migration.name,
+      migration.checksum,
+      migration.minimumCompatibleVersion,
+      migration.rollbackPlan,
+      Date.now(),
+      owner,
+    ]
+  );
+};
+
 /**
- * Coordinate schema startup under one session advisory lock. The supported
- * mixed-version policy is deliberately exact: drain old replicas before an
- * upgrade, then start binaries that all target the same schema version.
+ * The v0.46.3 server can keep using its existing session queries while
+ * draining. It cannot restart or pass its exact readiness check on v31.
+ * Only this additive transition is approved for a one-way traffic switch.
+ * Never advertise a partial migration or queue a long exclusive table lock
+ * behind an active transaction. A failed attempt leaves v30 untouched.
  */
+const expandSessionSchema = async (
+  client: PoolClient,
+  migrations: readonly PostgresMigration[],
+  owner: string,
+  retryInterruptedUpgrade = false
+): Promise<void> => {
+  const target = migrations[migrations.length - 1]!;
+  if (
+    target.version !== 31 ||
+    target.checksum !== POSTGRES_AUTH_SESSION_HARDENING_MIGRATION.checksum ||
+    target.minimumCompatibleVersion !== 31 ||
+    !(await tablesExist(client))
+  ) {
+    throw new Error(
+      'rolling-31 requires the known PostgreSQL session migration'
+    );
+  }
+  await client.query('BEGIN');
+  try {
+    await client.query("SET LOCAL lock_timeout = '250ms'");
+    const applied = await readAppliedMigrations(client);
+    assertAppliedLedger(applied, migrations);
+    const version = applied.length;
+    if (version !== 30 && version !== 31) {
+      throw new Error('rolling-31 requires PostgreSQL schema 30 or 31');
+    }
+    const before = await inspectPostgresSchema(
+      client,
+      migrations.slice(0, version)
+    );
+    const state = await client.query(
+      `SELECT 1 FROM ${STATE_TABLE}
+        WHERE singleton = 1 AND current_version = $1 AND (
+          (status = 'compatible' AND target_version = $1
+            AND minimum_reader_version = $2 AND schema_fingerprint = $3)
+          OR ($4 AND current_version = 30 AND target_version = 31
+            AND minimum_reader_version = 31 AND schema_fingerprint IS NULL
+            AND (status = 'migrating' OR (status = 'incompatible'
+              AND failure_code = 'migration_failed')))
+        )`,
+      [
+        version,
+        migrations[version - 1]!.minimumCompatibleVersion,
+        before.fingerprint,
+        retryInterruptedUpgrade,
+      ]
+    );
+    const importing = await inspectSQLiteImportCompletion(client);
+    if (
+      !before.compatible ||
+      state.rowCount !== 1 ||
+      importing === 'running' ||
+      importing === 'failed'
+    ) {
+      throw new Error(
+        'The session migration requires a healthy, fully imported source schema'
+      );
+    }
+    if (version === 30) {
+      await applyMigration(client, target, owner);
+      assertAppliedLedger(await readAppliedMigrations(client), migrations);
+      const after = await inspectPostgresSchema(client, migrations);
+      if (!after.compatible) {
+        throw new Error(
+          'PostgreSQL session expansion failed structural verification'
+        );
+      }
+      await updateState(client, {
+        status: 'compatible',
+        currentVersion: target.version,
+        targetVersion: target.version,
+        minimumReaderVersion: target.minimumCompatibleVersion,
+        owner: null,
+        failureCode: null,
+        schemaFingerprint: after.fingerprint,
+      });
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+};
+
+/** All startup paths take the same advisory lock and validate exact ledgers. */
 export const runPostgresMigrationCoordinator = async (
   database: PostgresDatabase,
   config: Pick<
@@ -291,9 +402,12 @@ export const runPostgresMigrationCoordinator = async (
 
   return database.withClient(async client => {
     await acquireMigrationLeadership(client, config.migrationLockTimeoutMs);
-    let result: PostgresSchemaCompatibility | undefined;
-    let primaryError: unknown;
+    let failed = false;
     try {
+      if (config.migrationMode === 'rolling-31') {
+        await expandSessionSchema(client, migrations, owner);
+        return targetCompatibility(migrations, 'compatible', target.version);
+      }
       const exists = await tablesExist(client);
       if (!exists && config.migrationMode === 'validate') {
         const compatibility = targetCompatibility(
@@ -326,34 +440,54 @@ export const runPostgresMigrationCoordinator = async (
         throw new PostgresMigrationError(compatibility.reason!, compatibility);
       }
 
-      await updateState(client, {
-        status: 'migrating',
-        currentVersion,
-        targetVersion: target.version,
-        minimumReaderVersion: target.minimumCompatibleVersion,
-        owner,
-        failureCode: null,
-      });
+      // A normal image replacement must leave v30 fully usable if DDL or
+      // the ledger write fails. Older builds could have recorded their
+      // in-progress marker before the transaction, so allow that exact
+      // retry state only after verifying the ledger and the complete schema.
+      if (
+        config.migrationMode === 'apply' &&
+        currentVersion === 30 &&
+        target.version === 31 &&
+        target.checksum === POSTGRES_AUTH_SESSION_HARDENING_MIGRATION.checksum
+      ) {
+        const deadline = Date.now() + config.migrationLockTimeoutMs;
+        for (;;) {
+          try {
+            await expandSessionSchema(client, migrations, owner, true);
+            return targetCompatibility(
+              migrations,
+              'compatible',
+              target.version
+            );
+          } catch (error) {
+            // Release the table lock queue between short attempts. A busy
+            // session query should not require an operator to restart us.
+            if (
+              (error as { code?: string })?.code !== '55P03' ||
+              Date.now() >= deadline
+            )
+              throw error;
+            await pause(100);
+          }
+        }
+      }
+
+      // A joining replica must not turn every healthy peer unready.
+      if (currentVersion < target.version) {
+        await updateState(client, {
+          status: 'migrating',
+          currentVersion,
+          targetVersion: target.version,
+          minimumReaderVersion: target.minimumCompatibleVersion,
+          owner,
+          failureCode: null,
+        });
+      }
 
       for (const migration of migrations.slice(currentVersion)) {
         await client.query('BEGIN');
         try {
-          await client.query(migration.sql);
-          await client.query(
-            `INSERT INTO ${LEDGER_TABLE}
-               (version, name, checksum, minimum_compatible_version,
-                rollback_plan, applied_at, applied_by)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [
-              migration.version,
-              migration.name,
-              migration.checksum,
-              migration.minimumCompatibleVersion,
-              migration.rollbackPlan,
-              Date.now(),
-              owner,
-            ]
-          );
+          await applyMigration(client, migration, owner);
           await updateState(client, {
             status: 'migrating',
             currentVersion: migration.version,
@@ -460,19 +594,14 @@ export const runPostgresMigrationCoordinator = async (
         failureCode: null,
         schemaFingerprint: structure.fingerprint,
       });
-      result = targetCompatibility(migrations, 'compatible', target.version);
+      return targetCompatibility(migrations, 'compatible', target.version);
     } catch (error) {
-      primaryError = error;
+      failed = true;
+      throw error;
+    } finally {
+      // Preserve the migration error if the connection failed as well.
+      const unlock = releaseMigrationLeadership(client);
+      await (failed ? unlock.catch(() => undefined) : unlock);
     }
-
-    try {
-      await releaseMigrationLeadership(client);
-    } catch (unlockError) {
-      if (!primaryError) throw unlockError;
-    }
-    if (primaryError) throw primaryError;
-    if (!result)
-      throw new Error('PostgreSQL migration did not produce a result');
-    return result;
   });
 };

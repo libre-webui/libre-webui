@@ -15,6 +15,7 @@
     "gemini-3-flash-preview",
     "gemini-3.1-flash-lite",
     "gemini-3.1-pro-preview",
+    "gemini-3.1-pro-preview-customtools",
     "gemini-3.5-flash-lite",
     "gemini-3.6-flash",
     "gemini-3.8-flash",
@@ -22,8 +23,15 @@
     "gemini-4-carbon",
     "gemini-4-hydrogen",
     "gemini-4-neon",
-    "gemini-flash-latest"
+    "gemini-flash-latest",
+    "gemini-helium",
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it"
   ],
+  "model_reasoning": {
+    "gemma-4-31b-it": true,
+    "gemma-4-26b-a4b-it": true
+  },
   "capabilities": {
     "decision": {
       "endpoint": "https://generativelanguage.googleapis.com/v1beta/decisions",

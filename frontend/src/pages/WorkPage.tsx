@@ -71,15 +71,11 @@ import {
   workModelEngine,
   workModelSupportsEngine,
   workModelFromChatStrands,
+  workProviderModels,
   type WorkEngine,
 } from '@/utils/workModels';
 
 type MobileSurface = 'conversation' | 'workspace';
-
-const workModel = (name: string): boolean => {
-  const normalized = name.trim().toLowerCase();
-  return Boolean(normalized) && !normalized.includes('embed');
-};
 
 const errorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;
@@ -169,47 +165,9 @@ export default function WorkPage() {
     stopPreview,
     clearError,
   } = useWorkStore();
-  const models = useMemo(
-    () =>
-      chatModels.filter(
-        model =>
-          !model.isPersona &&
-          // Agent CLIs run on the host as the server user; Work only offers
-          // models that stay inside its sandboxed runtime.
-          !model.isAgent &&
-          workModel(model.name) &&
-          (!model.isPlugin || Boolean(model.pluginId))
-      ),
+  const { models, providerModelOptions } = useMemo(
+    () => workProviderModels(chatModels),
     [chatModels]
-  );
-  const providerModelOptions = useMemo<WorkModelOption[]>(
-    () =>
-      models.flatMap(model => {
-        if (model.isPlugin && !model.pluginId) return [];
-        const providerType = model.isPlugin ? 'plugin' : 'ollama';
-        const providerId = model.isPlugin ? model.pluginId : undefined;
-        const normalized = model.name.trim().toLowerCase();
-        const selection = {
-          model: model.name,
-          providerType,
-          providerId,
-        } as const;
-        return [
-          {
-            ...selection,
-            key: workModelSelectionKey(selection),
-            label:
-              model.isPlugin && model.pluginName
-                ? `${model.name} · ${model.pluginName}`
-                : model.name,
-            remote:
-              model.isPlugin ||
-              normalized.endsWith(':cloud') ||
-              normalized.endsWith('-cloud'),
-          },
-        ];
-      }),
-    [models]
   );
   // The agent CLIs Chat lists, run inside the task's sandbox under the same
   // logins. Agents that cannot run stay visible with the reason.

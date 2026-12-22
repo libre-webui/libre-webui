@@ -70,7 +70,23 @@ const probeSession = async (): Promise<SessionProbe> => {
     }
     const response = error.response;
     const marked = response?.headers.has(SERVER_MARK_HEADER) === true;
-    if (response?.status === 401 && marked) return { state: 'signed-out' };
+    if (response?.status === 401 && marked) {
+      const body = response.data as { code?: unknown } | null;
+      // A refused bearer stays in storage only when recovery could not
+      // establish whether a replacement cookie is already valid.
+      if (session.holdsToken() && session.isCookieCapable()) {
+        return { state: 'unknown' };
+      }
+      // Recovery already tried renewal. An unavailable renewal service says
+      // nothing about whether the session ended; preserve the key and retry.
+      if (
+        body?.code === 'CREDENTIAL_EXPIRED' ||
+        body?.code === 'CREDENTIAL_STALE'
+      ) {
+        return { state: 'unknown' };
+      }
+      return { state: 'signed-out' };
+    }
     if (response?.status === 404 && !marked && session.holdsToken()) {
       // An instance that predates this route: ask it the way it understands.
       try {

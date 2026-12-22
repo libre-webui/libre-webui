@@ -38,10 +38,12 @@ import {
   getOpenAICompatibleSamplingParameters,
   openAICompatibleReasoningFields,
   openAICompatibleTokenLimitField,
+  openAIResponseAccess,
   providerRoutingHeaders,
   reasoningEffortFor,
   resolveAnthropicThinking,
   resolvePluginChatParameters,
+  shouldStreamResponses,
   type PluginVariables,
 } from '../utils/pluginChatAdapter.js';
 import {
@@ -64,6 +66,7 @@ import {
   toOpenAIResponsesTools,
 } from '../utils/openAIResponsesAdapter.js';
 import {
+  pluginContentChunks,
   streamAnthropicResponse,
   streamOpenAICompatibleResponse,
   streamOpenAIResponsesResponse,
@@ -146,7 +149,8 @@ interface WorkModelProviderDependencies {
   plugins: Pick<
     typeof pluginService,
     'getActivePlugins' | 'getPlugin' | 'getApiKey' | 'getPluginVariables'
-  >;
+  > &
+    Partial<Pick<typeof pluginService, 'refreshMissingModel'>>;
   post: ProviderPost;
   recordPluginUsage?: (usage: PluginUsageEventInput) => void;
   strandsAccess?: (userId: string) => Promise<boolean>;
@@ -450,10 +454,21 @@ export class WorkModelProviderService {
         'WORK_PLUGIN_ID_REQUIRED'
       );
     }
-    const plugin = await this.dependencies.plugins.getPlugin(
+    let plugin = await this.dependencies.plugins.getPlugin(
       cleanedProviderId,
       userId
     );
+    if (
+      plugin?.active &&
+      !plugin.model_map.includes(model) &&
+      this.dependencies.plugins.refreshMissingModel
+    ) {
+      assertWorkPluginType(plugin);
+      plugin = await this.dependencies.plugins.refreshMissingModel(
+        plugin,
+        userId
+      );
+    }
     if (!plugin || !plugin.active) {
       throw new WorkModelProviderError(
         `Plugin "${cleanedProviderId}" is not active.`,
@@ -926,6 +941,7 @@ function buildPluginWorkRequest(
       request.model
     );
     const tools = toOpenAIResponsesTools(request.tools || []);
+    const accessPrograms = openAIResponseAccess(plugin, request.model);
     // The ChatGPT-backed codex endpoint rejects sampling parameters outright.
     const supportsSampling = plugin.id !== CODEX_OAUTH_PLUGIN_ID;
     const reasoningEffort = reasoningEffortFor(
@@ -937,6 +953,7 @@ function buildPluginWorkRequest(
       payload: {
         model: request.model,
         input: toOpenAIResponsesWorkInput(request.messages, providerStateScope),
+        ...(accessPrograms ? { access_programs: accessPrograms } : {}),
         ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
         ...(supportsSampling
           ? {
@@ -945,8 +962,11 @@ function buildPluginWorkRequest(
               max_output_tokens: params.maxTokens,
             }
           : {}),
-        // The codex endpoint rejects non-streaming requests outright.
-        stream: supportsSampling ? Boolean(request.stream) : true,
+        stream: shouldStreamResponses(
+          plugin,
+          request.model,
+          Boolean(request.stream)
+        ),
         ...(reasoningEffort
           ? { reasoning: { effort: reasoningEffort, summary: 'auto' } }
           : {}),
@@ -1482,20 +1502,28 @@ function normalizeOpenAIWorkResponse(
       'WORK_PLUGIN_INVALID_RESPONSE'
     );
   }
+  const chunks = pluginContentChunks(message.content);
+  const reasoning =
+    typeof message.reasoning_content === 'string'
+      ? message.reasoning_content
+      : typeof message.reasoning === 'string'
+        ? message.reasoning
+        : chunks
+            .filter(chunk => chunk.type === 'reasoning')
+            .map(chunk => chunk.content)
+            .join('');
   const toolCalls = normalizeInboundToolCalls(message.tool_calls);
-  if (typeof message.reasoning_content === 'string' && toolCalls[0]) {
+  if (reasoning && toolCalls[0]) {
     toolCalls[0].providerMetadata = {
       ...asObject(toolCalls[0].providerMetadata),
-      openAIReasoningContent: message.reasoning_content,
+      openAIReasoningContent: reasoning,
     };
   }
   return workResponse(
     model,
     contentText(message.content),
     toolCalls,
-    typeof message.reasoning_content === 'string'
-      ? message.reasoning_content
-      : ''
+    reasoning
   );
 }
 

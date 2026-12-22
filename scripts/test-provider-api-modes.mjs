@@ -2928,3 +2928,255 @@ test('discovered model maps persist per user without mutating the plugin manifes
     fs.rmSync(tempDirectory, { recursive: true, force: true });
   }
 });
+
+test('Chat and Work send provider-specific model IDs and tools from the updated catalogs', () => {
+  const tool = {
+    name: 'read_note',
+    description: 'Read one note',
+    parameters: { type: 'object', properties: {} },
+  };
+  const messages = [
+    { id: 'm1', role: 'user', content: 'Read the note', timestamp: 1 },
+  ];
+  const variables = { max_tokens: 4096, temperature: 0.7 };
+  for (const [provider, model] of [
+    ['anthropic', 'claude-fable-5-2'],
+    ['anthropic', 'claude-opus-5-6'],
+    ['anthropic', 'claude-sonnet-5-6'],
+    ['bedrock', 'global.anthropic.claude-opus-5-6'],
+    ['bedrock', 'global.anthropic.claude-sonnet-5-6'],
+    ['bedrock', 'global.anthropic.claude-mythos-5-1'],
+    ['bedrock', 'global.anthropic.claude-mythos-5-2'],
+    ['bedrock', 'openai.gpt-6.1-terra'],
+    ['bedrock', 'openai.gpt-6.3-astra'],
+    ['bedrock', 'openai.gpt-5.6-cyber'],
+    ['bedrock', 'openai.gpt-6-cyber'],
+    ['bedrock', 'openai.gpt-daybreak-blue-5.6-sol'],
+    ['bedrock', 'openai.gpt-daybreak-blue-6-luna'],
+    ['bedrock', 'openai.gpt-daybreak-blue-6-sol'],
+    ['openrouter', 'anthropic/claude-opus-5.6'],
+    ['openrouter', 'anthropic/claude-sonnet-5.6'],
+    ['modal', 'minimax/minimax-m4'],
+    ['openai', 'gpt-5.6'],
+    ['groq', 'qwen/qwen3.8-27b'],
+    ['groq', 'meta-models/muse-spark-open'],
+    ['groq', 'minimaxai/minimax-m2.7'],
+    ['anthropic', 'claude-mythos-preview'],
+    ['openai', 'gpt-5.4-mini-2026-03-17'],
+    ['anthropic', 'claude-fable-5-1'],
+    ['bedrock', 'global.anthropic.claude-fable-5-2'],
+    ['bedrock', 'global.anthropic.claude-fable-5-1'],
+    ['openrouter', 'anthropic/claude-fable-5.2'],
+    ['mistral', 'mistral-large-4'],
+    ['mistral', 'mistral-large-4-0'],
+    ['mistral', 'mistral-small-2603'],
+    ['openrouter', 'mistralai/mistral-large-4-0'],
+    ['huggingface', 'mistralai/Mistral-Large-4-1T-A52B'],
+    ['kimi-code', 'k3.1-pro'],
+    ['baseten', 'zai-org/GLM-5.4'],
+    ['modal', 'Qwen/Qwen4-35B-A3B'],
+    ['meta', 'muse-ember-1.1'],
+    ['bedrock', 'openai.gpt-6.2-astra'],
+    ['openai', 'gpt-6.3-astra'],
+    ['codex-oauth', 'gpt-6.3-astra'],
+  ]) {
+    const plugin = JSON.parse(
+      fs.readFileSync(
+        path.join(repoRoot, 'plugins', provider + '.json'),
+        'utf8'
+      )
+    );
+    assert.ok(plugin.model_map.includes(model), provider + ' ' + model);
+    for (const payload of [
+      chatAdapter.buildPluginChatPayload(
+        plugin,
+        model,
+        messages,
+        { think: 'high', tools: [tool] },
+        variables,
+        true
+      ).payload,
+      workProvider.buildPluginWorkPayload(
+        plugin,
+        {
+          model,
+          options: { think: 'high' },
+          messages,
+          tools: [{ type: 'function', function: tool }],
+          stream: true,
+        },
+        variables
+      ).payload,
+    ]) {
+      assert.equal(payload.model, model, provider);
+      assert.equal(payload.tools?.length, 1, model);
+      const entry = payload.tools[0];
+      assert.equal(entry.name ?? entry.function?.name, tool.name, model);
+      if (provider === 'anthropic' || model.startsWith('global.anthropic.')) {
+        assert.deepEqual(payload.thinking, { type: 'adaptive' }, model);
+      }
+      if (model.startsWith('openai.gpt-')) {
+        assert.equal(payload.max_completion_tokens, 4096);
+        assert.equal(payload.temperature, undefined);
+      }
+    }
+  }
+});
+
+test('Mistral and Kimi use only supported effort levels', () => {
+  for (const model of [
+    'mistral-small-2603',
+    'mistral-small-4-0-26-03',
+    'mistral-medium-3-5',
+  ]) {
+    const fields = think =>
+      chatAdapter.openAICompatibleReasoningFields(
+        { id: 'mistral' },
+        model,
+        think
+      );
+    assert.deepEqual(fields(false), { reasoning_effort: 'none' });
+    assert.deepEqual(fields('low'), { reasoning_effort: 'high' });
+    assert.deepEqual(fields(undefined), {});
+  }
+  assert.equal(
+    chatAdapter.reasoningEffortFor({ id: 'kimi-code' }, 'k3.1-pro', 'medium'),
+    undefined
+  );
+  assert.equal(
+    chatAdapter.reasoningEffortFor({ id: 'kimi-code' }, 'k3.1-pro', 'xhigh'),
+    'max'
+  );
+  assert.equal(
+    chatAdapter.reasoningEffortFor(
+      { id: 'bedrock' },
+      'openai.gpt-6.2-astra',
+      'xhigh'
+    ),
+    'xhigh'
+  );
+});
+
+test('OpenAI fallback and account discovery respect the selected API in Chat and Work', async () => {
+  const service = new pluginServiceModule.PluginService();
+  const user = 'openai-mode-catalog';
+  const responseModels = [
+    'gpt-5.2-pro',
+    'gpt-5.4-pro',
+    'gpt-5.5-pro',
+    'gpt-5.3-codex',
+    'gpt-5.2-pro-2025-12-11',
+    'gpt-5.4-pro-2026-03-05',
+    'gpt-5.5-pro-2026-04-23',
+  ];
+  let api_mode = 'chat_completions';
+  service.getPluginVariables = async () => ({ api_mode });
+  const chat = await service.getPlugin('openai', user);
+  assert.ok(chat.model_map.includes('gpt-audio-1.5'));
+  for (const model of responseModels)
+    assert.ok(!chat.model_map.includes(model), model);
+  api_mode = 'responses';
+  const responses = await service.getPlugin('openai', user);
+  assert.ok(!responses.model_map.includes('gpt-audio-1.5'));
+  const messages = [{ role: 'user', content: 'Hello' }];
+  for (const model of responseModels) {
+    assert.ok(responses.model_map.includes(model), model);
+    for (const payload of [
+      chatAdapter.buildPluginChatPayload(
+        responses,
+        model,
+        messages,
+        { think: 'xhigh' },
+        {},
+        true,
+        api_mode
+      ).payload,
+      workProvider.buildPluginWorkPayload(
+        responses,
+        { model, messages, options: { think: 'xhigh' }, stream: true },
+        {},
+        api_mode
+      ).payload,
+    ]) {
+      assert.equal(payload.model, model);
+      assert.ok(Array.isArray(payload.input));
+      assert.equal(payload.reasoning.effort, 'xhigh');
+      assert.equal(payload.stream, !model.startsWith('gpt-5.5-pro'));
+      assert.equal(payload.temperature, undefined);
+    }
+    if (model.endsWith('-pro'))
+      assert.equal(
+        chatAdapter.reasoningEffortFor(responses, model, 'low'),
+        'medium'
+      );
+  }
+  for (const model of [
+    'gpt-5.5-cyber-preview',
+    'gpt-5.6-cyber',
+    'gpt-6-cyber',
+    'gpt-6.2-cyber',
+    'gpt-daybreak-blue-latest',
+    'gpt-daybreak-red-latest',
+  ]) {
+    assert.ok(!chat.model_map.includes(model), model);
+    assert.ok(responses.model_map.includes(model), model);
+    for (const payload of [
+      chatAdapter.buildPluginChatPayload(
+        responses,
+        model,
+        messages,
+        {},
+        {},
+        true,
+        api_mode
+      ).payload,
+      workProvider.buildPluginWorkPayload(
+        responses,
+        { model, messages, stream: true },
+        {},
+        api_mode
+      ).payload,
+    ]) {
+      assert.equal(payload.model, model);
+      assert.equal(payload.temperature, undefined);
+      if (model.includes('-cyber'))
+        assert.deepEqual(payload.access_programs, { cyber: 'daybreak_red' });
+      else assert.equal(payload.access_programs, undefined);
+    }
+  }
+  assert.equal(
+    chatAdapter.openAIResponseAccess({ id: 'custom' }, 'gpt-6.2-cyber'),
+    undefined
+  );
+  assert.equal(
+    chatAdapter.openAIResponseAccess(responses, 'gpt-6.3-astra'),
+    undefined
+  );
+  service.getDiscoveredModels = async () => [
+    'gpt-5.4-pro',
+    'gpt-realtime-2.1',
+    'gpt-live-1.2',
+    'gpt-audio',
+    'gpt-6.3-astra',
+  ];
+  assert.deepEqual((await service.getPlugin('openai', user)).model_map, [
+    'gpt-5.4-pro',
+    'gpt-6.3-astra',
+  ]);
+  api_mode = 'chat_completions';
+  assert.deepEqual((await service.getPlugin('openai', user)).model_map, [
+    'gpt-audio',
+    'gpt-6.3-astra',
+  ]);
+  service.getPluginVariables = async () => ({
+    api_mode,
+    base_url: 'https://gateway.example/v1',
+  });
+  assert.deepEqual((await service.getPlugin('openai', user)).model_map, [
+    'gpt-5.4-pro',
+    'gpt-realtime-2.1',
+    'gpt-live-1.2',
+    'gpt-audio',
+    'gpt-6.3-astra',
+  ]);
+});

@@ -48,7 +48,80 @@ interface EmbeddingProviderPayload {
   };
 }
 
+// The existing OpenAI-compatible embedding route is derived from Chat.
+// Its text embedding IDs can be absent from the provider's chat listing.
+// Keep these suggestions separate from the plugin's chat model_map.
+const BUNDLED_EMBEDDINGS = new Map<string, readonly string[]>([
+  [
+    'openai',
+    [
+      'text-embedding-3-small',
+      'text-embedding-3-large',
+      'text-embedding-ada-002',
+    ],
+  ],
+  [
+    'mistral',
+    [
+      'mistral-embed',
+      'mistral-embed-2312',
+      'codestral-embed',
+      'codestral-embed-2505',
+    ],
+  ],
+  // https://openrouter.ai/api/v1/embeddings/models (text input)
+  [
+    'openrouter',
+    [
+      'amazon/titan-embed-image-v1',
+      'amazon/titan-embed-text-v1',
+      'amazon/titan-embed-text-v2',
+      'baai/bge-base-en-v1.5',
+      'baai/bge-large-en-v1.5',
+      'baai/bge-m3',
+      'cohere/embed-5-fast',
+      'cohere/embed-5-pro',
+      'cohere/embed-english-v3.0',
+      'cohere/embed-multilingual-v3.0',
+      'cohere/embed-v4',
+      'google/gemini-embedding-001',
+      'google/gemini-embedding-2',
+      'google/gemini-embedding-2-preview',
+      'intfloat/e5-base-v2',
+      'intfloat/e5-large-v2',
+      'intfloat/multilingual-e5-large',
+      'mistralai/codestral-embed-2505',
+      'mistralai/mistral-embed-2312',
+      'mongodb/voyage-4',
+      'mongodb/voyage-4-large',
+      'mongodb/voyage-4-lite',
+      'mongodb/voyage-code-4',
+      'mongodb/voyage-multimodal-3.5',
+      'nvidia/nemotron-3.5-embed-1b',
+      'nvidia/nemotron-3.5-embed-1b:free',
+      'nvidia/nemotron-3.5-embed-8b:free',
+      'openai/text-embedding-3-large',
+      'openai/text-embedding-3-small',
+      'openai/text-embedding-ada-002',
+      'perplexity/pplx-embed-v1-0.6b',
+      'perplexity/pplx-embed-v1-4b',
+      'perplexity/pplx-embed-v2-context-0.6b',
+      'perplexity/pplx-embed-v2-context-9b',
+      'qwen/qwen3-embedding-4b',
+      'qwen/qwen3-embedding-8b',
+      'sentence-transformers/all-minilm-l12-v2',
+      'sentence-transformers/all-minilm-l6-v2',
+      'sentence-transformers/all-mpnet-base-v2',
+      'sentence-transformers/multi-qa-mpnet-base-dot-v1',
+      'sentence-transformers/paraphrase-minilm-l6-v2',
+      'thenlper/gte-base',
+      'thenlper/gte-large',
+    ],
+  ],
+]);
+
 export interface PluginEmbeddingServiceDependencies {
+  usesTrustedBundledRouting?(plugin: Plugin): boolean;
   getAllPlugins(userId?: string): MaybePromise<Plugin[]>;
   getApiKey(plugin: Plugin, userId?: string): MaybePromise<string | null>;
   getPluginVariables(
@@ -61,6 +134,32 @@ export interface PluginEmbeddingServiceDependencies {
 
 export class PluginEmbeddingService {
   constructor(private readonly deps: PluginEmbeddingServiceDependencies) {}
+
+  private async bundledEmbeddingModels(
+    plugin: Plugin,
+    userId?: string
+  ): Promise<readonly string[]> {
+    const models = BUNDLED_EMBEDDINGS.get(plugin.id);
+    if (
+      !models ||
+      plugin.capabilities?.embedding ||
+      !this.deps.usesTrustedBundledRouting?.(plugin)
+    )
+      return [];
+    const vars = await this.deps.getPluginVariables(plugin, userId);
+    if (
+      resolvePluginOperationEndpoint(plugin.endpoint, vars) !==
+        plugin.endpoint ||
+      (vars.base_url && vars.base_url !== plugin.base_url) ||
+      vars.api_path ||
+      vars.models_endpoint ||
+      vars.embedding_endpoint
+    )
+      return [];
+    // An account-specific list of embedding IDs takes precedence.
+    if (plugin.model_map.some(id => models.includes(id))) return [];
+    return models;
+  }
 
   async getPluginForEmbedding(
     model: string,
@@ -80,7 +179,10 @@ export class PluginEmbeddingService {
         ((plugin.type === 'embedding' ||
           plugin.type === 'completion' ||
           plugin.type === 'chat') &&
-          plugin.model_map.includes(model));
+          plugin.model_map.includes(model)) ||
+        // A fallback must never choose a provider for an unqualified name.
+        (pluginId === plugin.id &&
+          (await this.bundledEmbeddingModels(plugin, userId)).includes(model));
 
       if (!supportsEmbedding) {
         continue;
@@ -139,16 +241,19 @@ export class PluginEmbeddingService {
           ? plugin.model_map
           : []);
 
-      for (const model of modelMap) {
+      const bundled = await this.bundledEmbeddingModels(plugin, userId);
+      for (const model of [...modelMap, ...bundled]) {
+        const declared =
+          Boolean(embeddingCapability) || bundled.includes(model);
         models.push({
           model,
           plugin: plugin.id,
           pluginName: plugin.name,
           provider,
-          description: embeddingCapability
+          description: declared
             ? 'Embedding provider'
             : 'OpenAI-compatible provider',
-          fromEmbeddingCapability: Boolean(embeddingCapability),
+          fromEmbeddingCapability: declared,
         });
       }
     }

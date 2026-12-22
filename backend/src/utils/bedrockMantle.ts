@@ -59,15 +59,26 @@ const ROUTE_MISMATCH = /(?:isn't|is not|not) supported on this route/i;
 const ROUTE_CACHE_LIMIT = 512;
 
 /**
- * Claude models that commercial Regions serve only on `bedrock-runtime`,
- * through cross-Region inference profiles; `bedrock-mantle` serves them only
- * in GovCloud (AWS model cards, "Availability using the bedrock-mantle
- * endpoint"). Mantle's `/v1/models` therefore never lists them and
- * `bedrock-runtime` has no model-list route, so the catalog adds them here.
+ * Global Claude inference profiles served through bedrock-runtime Messages.
+ * Mantle may list the base model but omits runtime profiles. The two use
+ * different endpoints and IDs, so keep both choices after a refresh.
  */
 export const BEDROCK_RUNTIME_CLAUDE_MODELS: readonly string[] = [
+  'global.anthropic.claude-fable-5-1',
+  'global.anthropic.claude-fable-5-2',
   'global.anthropic.claude-haiku-5-5',
   'global.anthropic.claude-sonnet-5-5',
+  'global.anthropic.claude-opus-5-6',
+  'global.anthropic.claude-sonnet-5-6',
+  'global.anthropic.claude-mythos-5-1',
+  'global.anthropic.claude-mythos-5-2',
+  'global.anthropic.claude-fable-5',
+  'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+  'global.anthropic.claude-opus-4-7',
+  'global.anthropic.claude-opus-4-8',
+  'global.anthropic.claude-opus-5',
+  'global.anthropic.claude-opus-5-5',
+  'global.anthropic.claude-sonnet-5',
 ];
 
 export type BedrockChatRoute = 'anthropic' | 'runtime' | 'mantle' | 'openai';
@@ -82,7 +93,12 @@ const ROUTE_PATHS: Record<BedrockChatRoute, string> = {
 };
 
 // Families Mantle serves only on /openai/v1, so the first call skips a 400.
-const OPENAI_ROUTE_MODELS = [/^xai\./, /^google\.gemma-4/];
+const OPENAI_ROUTE_MODELS = [
+  /^xai\./,
+  /^google\.gemma-4/,
+  // GPT-OSS keeps its /v1 route; hosted GPT-5/6 use /openai/v1.
+  /^openai\.gpt-(?:daybreak-blue-)?[56](?:[.-]|$)/,
+];
 
 const learnedRoutes = new Map<string, CompletionsRoute>();
 

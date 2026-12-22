@@ -292,14 +292,19 @@ Settings → Sessions marks a session that is tied to its browser.
 Keep the same strong `JWT_SECRET` to preserve existing sessions. On its first
 visit to the new same-origin interface, a browser exchanges a valid 0.46.3
 token for a cookie. The original session ends and the new session keeps the
-original sign-in time and absolute deadline. Users must sign in again if the
+original sign-in time and absolute deadline. If the exchange sets a cookie
+but the response is interrupted, the browser checks the cookie with the
+server before discarding the session. A temporary renewal outage preserves
+the browser key and the page retries automatically. Users must sign in again if the
 old server generated a temporary secret, you replace the secret, or their
 session has expired, gone idle or has no session record.
 
-For PostgreSQL, drain and stop every old application replica and worker before
-starting the new version. The database requires an exact schema version.
-Follow the [team upgrade procedure](26-ENVIRONMENT_VARIABLES.md) and keep a
-verified backup for rollback.
+The [team upgrade procedure](26-ENVIRONMENT_VARIABLES.md#team-upgrades)
+describes the one-way PostgreSQL handoff from 0.46.3 and the standard stopped
+upgrade. Keep the public origin and the signing and storage secrets unchanged.
+Keep new browsers on the new servers once they can exchange a token. An old
+server cannot read a new cookie. Refresh older tabs to load the new renewal
+client. Long-lived connections can reconnect during the handoff.
 
 ### Several tabs, and coming back
 
@@ -335,7 +340,12 @@ of the data directory carries the secret. If the file cannot be written the
 server says so and uses a secret that lasts until the process stops. Team mode
 has no shared data directory and requires `JWT_SECRET`.
 
-The server does not start with a `JWT_SECRET` shorter than 32 characters, or
+For local SQLite development, a copy of the v0.46.3 `backend/.env.example`
+may still contain its public placeholder. The development server ignores
+that exact value and generates a private key in the data directory. Sign
+in once after upgrading. The server leaves the copied file unchanged.
+
+The server otherwise refuses to start with a `JWT_SECRET` shorter than 32 characters, or
 with a value copied from an example file (one that begins with `your-` or
 `replace-with-`). Anyone holding one signed credential can find a short
 secret by trying candidates, and the examples are public. Changing

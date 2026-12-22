@@ -366,6 +366,8 @@ test('packed npm artifact resolves package metadata and frontend dist', async ()
       'k3-256k',
       'kimi-for-coding',
       'kimi-for-coding-highspeed',
+      'k3.1-pro',
+      'k3.1-pro-highspeed',
     ]);
     assert.deepEqual(
       kimiPlugin.variables.map(variable => variable.name),
@@ -411,6 +413,14 @@ test('packed npm artifact resolves package metadata and frontend dist', async ()
       'claude-sonnet-4-6',
       'claude-sonnet-5',
       'claude-sonnet-5-5',
+      'claude-fable-5-1',
+      'claude-mythos-5',
+      'claude-mythos-5-1',
+      'claude-mythos-5-2',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+      'claude-haiku-4-5',
+      'claude-mythos-preview',
     ]);
     const anthropicVariables = new Map(
       anthropicPlugin.variables.map(variable => [variable.name, variable])

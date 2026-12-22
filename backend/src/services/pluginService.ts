@@ -74,10 +74,12 @@ import {
   applyPluginDefinitionPolicy,
   buildPluginChatPayload,
   convertProviderResponse,
+  openAIModelSupportsMode,
 } from '../utils/pluginChatAdapter.js';
 import {
   inferReasoningFromModelId,
   isCallableListedModel,
+  listAnthropicModels,
   parseDiscoveredCatalog,
   readModelContextMap,
   readModelReasoningMap,
@@ -284,6 +286,46 @@ export interface PluginModelDiscoveryResult {
   reason?: string;
 }
 
+// Mistral documents a bare list and also returns OpenAI-style data pages.
+// A real row takes precedence over an alias, including an archived row.
+function readMistralModels(body: { data?: unknown } | null) {
+  const rows = Array.isArray(body) ? body : body?.data;
+  if (!Array.isArray(rows)) return [];
+  const reserved = new Set(rows.map(row => row?.id));
+  const models: Record<string, unknown>[] = [];
+  for (const row of rows) {
+    if (
+      typeof row?.id !== 'string' ||
+      row.archived === true ||
+      row.status === 'unavailable'
+    )
+      continue;
+    try {
+      validatePluginModel(row.id);
+    } catch {
+      continue;
+    }
+    // The document picker also reads embedding IDs from the primary list.
+    if (row.capabilities?.completion_chat === false) {
+      if (row.id.includes('embed')) models.push(row);
+      continue;
+    }
+    models.push(row);
+    if (!Array.isArray(row.aliases)) continue;
+    for (const alias of row.aliases) {
+      if (typeof alias !== 'string' || reserved.has(alias)) continue;
+      try {
+        validatePluginModel(alias);
+      } catch {
+        continue;
+      }
+      reserved.add(alias);
+      models.push({ ...row, id: alias });
+    }
+  }
+  return models;
+}
+
 function describeModelDiscoveryFailure(error: unknown): string {
   if (isProviderHttpError(error)) {
     return `The provider responded with HTTP ${error.response.status}`;
@@ -453,6 +495,8 @@ export class PluginService {
       this.ensurePluginsDirectory();
     }
     this.embeddingService = new PluginEmbeddingService({
+      usesTrustedBundledRouting: plugin =>
+        this.usesTrustedBundledRouting(plugin),
       getAllPlugins: userId => this.getActivePluginsUnchecked(userId),
       getApiKey: (plugin, userId) => this.getApiKey(plugin, userId),
       getPluginVariables: (plugin, userId) =>
@@ -971,6 +1015,29 @@ export class PluginService {
   }
 
   private async applyDiscoveredModels(
+    definition: Plugin,
+    userId?: string
+  ): Promise<Plugin> {
+    const plugin = await this.withStoredCatalog(definition, userId);
+    if (plugin.id !== 'openai' || !this.usesTrustedBundledRouting(plugin)) {
+      return plugin;
+    }
+    // The public /models endpoint covers both APIs. Filter the effective list
+    // even when a stale custom endpoint has been ignored for a non-admin.
+    const { apiMode, endpoint } = resolvePluginApiConfig(
+      plugin,
+      await this.getPluginVariables(plugin, userId)
+    );
+    if (new URL(endpoint).origin !== 'https://api.openai.com') return plugin;
+    return {
+      ...plugin,
+      model_map: plugin.model_map.filter(model =>
+        openAIModelSupportsMode(model, apiMode)
+      ),
+    };
+  }
+
+  private async withStoredCatalog(
     plugin: Plugin,
     userId?: string
   ): Promise<Plugin> {
@@ -1605,9 +1672,7 @@ export class PluginService {
     const updatedAt = this.discoveredModelsUpdatedAt.get(cacheKey);
     if (!models || !updatedAt) return true;
 
-    // A catalog stored before context windows were captured has none of them.
-    // Waiting out the whole refresh interval would leave every provider model
-    // without a window for hours after an upgrade, so it is refreshed once.
+    // Refresh earlier parser versions once without dropping the last good list.
     if (this.discoveredCatalogIsLegacy.get(cacheKey)) return true;
 
     return Date.now() - updatedAt >= modelDiscoveryTtlMs();
@@ -1803,6 +1868,11 @@ export class PluginService {
         ? Array.from(
             new Set(
               data
+                .filter(
+                  entry =>
+                    pluginId !== 'openrouter' ||
+                    isCallableListedModel(pluginId, entry, 'media')
+                )
                 .map((entry: { id?: unknown }) => entry?.id)
                 .filter(
                   (id: unknown): id is string =>
@@ -1921,42 +1991,35 @@ export class PluginService {
     );
 
     try {
-      // Gemini lists `{ models, nextPageToken }` pages instead of `{ data }`.
+      const fetchPage = async (url: string) =>
+        (
+          await providerRequest<{ data?: unknown } | null>({
+            url,
+            headers,
+            timeoutMs: MODEL_DISCOVERY_REQUEST_TIMEOUT_MS,
+          })
+        ).data;
       const listing =
         plugin.id === 'gemini'
-          ? await listGeminiModels(
-              modelsEndpoint,
-              async url =>
-                (
-                  await providerRequest<unknown>({
-                    url,
-                    headers,
-                    timeoutMs: MODEL_DISCOVERY_REQUEST_TIMEOUT_MS,
-                  })
-                ).data
-            )
-          : (
-              await providerRequest<{ data?: unknown } | null>({
-                url: modelsEndpoint,
-                headers,
-                timeoutMs: MODEL_DISCOVERY_REQUEST_TIMEOUT_MS,
-              })
-            ).data?.data;
+          ? await listGeminiModels(modelsEndpoint, fetchPage)
+          : plugin.id === 'anthropic'
+            ? await listAnthropicModels(modelsEndpoint, fetchPage)
+            : plugin.id === 'mistral'
+              ? readMistralModels(await fetchPage(modelsEndpoint))
+              : (await fetchPage(modelsEndpoint))?.data;
       if (listing && Array.isArray(listing)) {
         const entries = listing.filter(entry =>
           isCallableListedModel(pluginId, entry)
         );
         const listed = entries.map((m: { id: string }) => m.id);
-        // Mantle cannot list the Claude models only bedrock-runtime serves.
-        const models =
-          isBedrockPlugin(plugin) && listed.length > 0
-            ? [
-                ...listed,
-                ...BEDROCK_RUNTIME_CLAUDE_MODELS.filter(
-                  id => !listed.includes(id)
-                ),
-              ]
-            : listed;
+        const models = [...new Set(listed)];
+        if (isBedrockPlugin(plugin) && models.length > 0) {
+          // Respect explicit unavailable entries as well as avoiding duplicates.
+          const reported = new Set(listing.map(entry => entry?.id));
+          models.push(
+            ...BEDROCK_RUNTIME_CLAUDE_MODELS.filter(id => !reported.has(id))
+          );
+        }
         // Providers that publish a context window are worth remembering: it is
         // the only way the application can say how full a conversation is.
         const modelContext = readModelContextMap(entries);
@@ -2404,6 +2467,25 @@ export class PluginService {
     return pluginActivationService.deactivate(id, userId);
   }
 
+  /**
+   * Chat and Work may see a selection before a worker has the corresponding
+   * catalog. Refresh only a due, active provider and re-read its user-scoped
+   * definition so a concurrent deactivation cannot authorize a request.
+   */
+  async refreshMissingModel(
+    plugin: Plugin,
+    userId?: string
+  ): Promise<Plugin | null> {
+    if (
+      !plugin.active ||
+      !(await this.isModelDiscoveryDue(plugin.id, userId))
+    ) {
+      return plugin;
+    }
+    await this.discoverModelsResult(plugin.id, userId).catch(() => undefined);
+    return this.getPlugin(plugin.id, userId);
+  }
+
   // Get the active plugin for a specific model
   async getActivePluginForModel(
     model: string,
@@ -2419,18 +2501,8 @@ export class PluginService {
         throw new Error(`Plugin is not active: ${pluginId}`);
       }
       if (!plugin.model_map.includes(model)) {
-        // The UI offers a live-fetched catalog, so a just-released provider
-        // model can be requested before the shared store carries it — and an
-        // external worker resolves from the shared store only. Refresh a due
-        // catalog once before rejecting; the discovery backoff keeps a
-        // mistyped model from probing the provider on every request.
-        if (await this.isModelDiscoveryDue(pluginId, userId)) {
-          await this.discoverModelsResult(pluginId, userId).catch(
-            () => undefined
-          );
-          plugin = await this.getPlugin(pluginId, userId);
-        }
-        if (!plugin?.model_map.includes(model)) {
+        plugin = await this.refreshMissingModel(plugin, userId);
+        if (!plugin?.active || !plugin.model_map.includes(model)) {
           throw new Error(
             `Model ${model} is not supported by plugin ${pluginId}`
           );

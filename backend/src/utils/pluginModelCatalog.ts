@@ -55,6 +55,37 @@ const asContextLength = (value: unknown): number | undefined => {
 };
 
 /**
+ * Anthropic defaults to twenty rows. A cursor is only a query value on the
+ * configured endpoint. Never cache a partial page sequence as the full list.
+ */
+export async function listAnthropicModels(
+  endpoint: string,
+  fetchPage: (url: string) => Promise<unknown>
+): Promise<unknown[]> {
+  const url = new URL(endpoint);
+  const seen = new Set<string>();
+  const entries: unknown[] = [];
+  for (let page = 0; page < 10; page++) {
+    const body = (await fetchPage(url.toString())) as {
+      data?: unknown;
+      has_more?: unknown;
+      last_id?: unknown;
+    } | null;
+    if (!Array.isArray(body?.data))
+      throw new Error('Invalid Anthropic model list');
+    entries.push(...body.data);
+    if (!body.has_more) return entries;
+    const cursor = body.last_id;
+    if (typeof cursor !== 'string' || !cursor || seen.has(cursor)) {
+      throw new Error('Invalid Anthropic model cursor');
+    }
+    seen.add(cursor);
+    url.searchParams.set('after_id', cursor);
+  }
+  throw new Error('Too many Anthropic model pages');
+}
+
+/**
  * Whether an entry of a model listing is a model Chat can call. Bedrock lists
  * models the account cannot use yet, marked unavailable. Baseten lists its
  * decision models beside its language models, and llama.cpp and OpenRouter
@@ -64,12 +95,36 @@ const asContextLength = (value: unknown): number | undefined => {
 export function isCallableListedModel(
   pluginId: string,
   entry:
-    | { id?: unknown; status?: unknown; architecture?: unknown }
+    | {
+        id?: unknown;
+        status?: unknown;
+        architecture?: unknown;
+        required_input_modalities?: unknown;
+      }
     | null
-    | undefined
+    | undefined,
+  target: 'chat' | 'media' = 'chat'
 ): boolean {
   if (!entry || typeof entry.id !== 'string') return false;
   if (entry.status === 'unavailable') return false;
+  // Interactive prompts cannot start an asynchronous batch or supply mandatory
+  // source media. Optional attachments are fine if the model accepts text.
+  if (pluginId === 'openrouter') {
+    if (entry.id.endsWith(':batch')) return false;
+    const required = entry.required_input_modalities;
+    if (Array.isArray(required) && required.some(input => input !== 'text')) {
+      return false;
+    }
+    const inputs = (entry.architecture as { input_modalities?: unknown } | null)
+      ?.input_modalities;
+    if (
+      Array.isArray(inputs) &&
+      inputs.length > 0 &&
+      !inputs.includes('text')
+    ) {
+      return false;
+    }
+  }
   if (pluginId === 'baseten' && entry.id.startsWith('decision-models/')) {
     return false;
   }
@@ -78,6 +133,14 @@ export function isCallableListedModel(
       ? (entry.architecture as { output_modalities?: unknown })
           .output_modalities
       : undefined;
+  if (
+    pluginId === 'openrouter' &&
+    target === 'chat' &&
+    Array.isArray(outputs) &&
+    outputs.length > 0 &&
+    !outputs.includes('text')
+  )
+    return false;
   if (
     Array.isArray(outputs) &&
     outputs.includes('decisions') &&
@@ -177,9 +240,16 @@ export function inferReasoningFromModelId(id: string): boolean | undefined {
   const name = id.toLowerCase();
   const tail = name.split('/').pop() ?? name;
 
-  // OpenAI: the o-series, gpt-5 family, and gpt-oss reason; the gpt-4/4o and
+  // OpenAI: the o-series, GPT-5, GPT-6, and gpt-oss reason; the gpt-4/4o and
   // earlier chat families do not.
-  if (/^o[134](-|$)/.test(tail) || tail.startsWith('gpt-5')) return true;
+  if (
+    /^o[134](-|$)/.test(tail) ||
+    /^(?:openai\.)?gpt-(?:daybreak-blue-)?[56](?:[.-]|$)/.test(tail)
+  )
+    return true;
+  if (/^mistral-(?:large-4(?:-0)?|small-(?:2603|4-0-26-03))$/.test(tail))
+    return true;
+  if (tail === 'gemini-helium') return true;
   if (tail.includes('gpt-oss')) return true;
   if (/^(chatgpt-|gpt-4|gpt-3)/.test(tail)) return false;
 
@@ -238,15 +308,18 @@ export function readModelContextMap(
   return contexts;
 }
 
+// Bump when discovery changes which models or metadata the same provider
+// response yields. Older catalogs remain usable until one refresh succeeds.
+const DISCOVERED_CATALOG_VERSION = 3;
+
 export interface DiscoveredPluginCatalog {
   models: string[];
   modelContext?: PluginModelContextMap;
   modelReasoning?: PluginModelReasoningMap;
   /**
-   * Whether the catalog was written before context windows were captured. Such
-   * a catalog cannot be told apart from a provider that simply publishes none,
-   * so it is refreshed once rather than left without windows until its next
-   * scheduled refresh.
+   * Whether an older discovery parser wrote the catalog. Keep its last good
+   * models, but refresh once so updated filters and metadata reach existing
+   * accounts without waiting for the ordinary refresh interval.
    */
   legacy?: boolean;
 }
@@ -262,7 +335,7 @@ export function serializeDiscoveredCatalog(
   catalog: DiscoveredPluginCatalog
 ): string {
   return JSON.stringify({
-    version: 1,
+    version: DISCOVERED_CATALOG_VERSION,
     models: catalog.models,
     context: catalog.modelContext ?? {},
     reasoning: catalog.modelReasoning ?? {},
@@ -287,9 +360,6 @@ export function parseDiscoveredCatalog(
   if (Array.isArray(parsed)) {
     return { models: uniqueModels(parsed), legacy: true };
   }
-
-  // An object catalog missing the reasoning key was written before reasoning
-  // support was captured; like the plain-array form it earns one refresh.
 
   if (!parsed || typeof parsed !== 'object') {
     return { models: [] };
@@ -327,6 +397,8 @@ export function parseDiscoveredCatalog(
     models,
     ...(Object.keys(modelContext).length > 0 ? { modelContext } : {}),
     ...(Object.keys(modelReasoning).length > 0 ? { modelReasoning } : {}),
-    ...('reasoning' in record ? {} : { legacy: true }),
+    ...(record.version === DISCOVERED_CATALOG_VERSION && 'reasoning' in record
+      ? {}
+      : { legacy: true }),
   };
 }

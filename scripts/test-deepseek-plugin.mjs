@@ -82,7 +82,12 @@ test('the bundled DeepSeek manifest routes to the documented API', () => {
 
   assert.deepEqual(
     [...plugin.model_map].sort(),
-    ['deepseek-flash', 'deepseek-v4-pro'],
+    [
+      'deepseek-flash',
+      'deepseek-v4-flash',
+      'deepseek-v4-flash-vision-exp',
+      'deepseek-v4-pro',
+    ],
     'current models plus the legacy names DeepSeek still routes'
   );
   assert.equal(

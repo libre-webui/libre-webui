@@ -105,7 +105,7 @@ dependencies must be selected together.
 | `DATABASE_BACKEND`                   | `sqlite`                               | Select `sqlite` or `postgres`                                                                                              |
 | `DATABASE_URL`                       | unset                                  | PostgreSQL connection URL, required with `postgres`                                                                        |
 | `DATABASE_SSL_MODE`                  | `verify-full`                          | PostgreSQL TLS policy: `disable`, `require`, or hostname-verifying `verify-full`                                           |
-| `POSTGRES_MIGRATION_MODE`            | `apply`                                | Run compatible migrations under the leader lock, or use `validate` for a read-only schema check                            |
+| `POSTGRES_MIGRATION_MODE`            | `apply`                                | Use `apply`, `validate`, or `rolling-31` for the limited team handoff below                                                |
 | `POSTGRES_POOL_MAX`                  | `10`                                   | Maximum PostgreSQL connections per application or worker process (1-100)                                                   |
 | `POSTGRES_CONNECT_TIMEOUT_MS`        | `5000`                                 | PostgreSQL connection timeout (1-60000 ms)                                                                                 |
 | `POSTGRES_IDLE_TIMEOUT_MS`           | `30000`                                | PostgreSQL idle connection timeout (1-600000 ms)                                                                           |
@@ -193,12 +193,45 @@ never use the runtime's unbounded `true` form. A wrong count either groups
 clients under a proxy address for shared rate limits or trusts an address a
 client can supply.
 
-PostgreSQL schema compatibility is exact-version. The Helm app and worker use
-`Recreate`; drain and terminate every old pod before a team upgrade, then let
-one new process migrate under the advisory leader lock. Do not run mixed binary
-versions or claim a zero-downtime schema rollout. Rollback means restoring the
-verified pre-upgrade team archive into clean PostgreSQL/S3 targets before
-starting the matching older binary.
+### Team upgrades
+
+The normal image update from 0.46.3 uses the default
+`POSTGRES_MIGRATION_MODE=apply`. No manual migration or new setting is
+required. On PostgreSQL schema 30, the new application or worker validates the
+source, adds the session columns, verifies schema 31 and updates the migration
+record in one transaction. If a busy table blocks the change for 250 ms, the
+transaction rolls back and startup retries within the migration lock timeout.
+A failed attempt leaves a healthy schema 30 intact.
+
+An image cannot serve traffic while every application replica or the gateway
+is stopped. Compose can replace all replicas together. Helm uses `Recreate`.
+SQLite remains single-process. Keep a verified backup and restore it to clean
+targets with the matching binary for rollback.
+
+For continuous service during **PostgreSQL 30 to 31**, keep the gateway and
+the old application serving until the replacement is ready. The default
+`apply` mode works for a healthy 0.46.3 source. A deployment that must reject
+any other starting version can select `POSTGRES_MIGRATION_MODE=rolling-31`
+for the private replacement. That optional mode accepts only a healthy schema
+30 or 31, and returns a lock timeout immediately for the updater to retry.
+
+1. Verify recovery data, available memory and connection capacity for the
+   extra processes. Check the existing gateway, workers, app and backing
+   services. Preserve the origin, signing secret, keyring and shared storage.
+   Drain active jobs and Work runs.
+2. Keep the existing app running and serving requests. Start the new app
+   privately, outside the live upstream pool. Wait for startup to verify the
+   ledger and schema fingerprint and finish the session migration.
+3. Start the new worker and verify its poll loop and the new application's
+   `/health/ready`. Switch the entire gateway to the new app. Retain the prior
+   hashed assets briefly for open tabs. Drain old connections and jobs before
+   retiring the old processes. Check every replacement before removing the
+   staging capacity.
+4. After the database commits, **recover forward**. The still-running old
+   binary can serve existing queries, but its exact schema probe fails and it
+   cannot restart. An orchestrator that removes it on that probe needs a
+   different deployment strategy. Never send new cookie sessions back to
+   the old version. Use the standard stopped procedure for other migrations.
 
 An active team application requires `worker.replicaCount >= 1`; Helm rejects a
 live app with no durable worker instead of waiting for readiness to fail. Set

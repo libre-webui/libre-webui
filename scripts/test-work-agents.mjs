@@ -62,6 +62,13 @@ const {
 const { createCertificateAuthority, issueServerCertificate } =
   await dist('utils/x509.js');
 const { buildWorkAgentCliPrompt } = await dist('services/workAgentService.js');
+const {
+  listWorkAgents,
+  prepareWorkAgentRun,
+  workAgentHostLogins: agentHostLogins,
+  workAgentToolchain,
+} = await dist('services/workAgents.js');
+const { userModel } = await dist('models/userModel.js');
 const closeWorkPlatform = await initializeWorkTestPlatform(repoRoot);
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'libre-work-agents-run-'));
@@ -171,6 +178,133 @@ test('agent CLIs run non-interactively with their tools approved in the sandbox'
     'claude-sonnet-4.6'
   );
   assert.equal(parseWorkAgentModel('kiro', 'codex:gpt'), undefined);
+});
+
+test('Work agent CLI versions stay pinned', () => {
+  assert.equal(WORK_AGENT_CLIS['claude-code'].install.version, '2.1.354');
+  assert.equal(WORK_AGENT_CLIS.codex.install.version, '0.179.0');
+});
+
+test('Work lists and prepares current Claude, Codex, and Muse models', async t => {
+  const binDir = mkdtempSync(path.join(tmpdir(), 'libre-work-agent-bins-'));
+  const previousPath = process.env.PATH;
+  const previousAgentAccess = process.env.LIBRE_WORK_AGENTS_ACCESS;
+  const userId = 'work-agent-model-regression';
+  process.env.PATH = `${binDir}${path.delimiter}${previousPath || ''}`;
+  process.env.LIBRE_WORK_AGENTS_ACCESS = 'all-users';
+  for (const command of ['claude', 'codex', 'muse']) {
+    const executable = path.join(binDir, command);
+    writeFileSync(executable, '#!/bin/sh\nexit 0\n');
+    chmodSync(executable, 0o755);
+  }
+  t.mock.method(userModel, 'getUserById', async id =>
+    id === userId ? { id, role: 'admin', status: 'active' } : undefined
+  );
+  t.mock.method(workAgentToolchain, 'unavailableReason', () => null);
+  for (const id of ['claude-code', 'codex', 'muse']) {
+    t.mock.method(agentHostLogins[id], 'status', async () => ({ ready: true }));
+  }
+
+  try {
+    const listed = await listWorkAgents(userId);
+    assert.equal(listed.enabled, true);
+    const selections = [
+      ['claude-code', 'claude-fable-5-2'],
+      ['claude-code', 'claude-fable-5-1'],
+      ['claude-code', 'claude-opus-5-6'],
+      ['claude-code', 'claude-sonnet-5-6'],
+      ['codex', 'gpt-6.3-astra'],
+      ['muse', 'muse-ember-1.1'],
+      ['muse', 'muse-wonder-full-1.0'],
+    ];
+    for (const [cliId, model] of selections) {
+      const selection = cliId + ':' + model;
+      const offer = listed.agents.find(agent => agent.id === cliId);
+      assert.ok(
+        offer?.models.some(model => model.id === selection),
+        selection
+      );
+      const prepared = await prepareWorkAgentRun(
+        selection,
+        { providerType: 'agent', providerId: cliId },
+        userId
+      );
+      assert.equal(prepared.model, model);
+      const args = prepared.cli.buildArgs(prepared.model);
+      const flag = cliId === 'codex' ? '-m' : '--model';
+      assert.equal(args.filter(arg => arg === flag).length, 1);
+      assert.equal(args[args.indexOf(flag) + 1], model);
+      if (cliId === 'muse') {
+        // Work runs in the task container. Host chat has its own sandbox flags.
+        assert.deepEqual(args, [
+          'exec',
+          '--json',
+          '--no-session-log',
+          '--yolo',
+          '--model',
+          model,
+        ]);
+      }
+    }
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+    if (previousAgentAccess === undefined)
+      delete process.env.LIBRE_WORK_AGENTS_ACCESS;
+    else process.env.LIBRE_WORK_AGENTS_ACCESS = previousAgentAccess;
+    rmSync(binDir, { recursive: true, force: true });
+  }
+});
+
+test('Work passes the selected Pi provider and nested model to the CLI', async t => {
+  const binDir = mkdtempSync(path.join(tmpdir(), 'libre-pi-'));
+  const previous = {
+    PATH: process.env.PATH,
+    LIBRE_WORK_AGENTS_ACCESS: process.env.LIBRE_WORK_AGENTS_ACCESS,
+  };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmSync(binDir, { recursive: true, force: true });
+  });
+  process.env.PATH = binDir;
+  process.env.LIBRE_WORK_AGENTS_ACCESS = 'all-users';
+  writeFileSync(
+    path.join(binDir, 'pi'),
+    [
+      '#!/bin/sh',
+      'echo "provider  model  context  max-out  thinking  images"',
+      'echo "example   team/model  128K  16K  yes  no"',
+    ].join('\n'),
+    { mode: 0o755 }
+  );
+  t.mock.method(userModel, 'getUserById', async id => ({
+    id,
+    role: 'admin',
+    status: 'active',
+  }));
+  t.mock.method(workAgentToolchain, 'unavailableReason', () => null);
+  t.mock.method(agentHostLogins.pi, 'status', async () => ({ ready: true }));
+  const user = 'pi-regression';
+  const selection = 'pi:example/team/model';
+  const { agents } = await listWorkAgents(user);
+  assert.deepEqual(
+    agents.find(agent => agent.id === 'pi')?.models.map(model => model.id),
+    ['pi', selection]
+  );
+  const run = await prepareWorkAgentRun(
+    selection,
+    { providerType: 'agent', providerId: 'pi' },
+    user
+  );
+  assert.deepEqual(run.cli.buildArgs(run.model).slice(-4), [
+    '--provider',
+    'example',
+    '--model',
+    'team/model',
+  ]);
 });
 
 test('Claude Code streams text, tools, and its final result', () => {

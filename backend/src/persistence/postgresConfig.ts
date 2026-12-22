@@ -108,7 +108,7 @@ export const resolvePostgresRuntimeConfig = (
   const migrationMode = selection(
     env.POSTGRES_MIGRATION_MODE,
     'apply',
-    ['apply', 'validate'] as const,
+    ['apply', 'validate', 'rolling-31'] as const,
     'POSTGRES_MIGRATION_MODE',
     problems
   );

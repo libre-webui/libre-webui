@@ -48,7 +48,22 @@ Libre WebUI includes provider definitions for common services:
 - ComfyUI
 - ElevenLabs
 
-Provider catalogs change frequently. The UI should be treated as the source of truth for live model discovery when a plugin supports it.
+Chat and Work use provider-specific model IDs. For example, Claude Fable 5.2
+uses `claude-fable-5-2` on Anthropic, `global.anthropic.claude-fable-5-2` on
+Amazon Bedrock and `anthropic/claude-fable-5.2` on OpenRouter. Mistral Large 4
+uses `mistral-large-4` on Mistral and `mistralai/mistral-large-4-0` on
+OpenRouter. Bedrock sends Claude inference profiles to the regional runtime
+Messages endpoint. Refreshing Mantle retains those runtime profiles unless
+the listing marks them unavailable. Bedrock's hosted GPT and Daybreak models
+use the OpenAI-compatible route. Account approval and regional availability
+still apply.
+
+The bundled catalogs are fallbacks. A provider's successful discovery result
+determines which models that account sees. OpenRouter batch jobs and models
+requiring source media cannot run from a text-only prompt. OpenRouter models
+that accept and return text appear in Chat and Work even when they also
+appear in a media picker. Decision models use their dedicated Chat workflow
+and are excluded from Work's agent and provider options.
 
 ## Ownership and Authorization
 
@@ -168,10 +183,9 @@ or response shape needs a small backend adapter.
 ### OpenAI Image Generation
 
 The bundled OpenAI provider exposes the Image API at
-`https://api.openai.com/v1/images/generations`. `gpt-image-2` is the current
-model. The catalog also retains the deprecated `gpt-image-1.5`, `gpt-image-1`,
-and `gpt-image-1-mini` IDs for existing compatible deployments; new
-configurations should select `gpt-image-2`.
+`https://api.openai.com/v1/images/generations`. The bundled list includes
+GPT Image 2.6 and 2.5 Flare and Sunburst. Earlier model IDs remain available
+for compatible deployments. Check your provider account for availability.
 
 Image generation uses the same effective OpenAI credential as Chat: the current
 user's saved key, or the trusted bundled provider's environment fallback. It
@@ -193,6 +207,19 @@ the provider.
 OpenAI-compatible completion plugins can use either `chat_completions` or
 `responses` request semantics. The bundled OpenAI plugin exposes this choice in
 **Settings → Plugins**.
+
+For the OpenAI API, choose **Responses** to use GPT-5.2 Pro, GPT-5.4 Pro,
+GPT-5.5 Pro or GPT-5.3 Codex. GPT-5.5 Pro returns a complete response at
+once. The GPT Audio models use **Chat Completions**. The selected mode filters
+both the bundled list and models returned by OpenAI. Custom gateways keep
+their own listings.
+
+Dated snapshots use the same API mode as their parent model. The Cyber
+models require the Responses API and provider approval. Selecting one sends
+the required Daybreak Red access field. Other model choices leave the field
+unset. Live and Realtime sessions require a different API and stay out of
+these text pickers. OpenAI's diarization transcription model uses automatic
+chunking and ignores the optional prompt. The transcript returns as plain text.
 
 Connection settings are resolved in this order:
 
@@ -262,8 +289,11 @@ and method, such as `/v1beta/models/{model}:generateContent`, discovers from
 its `/v1beta/models` collection. The bundled Gemini provider reads Google's
 `models.list` pages and keeps the text chat models that answer
 `generateContent`, with their input limits as context windows and Google's own
-thinking flag; speech, image, video, embedding, live, and Gemma models are left
-out. Providers without a compatible model-list endpoint can still use a manual
+thinking flag. The hosted Gemma 4 models `gemma-4-31b-it` and
+`gemma-4-26b-a4b-it` accept system instructions and tools. They use `HIGH`
+when thinking is enabled and `MINIMAL` when disabled. Discovery excludes
+other Gemma variants and specialized speech, image, video, embedding and
+live models. Providers without a compatible model-list endpoint can use a manual
 `model_map`. Discovery is scoped to the current
 user's variables and credentials. Results are persisted per user rather than
 written into the shared plugin manifest. Discovery runs after activation,
@@ -271,9 +301,11 @@ explicit refresh, API-key changes, connection-variable changes, and variable
 resets; unrelated generation-variable saves do not trigger a network request.
 
 Discovery also runs on its own. Reading the plugin list rediscovers any active
-completion provider whose catalog is missing or older than
-`PLUGIN_MODEL_DISCOVERY_TTL_MS`, so reloading the application reflects the
-provider's current models rather than the catalog captured at activation. A
+completion provider whose catalog is missing, was saved by an older
+discovery parser or is older than `PLUGIN_MODEL_DISCOVERY_TTL_MS`. After
+an upgrade the last successful list stays available until the first
+successful refresh. Discovery replaces that user's previous list, so
+another account's models and unavailable bundled IDs stay out of it. A
 per-provider backoff keeps an unreachable provider from being probed on every
 request, and a deadline stops a slow provider from delaying the response; a
 refresh that outruns it is served on the following request.
@@ -378,9 +410,12 @@ fallback is reserved for the endpoint supplied by the trusted plugin
 definition.
 
 Discovery expects an OpenAI-compatible response containing model IDs in a
-`data` array. Activation waits for that attempt before returning, so the first
-plugin-list refresh can include the discovered catalog. Successful results are
-stored per user and overlaid on that user's plugin view; Libre WebUI does not
+`data` array. Anthropic discovery follows the list's `after_id` cursor and
+keeps the previous catalog if a later page fails. Mistral accepts both
+bare and wrapped lists. It includes aliases alongside their model IDs and
+omits archived choices. Activation waits for discovery before returning, so
+the first plugin-list refresh can include the discovered catalog. Libre WebUI
+stores results per user and overlays them on that user's plugin view. It does not
 rewrite the shared plugin JSON or expose one user's discovered model IDs to
 another account. If the provider has no compatible model-list endpoint, cannot
 be reached, or returns another response shape, an ordinary activation keeps
@@ -483,6 +518,13 @@ policies before enabling a service for sensitive projects.
 ## Embeddings
 
 Embedding-capable plugins can appear in the document embedding settings. Libre WebUI also detects likely Ollama embedding models such as `nomic-embed-text`, `bge`, `e5`, `gte`, and similar model names.
+
+For the bundled OpenAI, Mistral and OpenRouter connections the document
+picker also knows the text embedding IDs published separately from chat.
+Those fallback choices require a credential, use the existing provider's
+derived embeddings URL, and require an explicit provider selection. They do
+not override a provider's discovered embedding list or apply to custom
+gateways. They stay out of Chat and Work.
 
 When no embedding model is discovered, the UI falls back to `nomic-embed-text` as the local default candidate.
 

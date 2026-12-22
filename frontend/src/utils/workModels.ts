@@ -15,11 +15,47 @@
  * limitations under the License.
  */
 
+import type { OllamaModel } from '../types';
 import {
   workModelSelectionKey,
   type WorkModelOption,
   type WorkProviderType,
 } from '../types/work';
+
+/**
+ * Keep selector rows and the options used for dispatch in sync. Work loads
+ * sandboxed agents separately and cannot run decision-only models.
+ */
+export function workProviderModels(chatModels: readonly OllamaModel[]) {
+  const models = chatModels.filter(
+    model =>
+      !model.isPersona &&
+      !model.isAgent &&
+      !model.isDecision &&
+      model.name.trim() &&
+      !model.name.toLowerCase().includes('embed') &&
+      (!model.isPlugin || Boolean(model.pluginId))
+  );
+  const providerModelOptions: WorkModelOption[] = models.map(model => {
+    const selection = {
+      model: model.name,
+      providerType: model.isPlugin ? 'plugin' : 'ollama',
+      providerId: model.isPlugin ? model.pluginId : undefined,
+    } as const;
+    return {
+      ...selection,
+      key: workModelSelectionKey(selection),
+      label:
+        model.isPlugin && model.pluginName
+          ? `${model.name} · ${model.pluginName}`
+          : model.name,
+      remote:
+        Boolean(model.isPlugin) ||
+        /(?::cloud|-cloud)$/i.test(model.name.trim()),
+    };
+  });
+  return { models, providerModelOptions };
+}
 
 const STRANDS_PREFIX = 'strands:';
 /** Work records from before Strands replaced the DeepSeek Harness. */

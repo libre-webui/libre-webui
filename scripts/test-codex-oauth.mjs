@@ -178,6 +178,7 @@ test('the bundled codex plugin omits sampling parameters and adds ChatGPT header
   assert.equal(plugin.id, CODEX_OAUTH_PLUGIN_ID);
   assert.equal(plugin.api_mode, 'responses');
   for (const model of [
+    'gpt-6.3-astra',
     'gpt-6.2-astra',
     'gpt-6.2-sol',
     'gpt-6-astra',
@@ -211,6 +212,7 @@ test('the bundled codex plugin omits sampling parameters and adds ChatGPT header
     ).href
   );
   for (const model of [
+    'gpt-6.3-astra',
     'gpt-6.2-astra',
     'gpt-6.2-sol',
     'gpt-6-astra',
@@ -252,7 +254,7 @@ test('the bundled codex plugin omits sampling parameters and adds ChatGPT header
   assert.equal(headers['Authorization'], 'Bearer token-value');
 });
 
-test('GPT-6.1 Terra and GPT-6.2 are also bundled for the OpenAI API and OpenRouter', async () => {
+test('GPT-6.1 Terra, GPT-6.2 and GPT-6.3 Astra are also bundled for the OpenAI API and OpenRouter', async () => {
   const trust = await import(
     pathToFileURL(
       path.join(
@@ -265,6 +267,8 @@ test('GPT-6.1 Terra and GPT-6.2 are also bundled for the OpenAI API and OpenRout
     ).href
   );
   for (const [id, model] of [
+    ['openai', 'gpt-6.3-astra'],
+    ['openrouter', 'openai/gpt-6.3-astra'],
     ['openai', 'gpt-6.1-terra'],
     ['openai', 'gpt-6.2-astra'],
     ['openai', 'gpt-6.2-sol'],
