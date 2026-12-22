@@ -34,9 +34,10 @@ import {
   assertTokenAllowsPath,
   consumeApiTokenRateLimit,
   looksLikeApiToken,
-  resolveApiToken,
+  resolveApiGrant,
   routedPathOf,
   touchApiTokenUse,
+  type ApiGrant,
   type ApiTokenScope,
 } from '../services/apiTokenService.js';
 import { recordAuditEvent } from '../services/securityAuditService.js';
@@ -265,24 +266,13 @@ const resolveCookieSession = async (
   return admitSession(session, 'cookie');
 };
 
-const resolveApiTokenRequest = async (
-  req: Request,
-  bearer: string
+const admitApiGrant = async (
+  grant: ApiGrant,
+  path: string | null
 ): Promise<Resolution> => {
-  const record = await resolveApiToken(bearer);
-  if (!record) {
-    return refuse(
-      401,
-      AUTH_FAILURE_CODES.apiToken,
-      'Invalid or expired API token'
-    );
-  }
-  let scopes: ApiTokenScope[];
   try {
-    // Judged on the path the router matched, never on the request target as
-    // the client spelled it.
-    scopes = assertTokenAllowsPath(record, routedPathOf(req));
-    await consumeApiTokenRateLimit(record.id);
+    assertTokenAllowsPath(grant, path);
+    await consumeApiTokenRateLimit(grant.tokenId);
   } catch (error) {
     if (error instanceof ApiTokenScopeError) {
       return refuse(403, AUTH_FAILURE_CODES.tokenScope, error.message);
@@ -303,7 +293,7 @@ const resolveApiTokenRequest = async (
     }
     throw error;
   }
-  const account = await userModel.getUserById(record.user_id);
+  const account = await userModel.getUserById(grant.userId);
   if (!account || account.status !== 'active') {
     return refuse(
       401,
@@ -311,7 +301,7 @@ const resolveApiTokenRequest = async (
       'The account for this token is not active'
     );
   }
-  await touchApiTokenUse(record);
+  await touchApiTokenUse(grant);
   return {
     ok: true,
     user: {
@@ -319,7 +309,7 @@ const resolveApiTokenRequest = async (
       username: account.username,
       role: account.role,
     },
-    auth: { kind: 'api-token', tokenId: record.id, scopes },
+    auth: { kind: 'api-token', tokenId: grant.tokenId, scopes: grant.scopes },
   };
 };
 
@@ -331,7 +321,17 @@ const resolveUncached = async (req: Request): Promise<Resolution> => {
     // An Authorization header is set by the caller's own code, never by the
     // browser on its own, so the origin rule for cookies does not apply.
     const bearer = header.substring(7).trim();
-    if (looksLikeApiToken(bearer)) return resolveApiTokenRequest(req, bearer);
+    if (looksLikeApiToken(bearer)) {
+      const grant = await resolveApiGrant(bearer);
+      if (!grant) {
+        return refuse(
+          401,
+          AUTH_FAILURE_CODES.apiToken,
+          'Invalid or expired API token'
+        );
+      }
+      return admitApiGrant(grant, routedPathOf(req));
+    }
     return resolveBearerSession(bearer);
   }
   const cookie = readSessionCookie(req);

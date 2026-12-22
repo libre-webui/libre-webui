@@ -16,31 +16,12 @@
  */
 
 import type { NextFunction, Request, Response } from 'express';
-import { createCorsOriginPolicy } from '../utils/corsOriginPolicy.js';
+import {
+  createCorsOriginPolicy,
+  parseCorsOrigin,
+} from '../utils/corsOriginPolicy.js';
 import { SESSION_PROTOCOL_HEADER } from '../services/sessionCookieService.js';
-import { isCredentialedOrigin } from '../utils/requestOrigin.js';
-
-/**
- * Cross-origin resource sharing without the `cors` package.
- *
- * The behavior mirrors what the app relied on from that package:
- * - `isOriginAllowed` decides for every request; a request without an
- *   Origin header is passed to it as `undefined` (same-origin, curl, native
- *   apps) and is normally allowed;
- * - an allowed request echoes its Origin (a request without one gets no
- *   allow-origin header) and always adds `Vary: Origin`; the echo happens
- *   only inside the allow check, so credentials are never offered to an
- *   origin the policy did not accept;
- * - a refused origin fails the request through `rejection`, which the error
- *   handler turns into a response;
- * - `credentials` adds `Access-Control-Allow-Credentials: true`. Given a
- *   function, it decides per request: an origin may be allowed to read
- *   responses without being trusted to send the browser's cookies;
- * - `exposedHeaders` lets a cross-origin page read the named response
- *   headers;
- * - every OPTIONS request is treated as a preflight and answered with 204,
- *   the configured methods and headers, and an empty body.
- */
+import { credentialedOriginsForRequest } from '../utils/requestOrigin.js';
 
 /**
  * A browser origin this server does not serve. It is the caller's mistake,
@@ -55,12 +36,14 @@ export class OriginNotAllowedError extends Error {
 }
 
 export interface CorsOptions {
+  /** Additional requests allowed to read without browser credentials. */
   isOriginAllowed: (origin: string | undefined, req: Request) => boolean;
+  /** Exact HTTP(S) origins that can read with browser credentials. */
+  credentialedOrigins?: (req: Request) => readonly string[];
   /** Error raised for a refused origin. Default: "Not allowed by CORS". */
   rejection?: (origin: string | undefined) => Error;
   methods?: string[];
   allowedHeaders?: string[];
-  credentials?: boolean | ((origin: string, req: Request) => boolean);
   /** Response headers a cross-origin page may read. */
   exposedHeaders?: string[];
 }
@@ -96,22 +79,31 @@ export const createCorsMiddleware = (options: CorsOptions) => {
     if (requestOrigin !== undefined && typeof requestOrigin !== 'string') {
       return next(rejection(undefined));
     }
-    if (options.isOriginAllowed(requestOrigin, req)) {
-      // Echo the origin only once the policy accepted this exact value.
-      if (requestOrigin !== undefined) {
-        res.setHeader('Access-Control-Allow-Origin', requestOrigin);
-      }
-    } else {
+    const origin =
+      requestOrigin === undefined ? undefined : parseCorsOrigin(requestOrigin);
+    if (requestOrigin !== undefined && !origin) {
       return next(rejection(requestOrigin));
     }
-    appendVary(res, 'Origin');
-    const offerCredentials =
-      typeof options.credentials === 'function'
-        ? requestOrigin !== undefined && options.credentials(requestOrigin, req)
-        : options.credentials === true;
-    if (offerCredentials) {
+    // Both headers in a credentialed response come from one exact grant.
+    // A broad read policy can never supply the value used for that grant.
+    const trusted =
+      origin &&
+      !origin.opaque &&
+      (origin.protocol === 'https:' || origin.protocol === 'http:')
+        ? options
+            .credentialedOrigins?.(req)
+            .find(entry => entry === origin.value)
+        : undefined;
+    if (trusted !== undefined) {
+      res.setHeader('Access-Control-Allow-Origin', trusted);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
+    } else {
+      if (!options.isOriginAllowed(requestOrigin, req)) {
+        return next(rejection(requestOrigin));
+      }
+      if (origin) setReadOnlyOrigin(res, origin.opaque ? '*' : origin.value);
     }
+    appendVary(res, 'Origin');
 
     if (req.method !== 'OPTIONS') {
       if (exposedHeaders && requestOrigin !== undefined) {
@@ -135,6 +127,15 @@ export const createCorsMiddleware = (options: CorsOptions) => {
     res.end();
   };
 };
+
+/** An approved opaque request can only receive a credential-free response.
+ * The browser rejects '*' with credentials, even if a later handler adds them.
+ * Other requests still need their own grant and vary by Origin.
+ */
+function setReadOnlyOrigin(res: Response, origin: string): void {
+  res.removeHeader('Access-Control-Allow-Credentials');
+  res.setHeader('Access-Control-Allow-Origin', origin);
+}
 
 export interface ApplicationCorsOptions {
   /** Origins from CORS_ORIGIN, or the development defaults. */
@@ -162,13 +163,11 @@ export const createApplicationCors = ({
     allowNetworkOrigins,
   });
   return createCorsMiddleware({
-    isOriginAllowed: (origin, req) =>
-      (typeof origin === 'string' && isCredentialedOrigin(req, origin)) ||
-      isListedOrigin(origin),
+    isOriginAllowed: isListedOrigin,
+    credentialedOrigins: credentialedOriginsForRequest,
     rejection: () => new OriginNotAllowedError(),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Libre-Client'],
-    credentials: (origin, req) => isCredentialedOrigin(req, origin),
     // A page on another origin must be able to tell this server's own 401
     // from one a proxy in front of it produced.
     exposedHeaders: [SESSION_PROTOCOL_HEADER],

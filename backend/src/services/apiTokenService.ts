@@ -287,10 +287,18 @@ export const createApiToken = async (
   return { token: secret, record };
 };
 
-/** Resolve a presented bearer to a live token record, or null. */
-export const resolveApiToken = async (
+/** Only the permissions and identifiers needed to admit a request. */
+export interface ApiGrant {
+  userId: string;
+  tokenId: string;
+  scopes: ApiTokenScope[];
+  lastUsedAt: number | null;
+}
+
+/** Keep the credential, lookup digest and display prefix inside the lookup. */
+export const resolveApiGrant = async (
   bearer: string
-): Promise<StoredApiTokenRecord | null> => {
+): Promise<ApiGrant | null> => {
   if (!looksLikeApiToken(bearer)) return null;
   const record = await tokens().findByHash(hashApiToken(bearer));
   if (!record) return null;
@@ -298,7 +306,12 @@ export const resolveApiToken = async (
   if (record.expires_at !== null && record.expires_at <= Date.now()) {
     return null;
   }
-  return record;
+  return {
+    userId: record.user_id,
+    tokenId: record.id,
+    scopes: parseTokenScopes(record),
+    lastUsedAt: record.last_used_at,
+  };
 };
 
 /**
@@ -329,18 +342,16 @@ export const consumeApiTokenRateLimit = async (
   if (!allowed) throw new ApiTokenRateLimitError();
 };
 
-export const touchApiTokenUse = async (
-  record: StoredApiTokenRecord
-): Promise<void> => {
+export const touchApiTokenUse = async (grant: ApiGrant): Promise<void> => {
   const now = Date.now();
   if (
-    record.last_used_at !== null &&
-    now - record.last_used_at < LAST_USED_THROTTLE_MS
+    grant.lastUsedAt !== null &&
+    now - grant.lastUsedAt < LAST_USED_THROTTLE_MS
   ) {
     return;
   }
   await tokens()
-    .touchLastUsed(record.id, now)
+    .touchLastUsed(grant.tokenId, now)
     .catch(() => undefined);
 };
 
@@ -380,13 +391,13 @@ export const requiredScopeForPath = (path: unknown): ApiTokenScope | null => {
 };
 
 export const assertTokenAllowsPath = (
-  record: StoredApiTokenRecord,
+  grant: ApiGrant,
   path: string | null
-): ApiTokenScope[] => {
-  const scopes = parseTokenScopes(record);
+): void => {
+  const { scopes } = grant;
   const required = requiredScopeForPath(path);
   if (required === null) throw new ApiTokenScopeError(null);
-  if (scopes.includes('admin') || scopes.includes(required)) return scopes;
+  if (scopes.includes('admin') || scopes.includes(required)) return;
   throw new ApiTokenScopeError(required);
 };
 

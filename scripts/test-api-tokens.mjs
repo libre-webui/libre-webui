@@ -123,6 +123,45 @@ test('tokens use the lwk_ prefix and are stored only as sha256 hashes', async ()
   assert.equal(byPlaintext, null, 'plaintext is not a lookup key');
 });
 
+test('API grants keep credentials out of the account and per-key context', async () => {
+  const expectedUser = {
+    userId: admin.id,
+    username: admin.username,
+    role: admin.role,
+  };
+  const ids = new Set();
+  for (const name of ['first', 'second']) {
+    const { token, record } = await tokens.createApiToken(admin.id, {
+      name,
+      scopes: ['chat'],
+    });
+    const grant = await tokens.resolveApiGrant(token);
+    assert.deepEqual(grant, {
+      userId: admin.id,
+      tokenId: record.id,
+      scopes: ['chat'],
+      lastUsedAt: null,
+    });
+    ids.add(grant.tokenId);
+    const refused = await callAuthenticate(token, '/api/notes');
+    assert.equal(refused.status, 403);
+    assert.equal(refused.req.user, undefined);
+    assert.equal(refused.req.auth, undefined);
+    assert.equal((await tokens.resolveApiGrant(token)).lastUsedAt, null);
+
+    const allowed = await callAuthenticate(token, '/api/chat/sessions');
+    assert.equal(allowed.status, 200);
+    assert.deepEqual(allowed.req.user, expectedUser);
+    assert.deepEqual(allowed.req.auth, {
+      kind: 'api-token',
+      tokenId: record.id,
+      scopes: ['chat'],
+    });
+    assert.ok((await tokens.resolveApiGrant(token)).lastUsedAt > 0);
+  }
+  assert.equal(ids.size, 2, 'two keys for one owner have separate limits');
+});
+
 test('scope-to-path matrix: notes scope on notes, chat, and auth routes', async () => {
   const created = await tokens.createApiToken(admin.id, {
     name: 'notes-only',
@@ -257,7 +296,7 @@ test('expiresInDays is honored and expired tokens stop resolving', async () => {
   const sevenDays = 7 * 24 * 60 * 60 * 1000;
   assert.ok(created.record.expires_at >= before + sevenDays);
   assert.ok(created.record.expires_at <= after + sevenDays);
-  assert.ok(await tokens.resolveApiToken(created.token), 'valid until expiry');
+  assert.ok(await tokens.resolveApiGrant(created.token), 'valid until expiry');
 
   // Plant an already-expired row: the resolver must treat it as dead.
   const expiredPlaintext = 'lwk_expired-token-for-test';
@@ -273,7 +312,7 @@ test('expiresInDays is honored and expired tokens stop resolving', async () => {
     last_used_at: null,
     revoked_at: null,
   });
-  assert.equal(await tokens.resolveApiToken(expiredPlaintext), null);
+  assert.equal(await tokens.resolveApiGrant(expiredPlaintext), null);
   const outcome = await callAuthenticate(expiredPlaintext, '/api/notes/list');
   assert.equal(outcome.status, 401, 'expired token rejected by middleware');
 });
@@ -288,7 +327,7 @@ test('revocation invalidates a token immediately', async () => {
     200
   );
   assert.equal(await tokens.revokeApiToken(created.record.id), true);
-  assert.equal(await tokens.resolveApiToken(created.token), null);
+  assert.equal(await tokens.resolveApiGrant(created.token), null);
   assert.equal(
     (await callAuthenticate(created.token, '/api/notes/list')).status,
     401

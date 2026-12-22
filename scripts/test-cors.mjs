@@ -32,7 +32,7 @@ const startApp = async ({
       rejection: () => new Error('Not allowed by CORS'),
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
       allowedHeaders: ['Content-Type', 'Authorization'],
-      credentials: true,
+      credentialedOrigins: () => allowedOrigins,
     })
   );
   app.get('/ping', (_req, res) => {
@@ -102,9 +102,98 @@ test('a request without an Origin gets no allow-origin header but still Vary', a
     const response = await fetch(`${base}/ping`);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('access-control-allow-origin'), null);
+    assert.equal(
+      response.headers.get('access-control-allow-credentials'),
+      null
+    );
     assert.equal(response.headers.get('vary'), 'Origin, Accept-Encoding');
   } finally {
     await close();
+  }
+});
+
+test('a wildcard or opaque origin can never authorize credentials, even on preflight', async () => {
+  const { base, close } = await startApp({
+    allowedOrigins: ['*', 'null', ALLOWED],
+    allowNetworkOrigins: true,
+  });
+  try {
+    for (const method of ['GET', 'OPTIONS']) {
+      for (const origin of [
+        ALLOWED,
+        'null',
+        'https://reader.example.test',
+        'http://192.168.1.2:8080',
+      ]) {
+        const response = await fetch(`${base}/ping`, {
+          method,
+          headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+        });
+        assert.equal(response.status, method === 'OPTIONS' ? 204 : 200);
+        assert.equal(
+          response.headers.get('access-control-allow-origin'),
+          origin === 'null' ? '*' : origin
+        );
+        assert.equal(
+          response.headers.get('access-control-allow-credentials'),
+          origin === ALLOWED ? 'true' : null,
+          `${method} ${origin}`
+        );
+        await response.arrayBuffer();
+      }
+    }
+  } finally {
+    await close();
+  }
+});
+
+test('an explicit opaque read grant does not admit any other origin', async () => {
+  const { base, close } = await startApp({ allowedOrigins: ['null'] });
+  try {
+    for (const method of ['GET', 'OPTIONS']) {
+      const read = await fetch(`${base}/ping`, {
+        method,
+        headers: { Origin: 'null' },
+      });
+      assert.equal(read.status, method === 'OPTIONS' ? 204 : 200);
+      assert.equal(read.headers.get('access-control-allow-origin'), '*');
+      assert.equal(read.headers.get('access-control-allow-credentials'), null);
+      assert.match(read.headers.get('vary'), /\bOrigin\b/);
+      await read.arrayBuffer();
+      const denied = await fetch(`${base}/ping`, {
+        method,
+        headers: { Origin: ALLOWED },
+      });
+      assert.equal(denied.status, 500); // Test app's rejection handler.
+      assert.equal(denied.headers.get('access-control-allow-origin'), null);
+      assert.equal(
+        denied.headers.get('access-control-allow-credentials'),
+        null
+      );
+      await denied.arrayBuffer();
+    }
+  } finally {
+    await close();
+  }
+});
+
+test('a read-only response clears an earlier credential header', () => {
+  const middleware = createCorsMiddleware({
+    isOriginAllowed: createCorsOriginPolicy({
+      allowedOrigins: ['*'],
+      allowNetworkOrigins: false,
+    }),
+  });
+  for (const origin of ['null', ALLOWED]) {
+    const req = { method: 'GET', headers: { origin } };
+    const res = new http.ServerResponse(req);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    middleware(req, res, assert.ifError);
+    assert.equal(res.getHeader('Access-Control-Allow-Credentials'), undefined);
+    assert.equal(
+      res.getHeader('Access-Control-Allow-Origin'),
+      origin === 'null' ? '*' : origin
+    );
   }
 });
 
@@ -292,7 +381,8 @@ test('actual Docker policy rejects hostname lookalikes without reflecting creden
     );
     assert.equal(
       response.headers.get('access-control-allow-credentials'),
-      'true'
+      null,
+      'the LAN read policy alone cannot grant credentials'
     );
     await response.arrayBuffer();
   } finally {
@@ -325,12 +415,15 @@ test('duplicate Origin headers are rejected rather than selecting an allowed ent
   }
 });
 
-test('middleware rejects unexpected Origin types before invoking a permissive callback', () => {
+test('middleware rejects malformed origins before invoking a permissive callback', () => {
   for (const origin of [
     [ALLOWED],
     [ALLOWED, 'https://evil.example'],
     42,
     null,
+    `${ALLOWED}/path`,
+    `${ALLOWED}, https://elsewhere.example.test`,
+    'https://reader.example.test:443',
   ]) {
     let policyCalls = 0;
     let rejection;
@@ -339,7 +432,7 @@ test('middleware rejects unexpected Origin types before invoking a permissive ca
         policyCalls += 1;
         return true;
       },
-      credentials: true,
+      credentialedOrigins: () => assert.fail('unexpected credential lookup'),
     });
     middleware(
       { method: 'GET', headers: { origin } },
@@ -362,7 +455,8 @@ test('cookies are offered only to this server and to origins named exactly', asy
     NODE_ENV: process.env.NODE_ENV,
   };
   process.env.CORS_ORIGIN = `${ALLOWED},*`;
-  delete process.env.BASE_URL;
+  const baseOrigin = 'https://base.example.test';
+  process.env.BASE_URL = `${baseOrigin}/app`;
   process.env.NODE_ENV = 'production';
   requestOrigin.resetTrustedOriginsForTests();
 
@@ -398,7 +492,7 @@ test('cookies are offered only to this server and to origins named exactly', asy
   };
   try {
     // This server's own origin and an exactly named one may send the cookie.
-    for (const trusted of [own, ALLOWED]) {
+    for (const trusted of [own, ALLOWED, baseOrigin]) {
       const result = await probe(trusted);
       assert.equal(result.status, 200, trusted);
       assert.equal(result.origin, trusted);
@@ -408,6 +502,7 @@ test('cookies are offered only to this server and to origins named exactly', asy
     // origin, and another port of this very host.
     for (const readable of [
       'https://anywhere.example.test',
+      'https://base.example.test:8443',
       'http://192.168.1.20:3000',
       'http://localhost:5173',
       `http://127.0.0.1:${server.address().port + 1}`,
@@ -417,8 +512,11 @@ test('cookies are offered only to this server and to origins named exactly', asy
       assert.equal(result.origin, readable);
       assert.equal(result.credentials, null, readable);
     }
-    const opaque = await probe('null');
-    assert.equal(opaque.credentials, null);
+    for (const origin of ['null', undefined]) {
+      const result = await probe(origin);
+      assert.equal(result.credentials, null);
+      assert.equal(result.origin, origin === 'null' ? '*' : null);
+    }
 
     // This server does not trust its proxy, so it sees plain HTTP. When the
     // proxy announces that the browser used HTTPS, the plain-HTTP page of
@@ -463,6 +561,73 @@ test('cookies are offered only to this server and to origins named exactly', asy
       else process.env[name] = value;
     }
     requestOrigin.resetTrustedOriginsForTests();
+  }
+});
+
+test('strict production grants only named, base and addressed origins', async t => {
+  const previous = {
+    CORS_ORIGIN: process.env.CORS_ORIGIN,
+    BASE_URL: process.env.BASE_URL,
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  t.after(() => {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    requestOrigin.resetTrustedOriginsForTests();
+  });
+  process.env.NODE_ENV = 'production';
+  process.env.CORS_ORIGIN = ALLOWED;
+  process.env.BASE_URL = 'https://base.example.test/app';
+  requestOrigin.resetTrustedOriginsForTests();
+
+  const app = express();
+  app.use(
+    createApplicationCors({
+      listedOrigins: [ALLOWED],
+      allowNetworkOrigins: false,
+    })
+  );
+  app.get('/ping', (_req, res) => res.end());
+  app.use((err, _req, res, _next) => res.status(err.status).end());
+  const server = await new Promise(resolve => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const own = `http://127.0.0.1:${server.address().port}`;
+  for (const method of ['GET', 'OPTIONS']) {
+    for (const [origin, allowed] of [
+      [own, true],
+      [ALLOWED, true],
+      ['https://base.example.test', true],
+      ['https://base.example.test:8443', false],
+      ['https://forwarded.example.test', false],
+      ['http://192.168.1.2:8080', false],
+      ['null', false],
+    ]) {
+      const response = await fetch(`${own}/ping`, {
+        method,
+        headers: {
+          Origin: origin,
+          'X-Forwarded-Host': 'forwarded.example.test',
+        },
+      });
+      assert.equal(
+        response.status,
+        allowed ? (method === 'GET' ? 200 : 204) : 403,
+        origin
+      );
+      assert.equal(
+        response.headers.get('access-control-allow-origin'),
+        allowed ? origin : null
+      );
+      assert.equal(
+        response.headers.get('access-control-allow-credentials'),
+        allowed ? 'true' : null
+      );
+      await response.arrayBuffer();
+    }
   }
 });
 

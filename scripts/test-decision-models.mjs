@@ -558,6 +558,8 @@ test('the decision service lists, routes, meters, and gates decision models', as
       ['plugin', 'baseten', 'decision-models/baseten-elephant-9b-latest'],
       ['plugin', 'baseten', 'decision-models/baseten-mammoth-27b-latest'],
       ['plugin', 'baseten', 'decision-models/baseten-joey-2b-latest'],
+      ['plugin', 'baseten', 'decision-models/baseten-bison-latest'],
+      ['plugin', 'baseten', 'decision-models/baseten-groundhog-latest'],
       ['plugin', 'openai', 'gpt-6-luna-decisions'],
       ['plugin', 'llama-cpp', 'openjev'],
     ],

@@ -3,6 +3,7 @@ import importlib.util
 import json
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -26,6 +27,22 @@ def write_pack(directory: Path, generation: dict | None = None) -> None:
     )
     if generation is not None:
         (directory / "generation_config.json").write_text(json.dumps(generation))
+
+
+class DependencyMetadataTests(unittest.TestCase):
+    def test_inline_dependencies_match_requirements_and_patched_transformers(self):
+        source = SERVER_PATH.read_text()
+        metadata = source.split("# /// script\n", 1)[1].split("# ///", 1)[0]
+        metadata = "\n".join(line.removeprefix("# ") for line in metadata.splitlines())
+        assignments = tomllib.loads(metadata)
+        requirements = [
+            line.strip()
+            for line in SERVER_PATH.with_name("requirements.txt").read_text().splitlines()
+            if line.strip() and not line.startswith("#")
+        ]
+        self.assertEqual(assignments["dependencies"], requirements)
+        self.assertIn("transformers==5.25.0", requirements)
+        self.assertEqual(assignments["requires-python"], ">=3.11,<3.15")
 
 
 class DefaultBonsaiPackTests(unittest.TestCase):

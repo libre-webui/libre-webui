@@ -20,8 +20,10 @@ uv run server.py
 
 The PEP 723 metadata in `server.py` installs the versions the pack's loader
 was built against (`mlx` 0.32.0, `mlx-lm` 0.31.3, `mlx-vlm` 0.6.3) in uv's
-isolated environment, with `transformers` 5.10.4 instead of the pack's 5.5.0
-to stay clear of two file-write advisories in older releases. The first run
+isolated environment, with `transformers` 5.25.0 instead of the pack's 5.5.0
+to address the earlier file-write advisories and
+[GHSA-p9cj-vqc4-6qf6](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6).
+Transformers 5.25.0 requires Python 3.11 or newer. The first run
 downloads about 8.6 GB into the Hugging Face cache.
 
 To use another MLX model:
@@ -38,7 +40,7 @@ uv run server.py --dry-run
 
 ## Quick Start with venv
 
-Use Python 3.10 to 3.14; MLX 0.32.0 has no wheels for newer versions.
+Use Python 3.11 to 3.14. MLX 0.32.0 has no wheels for newer versions.
 
 ```bash
 python3.13 -m venv .venv

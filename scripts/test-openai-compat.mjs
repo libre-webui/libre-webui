@@ -312,8 +312,8 @@ test('API tokens with the chat scope may call /v1; others may not', async () => 
     'the /v1 prefix must map to the chat scope'
   );
   assert.equal(tokens.requiredScopeForPath('/v1/models'), 'chat');
-  const resolvedChat = await tokens.resolveApiToken(chatToken.token);
-  const resolvedNotes = await tokens.resolveApiToken(notesToken.token);
+  const resolvedChat = await tokens.resolveApiGrant(chatToken.token);
+  const resolvedNotes = await tokens.resolveApiGrant(notesToken.token);
   assert.ok(resolvedChat.scopes.includes('chat'));
   assert.ok(!resolvedNotes.scopes.includes('chat'));
 });

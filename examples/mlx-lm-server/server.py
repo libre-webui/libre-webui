@@ -11,12 +11,12 @@ mlx_lm.server unchanged.
 """
 
 # /// script
-# requires-python = ">=3.10,<3.15"
+# requires-python = ">=3.11,<3.15"
 # dependencies = [
 #   "mlx==0.32.0",
 #   "mlx-lm==0.31.3",
 #   "mlx-vlm==0.6.3",
-#   "transformers==5.10.4",
+#   "transformers==5.25.0",
 #   "numpy>=2.0",
 #   "tokenizers>=0.21",
 #   "jinja2>=3.1.6",
