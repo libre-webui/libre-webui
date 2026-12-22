@@ -137,6 +137,7 @@ export function isChatCapableModelId(modelId: string): boolean {
  * declares under another capability, minus well-known non-chat model families.
  */
 export function getPluginChatModels(plugin: {
+  id?: string;
   model_map?: string[];
   capabilities?: Plugin['capabilities'];
 }): string[] {
@@ -145,6 +146,13 @@ export function getPluginChatModels(plugin: {
     plugin.capabilities || {}
   ) as [PluginCapabilityType, { model_map?: string[] } | undefined][]) {
     if (capabilityType === 'completion') continue;
+    // OpenRouter's primary list is filtered for text output by the server.
+    // A second listing in a media API does not cancel text support.
+    if (
+      plugin.id === 'openrouter' &&
+      ['audio', 'image', 'video'].includes(capabilityType)
+    )
+      continue;
     for (const modelId of capability?.model_map || []) {
       capabilityModels.add(modelId.trim());
     }

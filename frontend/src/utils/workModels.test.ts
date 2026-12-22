@@ -17,6 +17,17 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import type { Plugin } from '../types';
+import {
+  buildPluginModels,
+  applyDecisionModels,
+} from '../store/chatStoreHelpers';
+import {
+  chatModelOptionKey,
+  decodeChatModelSelectionKey,
+} from './chatModelSelection';
+import { buildModelSources, modelMatchesSearch } from './modelSelectorGroups';
 import { workModelSelectionKey, type WorkModelOption } from '../types/work';
 import {
   baseWorkModel,
@@ -24,6 +35,7 @@ import {
   workModelEngine,
   workModelFromChatStrands,
   workModelSupportsEngine,
+  workProviderModels,
 } from './workModels';
 
 const selections = [
@@ -145,4 +157,88 @@ test('only explicit Strands chat selections are translated', () => {
   ]) {
     assert.equal(workModelFromChatStrands(selection, models), undefined);
   }
+});
+
+test('every bundled completion ID survives Chat and Work grouping, search and selection', () => {
+  const dir = new URL('../../../plugins/', import.meta.url);
+  const plugins = readdirSync(dir)
+    .filter(name => name.endsWith('.json'))
+    .map(name => ({
+      ...(JSON.parse(readFileSync(new URL(name, dir), 'utf8')) as Plugin),
+      active: true,
+    }));
+  const expected = new Set(
+    plugins
+      .filter(p => p.type === 'completion' || p.type === 'chat')
+      .flatMap(p =>
+        p.model_map.map(model =>
+          workModelSelectionKey({
+            providerType: 'plugin',
+            providerId: p.id,
+            model,
+          })
+        )
+      )
+  );
+  const chat = buildPluginModels(plugins);
+  const { models, providerModelOptions } = workProviderModels(chat);
+  const labels = {
+    plugins: 'Providers',
+    agents: 'Agents',
+    legacy: 'Legacy',
+    ollama: 'Local',
+    personas: 'Personas',
+    unavailable: 'Unavailable',
+  };
+  for (const rows of [chat, models]) {
+    const keys = new Set<string>();
+    for (const source of buildModelSources(rows, labels)) {
+      for (const row of source.models) {
+        const key = chatModelOptionKey(row);
+        assert.equal(source.key, 'plugin:' + row.pluginId);
+        assert.ok(modelMatchesSearch(row, source, row.name), key);
+        assert.deepEqual(decodeChatModelSelectionKey(key), {
+          model: row.name,
+          providerType: 'plugin',
+          providerId: row.pluginId,
+        });
+        assert.ok(!keys.has(key), key);
+        keys.add(key);
+      }
+    }
+    for (const key of expected) assert.ok(keys.has(key), key);
+    assert.equal(keys.size, expected.size);
+  }
+  assert.equal(providerModelOptions.length, expected.size);
+  for (const option of providerModelOptions) {
+    assert.ok(expected.delete(option.key), option.key);
+    assert.equal(option.remote, true);
+    const strands = selectWorkEngine(option, 'strands');
+    assert.equal(strands.providerId, option.providerId);
+    assert.equal(baseWorkModel(strands.model), option.model);
+  }
+  assert.equal(expected.size, 0);
+  assert.deepEqual(
+    buildPluginModels(plugins.map(p => ({ ...p, active: false }))),
+    []
+  );
+});
+
+test('decision-only models require Chat access and never become Work options', () => {
+  const models = [
+    {
+      id: 'subquadratic/subq-snap-1.3',
+      providerType: 'plugin' as const,
+      providerId: 'openrouter',
+      providerName: 'OpenRouter',
+    },
+  ];
+  const chat = applyDecisionModels([], { allowed: true, models });
+  assert.equal(chat[0]?.name, models[0].id);
+  assert.equal(chat[0]?.isDecision, true);
+  assert.deepEqual(applyDecisionModels(chat, { allowed: false, models }), []);
+  assert.deepEqual(workProviderModels(chat), {
+    models: [],
+    providerModelOptions: [],
+  });
 });

@@ -60,7 +60,10 @@ still apply.
 
 The bundled catalogs are fallbacks. A provider's successful discovery result
 determines which models that account sees. OpenRouter batch jobs and models
-requiring source media cannot run from a text-only prompt.
+requiring source media cannot run from a text-only prompt. OpenRouter models
+that accept and return text appear in Chat and Work even when they also
+appear in a media picker. Decision models use their dedicated Chat workflow
+and are excluded from Work's agent and provider options.
 
 ## Ownership and Authorization
 
