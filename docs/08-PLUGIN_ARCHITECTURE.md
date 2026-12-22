@@ -282,9 +282,11 @@ explicit refresh, API-key changes, connection-variable changes, and variable
 resets; unrelated generation-variable saves do not trigger a network request.
 
 Discovery also runs on its own. Reading the plugin list rediscovers any active
-completion provider whose catalog is missing or older than
-`PLUGIN_MODEL_DISCOVERY_TTL_MS`, so reloading the application reflects the
-provider's current models rather than the catalog captured at activation. A
+completion provider whose catalog is missing, was saved by an older
+discovery parser or is older than `PLUGIN_MODEL_DISCOVERY_TTL_MS`. After
+an upgrade the last successful list stays available until the first
+successful refresh. Discovery replaces that user's previous list, so
+another account's models and unavailable bundled IDs stay out of it. A
 per-provider backoff keeps an unreachable provider from being probed on every
 request, and a deadline stops a slow provider from delaying the response; a
 refresh that outruns it is served on the following request.

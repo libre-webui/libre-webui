@@ -124,7 +124,7 @@ test('an unreadable catalog reports nothing rather than guessing', () => {
     catalog.parseDiscoveredCatalog(
       '{"version":1,"models":["a"],"context":{"a":"wide"},"reasoning":{}}'
     ),
-    { models: ['a'] },
+    { models: ['a'], legacy: true },
     'a window that is not a number is dropped, the models are kept'
   );
 });

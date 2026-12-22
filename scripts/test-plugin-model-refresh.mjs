@@ -305,6 +305,79 @@ test('a stale catalog is re-discovered when the plugin list is read', async () =
   }
 });
 
+test('an older object catalog refreshes once despite its recent timestamp', async () => {
+  const provider = await startProvider();
+  const service = new PluginService();
+  const admin = upsertTestUser('model-parser-upgrade-admin', 'admin');
+  const user = upsertTestUser('model-parser-upgrade-user', 'user');
+  const other = upsertTestUser('model-parser-upgrade-other', 'user');
+  const pluginId = 'parser-upgrade-provider';
+  await installProvider(service, pluginId, provider.baseUrl, admin.id);
+
+  try {
+    await service.activatePlugin(pluginId, user.id);
+    await service.activatePlugin(pluginId, other.id);
+    const database = databaseModule.getDatabase();
+    const legacyObject = JSON.stringify({
+      version: 1,
+      models: ['model-a'],
+      context: { 'model-a': 32000 },
+      reasoning: { 'model-a': false },
+    });
+    database
+      .prepare(
+        `UPDATE plugin_discovered_models SET models_json = ?, updated_at = ?
+       WHERE plugin_id = ? AND user_id = ?`
+      )
+      .run(legacyObject, Date.now(), pluginId, user.id);
+
+    // Simulate startup after an update: no process-local discovery cooldown.
+    const upgraded = new PluginService();
+    provider.state.models = ['model-b'];
+    const requestsBefore = provider.state.requests;
+    await withEnv({ PLUGIN_MODEL_DISCOVERY_TTL_MS: '3600000' }, async () => {
+      assert.deepEqual(await modelsFor(upgraded, pluginId, user.id), [
+        'model-a',
+      ]);
+      await upgraded.refreshStaleModels(user.id);
+      assert.equal(provider.state.requests, requestsBefore + 1);
+      assert.deepEqual(await modelsFor(upgraded, pluginId, user.id), [
+        'model-b',
+      ]);
+      assert.deepEqual(await modelsFor(upgraded, pluginId, other.id), [
+        'model-a',
+      ]);
+
+      const stored = JSON.parse(
+        database
+          .prepare(
+            `SELECT models_json FROM plugin_discovered_models
+         WHERE plugin_id = ? AND user_id = ?`
+          )
+          .get(pluginId, user.id).models_json
+      );
+      assert.ok(
+        stored.version > 1,
+        'successful discovery stores the current parser version'
+      );
+      assert.deepEqual(
+        stored.models,
+        ['model-b'],
+        'provider restrictions replace old and bundled lists'
+      );
+
+      // A new service has no retry cooldown: freshness itself prevents a fetch.
+      const reloaded = new PluginService();
+      await reloaded.refreshStaleModels(user.id);
+      await upgraded.refreshStaleModels(user.id);
+      assert.equal(provider.state.requests, requestsBefore + 1);
+    });
+  } finally {
+    await service.deletePlugin(pluginId);
+    await provider.close();
+  }
+});
+
 test('a model missing from a due catalog is re-discovered before rejection', async () => {
   const provider = await startProvider();
   const service = new PluginService();

@@ -268,15 +268,18 @@ export function readModelContextMap(
   return contexts;
 }
 
+// Bump when discovery changes which models or metadata the same provider
+// response yields. Older catalogs remain usable until one refresh succeeds.
+const DISCOVERED_CATALOG_VERSION = 2;
+
 export interface DiscoveredPluginCatalog {
   models: string[];
   modelContext?: PluginModelContextMap;
   modelReasoning?: PluginModelReasoningMap;
   /**
-   * Whether the catalog was written before context windows were captured. Such
-   * a catalog cannot be told apart from a provider that simply publishes none,
-   * so it is refreshed once rather than left without windows until its next
-   * scheduled refresh.
+   * Whether an older discovery parser wrote the catalog. Keep its last good
+   * models, but refresh once so updated filters and metadata reach existing
+   * accounts without waiting for the ordinary refresh interval.
    */
   legacy?: boolean;
 }
@@ -292,7 +295,7 @@ export function serializeDiscoveredCatalog(
   catalog: DiscoveredPluginCatalog
 ): string {
   return JSON.stringify({
-    version: 1,
+    version: DISCOVERED_CATALOG_VERSION,
     models: catalog.models,
     context: catalog.modelContext ?? {},
     reasoning: catalog.modelReasoning ?? {},
@@ -317,9 +320,6 @@ export function parseDiscoveredCatalog(
   if (Array.isArray(parsed)) {
     return { models: uniqueModels(parsed), legacy: true };
   }
-
-  // An object catalog missing the reasoning key was written before reasoning
-  // support was captured; like the plain-array form it earns one refresh.
 
   if (!parsed || typeof parsed !== 'object') {
     return { models: [] };
@@ -357,6 +357,8 @@ export function parseDiscoveredCatalog(
     models,
     ...(Object.keys(modelContext).length > 0 ? { modelContext } : {}),
     ...(Object.keys(modelReasoning).length > 0 ? { modelReasoning } : {}),
-    ...('reasoning' in record ? {} : { legacy: true }),
+    ...(record.version === DISCOVERED_CATALOG_VERSION && 'reasoning' in record
+      ? {}
+      : { legacy: true }),
   };
 }
