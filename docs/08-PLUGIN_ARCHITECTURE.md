@@ -211,6 +211,13 @@ once. The GPT Audio models use **Chat Completions**. The selected mode filters
 both the bundled list and models returned by OpenAI. Custom gateways keep
 their own listings.
 
+Dated snapshots use the same API mode as their parent model. The Cyber
+models require the Responses API and provider approval. Selecting one sends
+the required Daybreak Red access field. Other model choices leave the field
+unset. Live and Realtime sessions require a different API and stay out of
+these text pickers. OpenAI's diarization transcription model uses automatic
+chunking and ignores the optional prompt. The transcript returns as plain text.
+
 Connection settings are resolved in this order:
 
 1. A full `endpoint` override, when configured.
@@ -400,7 +407,9 @@ fallback is reserved for the endpoint supplied by the trusted plugin
 definition.
 
 Discovery expects an OpenAI-compatible response containing model IDs in a
-`data` array. Activation waits for that attempt before returning, so the first
+`data` array. Anthropic discovery follows the list's `after_id` cursor and
+keeps the previous catalog if a later page fails. Activation waits for that
+attempt before returning, so the first
 plugin-list refresh can include the discovered catalog. Successful results are
 stored per user and overlaid on that user's plugin view; Libre WebUI does not
 rewrite the shared plugin JSON or expose one user's discovered model IDs to

@@ -79,6 +79,7 @@ import {
 import {
   inferReasoningFromModelId,
   isCallableListedModel,
+  listAnthropicModels,
   parseDiscoveredCatalog,
   readModelContextMap,
   readModelReasoningMap,
@@ -1828,7 +1829,7 @@ export class PluginService {
                 .filter(
                   entry =>
                     pluginId !== 'openrouter' ||
-                    isCallableListedModel(pluginId, entry)
+                    isCallableListedModel(pluginId, entry, 'media')
                 )
                 .map((entry: { id?: unknown }) => entry?.id)
                 .filter(
@@ -1948,27 +1949,20 @@ export class PluginService {
     );
 
     try {
-      // Gemini lists `{ models, nextPageToken }` pages instead of `{ data }`.
+      const fetchPage = async (url: string) =>
+        (
+          await providerRequest<{ data?: unknown } | null>({
+            url,
+            headers,
+            timeoutMs: MODEL_DISCOVERY_REQUEST_TIMEOUT_MS,
+          })
+        ).data;
       const listing =
         plugin.id === 'gemini'
-          ? await listGeminiModels(
-              modelsEndpoint,
-              async url =>
-                (
-                  await providerRequest<unknown>({
-                    url,
-                    headers,
-                    timeoutMs: MODEL_DISCOVERY_REQUEST_TIMEOUT_MS,
-                  })
-                ).data
-            )
-          : (
-              await providerRequest<{ data?: unknown } | null>({
-                url: modelsEndpoint,
-                headers,
-                timeoutMs: MODEL_DISCOVERY_REQUEST_TIMEOUT_MS,
-              })
-            ).data?.data;
+          ? await listGeminiModels(modelsEndpoint, fetchPage)
+          : plugin.id === 'anthropic'
+            ? await listAnthropicModels(modelsEndpoint, fetchPage)
+            : (await fetchPage(modelsEndpoint))?.data;
       if (listing && Array.isArray(listing)) {
         const entries = listing.filter(entry =>
           isCallableListedModel(pluginId, entry)

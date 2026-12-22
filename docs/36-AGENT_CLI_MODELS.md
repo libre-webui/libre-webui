@@ -71,8 +71,9 @@ Each CLI can expose several entries in the Agents group:
   non-interactively on the CLI's V3 agent engine with its built-in default
   agent (`vibe`) pinned, so a custom `chat.defaultAgent` does not apply.
   Requires Kiro CLI 2.27 or later.
-- **Muse Code** offers its configured default, Ember 1.0 and 1.1, Spark 1.1
-  through 1.3, Spark 1.3 Contributor, Wonder 1.0 and Wonder Full 1.0.
+- **Muse Code** offers its configured default, Ember 1.0 and 1.1, Spark 1.2
+  and 1.3, Spark 1.3 Contributor, Wonder 1.0 and Wonder Full 1.0. Spark 1.1
+  remains available through the Meta Model API plugin.
   [Wonder Full](https://dev.meta.ai/models/muse-wonder) requires a Muse Code
   subscription and is available only in the CLI.
   It signs in with `muse login` (a Meta account) or a Meta Model API key from

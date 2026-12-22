@@ -40,7 +40,29 @@
     "gpt-5.2-pro",
     "gpt-5.4-pro",
     "gpt-5.5-pro",
-    "gpt-5.3-codex"
+    "gpt-5.3-codex",
+    "gpt-4.1-mini-2025-04-14",
+    "gpt-4.1-2025-04-14",
+    "gpt-4o-mini-2024-07-18",
+    "gpt-4o-2024-11-20",
+    "gpt-4o-2024-08-06",
+    "gpt-5.1-2025-11-13",
+    "gpt-5.2-pro-2025-12-11",
+    "gpt-5.2-2025-12-11",
+    "gpt-5.4-mini-2026-03-17",
+    "gpt-5.4-nano-2026-03-17",
+    "gpt-5.4-pro-2026-03-05",
+    "gpt-5.4-2026-03-05",
+    "gpt-5.5-pro-2026-04-23",
+    "gpt-5.5-2026-04-23",
+    "gpt-audio-mini-2025-12-15",
+    "gpt-audio-2025-08-28",
+    "gpt-5.5-cyber-preview",
+    "gpt-5.6-cyber",
+    "gpt-6-cyber",
+    "gpt-6.2-cyber",
+    "gpt-daybreak-blue-latest",
+    "gpt-daybreak-red-latest"
   ],
   "capabilities": {
     "stt": {
@@ -49,7 +71,10 @@
         "gpt-4o-transcribe",
         "gpt-4o-mini-transcribe",
         "whisper-1",
-        "gpt-transcribe"
+        "gpt-transcribe",
+        "gpt-4o-mini-transcribe-2025-03-20",
+        "gpt-4o-mini-transcribe-2025-12-15",
+        "gpt-4o-transcribe-diarize"
       ],
       "config": {
         "formats": ["wav", "webm"],
@@ -62,7 +87,13 @@
     },
     "tts": {
       "endpoint": "https://api.openai.com/v1/audio/speech",
-      "model_map": ["gpt-4o-mini-tts", "tts-1", "tts-1-hd"],
+      "model_map": [
+        "gpt-4o-mini-tts",
+        "tts-1",
+        "tts-1-hd",
+        "gpt-4o-mini-tts-2025-03-20",
+        "gpt-4o-mini-tts-2025-12-15"
+      ],
       "config": {
         "voices": [
           "alloy",
@@ -92,7 +123,10 @@
         "gpt-image-2.5-flare",
         "gpt-image-2.5-sunburst",
         "gpt-image-2.6-flare",
-        "gpt-image-2.6-sunburst"
+        "gpt-image-2.6-sunburst",
+        "gpt-image-2.5-flare-2026-09-08",
+        "gpt-image-2.5-sunburst-2026-09-08",
+        "gpt-image-2-2026-04-21"
       ],
       "config": {
         "sizes": ["1024x1024", "1536x1024", "1024x1536"],

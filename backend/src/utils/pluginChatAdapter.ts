@@ -132,6 +132,7 @@ const ANTHROPIC_ADAPTIVE_THINKING_MODELS = new Set([
   'claude-fable-5',
   'claude-fable-5-1',
   'claude-fable-5-2',
+  'claude-mythos-preview',
   'claude-mythos-5',
   'claude-mythos-5-1',
   'claude-mythos-5-2',
@@ -239,14 +240,36 @@ const OPENAI_PRO_MODEL = /^gpt-5\.[245]-pro(?:-\d{4}-\d{2}-\d{2})?$/;
 
 const OPENAI_CODEX_53_MODEL = /^gpt-5\.3-codex(?:-\d{4}-\d{2}-\d{2})?$/;
 
+const OPENAI_CYBER_MODEL =
+  /^gpt-(?:5\.5-cyber-preview|5\.6-cyber|6-cyber|6\.2-cyber)$/;
+const OPENAI_DAYBREAK_ALIAS = /^gpt-daybreak-(?:blue|red)-latest$/;
+
+/** Only an explicitly selected Cyber model needs a program field. */
+export function openAIResponseAccess(
+  plugin: Pick<Plugin, 'id'>,
+  model: string
+) {
+  return plugin.id === 'openai' && OPENAI_CYBER_MODEL.test(model)
+    ? { cyber: 'daybreak_red' }
+    : undefined;
+}
+
 export function openAIModelSupportsMode(
   model: string,
   mode: PluginApiMode
 ): boolean {
-  if (OPENAI_PRO_MODEL.test(model) || OPENAI_CODEX_53_MODEL.test(model)) {
+  if (
+    OPENAI_PRO_MODEL.test(model) ||
+    OPENAI_CODEX_53_MODEL.test(model) ||
+    OPENAI_CYBER_MODEL.test(model) ||
+    OPENAI_DAYBREAK_ALIAS.test(model)
+  ) {
     return mode === 'responses';
   }
-  if (/^gpt-audio(?:[.-]|$)/.test(model)) return mode === 'chat_completions';
+  if (/^gpt-(?:4o(?:-mini)?-)?audio(?:[.-]|$)/.test(model))
+    return mode === 'chat_completions';
+  if (/^gpt-(?:4o(?:-mini)?-)?(?:live|realtime)(?:[.-]|$)/.test(model))
+    return false;
   return true;
 }
 
@@ -275,7 +298,7 @@ export function shouldStreamResponses(
  */
 export function openAIModelIsReasoningOnly(model: string): boolean {
   const name = model.toLowerCase().replace(/^openai\//, '');
-  if (/^o\d/.test(name)) return true;
+  if (/^o\d/.test(name) || OPENAI_DAYBREAK_ALIAS.test(name)) return true;
   const match = /^gpt-(?:daybreak-blue-)?(\d+)/.exec(name);
   return match !== null && Number(match[1]) >= 5;
 }
@@ -992,6 +1015,7 @@ function buildPluginChatRequest(
           preserveProviderMetadata: true,
         }),
         {
+          accessPrograms: openAIResponseAccess(plugin, model),
           ...(codexEndpoint ? {} : { max_tokens: params.maxTokens }),
           ...(supportsSampling
             ? {

@@ -591,3 +591,33 @@ test('STT observes disconnects before upload parsing and provider dispatch', () 
   assert.equal(closing.signal.aborted, true);
   closing.cleanup();
 });
+
+test('OpenAI diarization enables automatic chunking and omits unsupported prompts', async () => {
+  let body;
+  const { server, port } = await startServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    body = Buffer.concat(chunks).toString('latin1');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ text: 'hello' }));
+  });
+  const id = 'gpt-4o-transcribe-diarize';
+  const candidate = plugin(
+    'openai',
+    `http://127.0.0.1:${port}/v1/audio/transcriptions`,
+    { request_mode: 'multipart' }
+  );
+  candidate.capabilities.stt.model_map = [id];
+  try {
+    const result = await serviceFor(candidate).transcribe(id, audio, {
+      pluginId: 'openai',
+      userId: 'user-a',
+      prompt: 'example',
+    });
+    assert.equal(result.text, 'hello');
+    assert.match(body, /name="chunking_strategy"\r\n\r\nauto/);
+    assert.doesNotMatch(body, /name="prompt"/);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

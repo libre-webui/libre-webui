@@ -121,6 +121,10 @@ test('muse runs headless with approvals off and its own sandbox on', () => {
   assert.ok(!args.includes('--yolo'), 'the host run keeps its sandbox');
   assert.equal(muse.promptFileOption, '--prompt-file');
   assert.equal(muse.scratchWorkspace, true);
+  assert.ok(
+    !muse.modelOptions.some(option => option.id === 'muse-spark-1.1'),
+    'Spark 1.1 is available only through the Meta API'
+  );
   assert.deepEqual(
     muse.modelOptions.map(option => option.id),
     [
@@ -130,7 +134,6 @@ test('muse runs headless with approvals off and its own sandbox on', () => {
       'muse-wonder-1.0',
       'muse-ember-1.1',
       'muse-spark-1.2',
-      'muse-spark-1.1',
       'muse-wonder-full-1.0',
     ]
   );

@@ -187,6 +187,22 @@ test('reasoning support round-trips through the stored catalog', () => {
 
 test('OpenRouter discovery offers interactive models and filters batch and input-only variants', () => {
   const callable = entry => catalog.isCallableListedModel('openrouter', entry);
+  const image = {
+    id: 'vendor/draw',
+    architecture: { input_modalities: ['text'], output_modalities: ['image'] },
+  };
+  assert.equal(callable(image), false);
+  assert.equal(
+    catalog.isCallableListedModel('openrouter', image, 'media'),
+    true
+  );
+  assert.equal(
+    callable({
+      id: 'vendor/both',
+      architecture: { output_modalities: ['image', 'text'] },
+    }),
+    true
+  );
   assert.equal(callable({ id: 'vendor/model:batch' }), false);
   assert.equal(callable({ id: 'vendor/model:tee' }), true);
   assert.equal(
@@ -281,6 +297,14 @@ test('refreshed media and hosted models are in the matching provider catalog', (
     JSON.parse(
       readFileSync(path.join(repoRoot, 'plugins', id + '.json'), 'utf8')
     );
+  assert.deepEqual(
+    load('openai-tts').model_map,
+    load('openai-tts').capabilities.tts.model_map
+  );
+  assert.deepEqual(
+    load('openai-tts').model_map,
+    load('openai').capabilities.tts.model_map
+  );
   const eleven = load('elevenlabs');
   assert.deepEqual(eleven.model_map, eleven.capabilities.tts.model_map);
   for (const id of ['eleven_v4', 'eleven_v4_turbo'])
@@ -291,6 +315,14 @@ test('refreshed media and hosted models are in the matching provider catalog', (
     ['openrouter', 'image', 'google/gemini-nano-banana-3'],
     ['openrouter', 'audio', 'google/lyria-4'],
     ['openai', 'stt', 'gpt-transcribe'],
+    ['openai', 'stt', 'gpt-4o-transcribe-diarize'],
+    ['openai', 'stt', 'gpt-4o-mini-transcribe-2025-12-15'],
+    ['openai', 'tts', 'gpt-4o-mini-tts-2025-03-20'],
+    ['openai-tts', 'tts', 'gpt-4o-mini-tts-2025-12-15'],
+    ['openai', null, 'gpt-4o-2024-11-20'],
+    ['openai', null, 'gpt-audio-mini-2025-12-15'],
+    ['openrouter', 'decision', 'subquadratic/subq-snap-1.3'],
+    ['openrouter', null, 'google/gemini-nano-banana-3'],
     ['openai', 'image', 'gpt-image-2.6-sunburst'],
     ['huggingface', null, 'RadixArk/DaisyRose-27B'],
     ['openai', null, 'chat-latest'],

@@ -25,7 +25,7 @@ import { Plugin } from '../types/index.js';
 export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
   Record<string, string>
 > = Object.freeze({
-  anthropic: '79e4eb42098d96fdc90724aa25f2af5b59ad0564b93ed78ad712fcdb89439cc9',
+  anthropic: '5566ff9e8cebca61bb6598381eb2eddd7b8bb475883044de728f4666668f1aa5',
   baseten: 'bc52bbf52e16bf41919c8f8c73023aa718e68e4feda865a45170c19fe0a91673',
   bedrock: 'e68eabd3f707566e7df1c73a799f969bf82cf4f639bc02be261eb09bff6b35c2',
   'codex-oauth':
@@ -36,7 +36,7 @@ export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
     'dcaf36dc7c0674b86ffe5a64fad20d9c86c8be35de51bc50d1d1f30a8d80a62e',
   gemini: 'b748b6c18d23c9f779ac4cd9df969bac251b7a1a1c7e1a3d895dc7eba21990da',
   github: '482f22da003d73fe0d6684572dc2d959b46d7f8dbecf0f92205c2b4ef2f03817',
-  groq: '0efd59a6e25d10abb681479c925d8eca4f7a2baa25aa5f1c1686b6ecafcb6799',
+  groq: '2ba1996558f2dd646de0a360a1a57ece110c2fa46c48769831b4051bd4c1265e',
   huggingface:
     '06e65d37b7724c183df32bec7be8f29dc3ce66c94cd77ccb65c8d90d0b815ea2',
   'kimi-code':
@@ -54,10 +54,10 @@ export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
   'mlx-lm': '574f5b9469c48c1defe1664ac149a94ba3f80ab53ca615a13e148c450be402fb',
   modal: '1393d2461ea7cfb5ad3ce7227ea10381052fff79a896b37647ca9ed00bc01096',
   'openai-tts':
-    'ebc3677f4f0ef2ec1628408d59a9e273059cc50d2f9d462e7a3b7f0c4eefe843',
-  openai: 'b37e2090cb8da90bb5f522a8f731b76975b6e2bdcf89bf24bb6a590dc9a406a8',
+    '1a2543ff7037035d0c0bf100d3e03c0475d362936df55dcf2ed248dda3f756f2',
+  openai: 'fc9a6a15a241b20c736e2d30a5a7343ea8caaa5d4feb5bc7a7441946e6775ba9',
   openrouter:
-    '9b6e5397b550a12f1bb06ea47cd1fa65d41d480a9d657fd5677b7f3aacd199c1',
+    '16e96eb41aff47da6bc192f5c6cd63dbcb8ae526a45ac2d43652f62c999dee17',
   'qwen-tts':
     '3a663efb46a9a228a78f850996b8006e886a67c32b52d0e31627586f856a9ba9',
 });

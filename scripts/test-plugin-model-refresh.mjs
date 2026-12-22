@@ -823,3 +823,46 @@ test('Work refreshes a missing model only for a due, active provider owned by th
     await provider.close();
   }
 });
+
+test('Anthropic discovery follows model cursors and never stores a partial page', async () => {
+  const app = express();
+  const requests = [];
+  let repeat = false;
+  app.get('/v1/models', (req, res) => {
+    requests.push([req.query.after_id, req.headers['anthropic-version']]);
+    if (req.query.after_id === 'last/+&' && !repeat) {
+      res.json({
+        data: [{ id: 'claude-fable-5-2' }, { id: 'claude-mythos-preview' }],
+        has_more: false,
+      });
+      return;
+    }
+    res.json({
+      data: [{ id: 'claude-fable-5-2' }],
+      has_more: true,
+      last_id: 'last/+&',
+    });
+  });
+  const provider = await listen(app);
+  const service = new PluginService();
+  const admin = upsertTestUser('model-refresh-anthropic-admin', 'admin');
+  await installProvider(service, 'anthropic', provider.baseUrl, admin.id);
+  try {
+    const models = ['claude-fable-5-2', 'claude-mythos-preview'];
+    assert.deepEqual(
+      await service.discoverModels('anthropic', admin.id),
+      models
+    );
+    assert.deepEqual(requests, [
+      [undefined, '2023-06-01'],
+      ['last/+&', '2023-06-01'],
+    ]);
+    repeat = true;
+    await service.discoverModels('anthropic', admin.id);
+    assert.equal(requests.length, 4);
+    assert.deepEqual(await modelsFor(service, 'anthropic', admin.id), models);
+  } finally {
+    await service.deletePlugin('anthropic');
+    await provider.close();
+  }
+});

@@ -38,6 +38,7 @@ import {
   getOpenAICompatibleSamplingParameters,
   openAICompatibleReasoningFields,
   openAICompatibleTokenLimitField,
+  openAIResponseAccess,
   providerRoutingHeaders,
   reasoningEffortFor,
   resolveAnthropicThinking,
@@ -940,6 +941,7 @@ function buildPluginWorkRequest(
       request.model
     );
     const tools = toOpenAIResponsesTools(request.tools || []);
+    const accessPrograms = openAIResponseAccess(plugin, request.model);
     // The ChatGPT-backed codex endpoint rejects sampling parameters outright.
     const supportsSampling = plugin.id !== CODEX_OAUTH_PLUGIN_ID;
     const reasoningEffort = reasoningEffortFor(
@@ -951,6 +953,7 @@ function buildPluginWorkRequest(
       payload: {
         model: request.model,
         input: toOpenAIResponsesWorkInput(request.messages, providerStateScope),
+        ...(accessPrograms ? { access_programs: accessPrograms } : {}),
         ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
         ...(supportsSampling
           ? {

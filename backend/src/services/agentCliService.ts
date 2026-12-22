@@ -234,7 +234,6 @@ export const AGENT_CLI_DEFINITIONS: AgentCliDefinition[] = [
       { id: 'muse-wonder-1.0', label: 'Muse Wonder 1.0' },
       { id: 'muse-ember-1.1', label: 'Muse Ember 1.1' },
       { id: 'muse-spark-1.2', label: 'Muse Spark 1.2' },
-      { id: 'muse-spark-1.1', label: 'Muse Spark 1.1' },
       { id: 'muse-wonder-full-1.0', label: 'Muse Wonder Full 1.0' },
     ],
   },

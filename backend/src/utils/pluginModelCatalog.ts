@@ -55,6 +55,37 @@ const asContextLength = (value: unknown): number | undefined => {
 };
 
 /**
+ * Anthropic defaults to twenty rows. A cursor is only a query value on the
+ * configured endpoint. Never cache a partial page sequence as the full list.
+ */
+export async function listAnthropicModels(
+  endpoint: string,
+  fetchPage: (url: string) => Promise<unknown>
+): Promise<unknown[]> {
+  const url = new URL(endpoint);
+  const seen = new Set<string>();
+  const entries: unknown[] = [];
+  for (let page = 0; page < 10; page++) {
+    const body = (await fetchPage(url.toString())) as {
+      data?: unknown;
+      has_more?: unknown;
+      last_id?: unknown;
+    } | null;
+    if (!Array.isArray(body?.data))
+      throw new Error('Invalid Anthropic model list');
+    entries.push(...body.data);
+    if (!body.has_more) return entries;
+    const cursor = body.last_id;
+    if (typeof cursor !== 'string' || !cursor || seen.has(cursor)) {
+      throw new Error('Invalid Anthropic model cursor');
+    }
+    seen.add(cursor);
+    url.searchParams.set('after_id', cursor);
+  }
+  throw new Error('Too many Anthropic model pages');
+}
+
+/**
  * Whether an entry of a model listing is a model Chat can call. Bedrock lists
  * models the account cannot use yet, marked unavailable. Baseten lists its
  * decision models beside its language models, and llama.cpp and OpenRouter
@@ -71,7 +102,8 @@ export function isCallableListedModel(
         required_input_modalities?: unknown;
       }
     | null
-    | undefined
+    | undefined,
+  target: 'chat' | 'media' = 'chat'
 ): boolean {
   if (!entry || typeof entry.id !== 'string') return false;
   if (entry.status === 'unavailable') return false;
@@ -101,6 +133,14 @@ export function isCallableListedModel(
       ? (entry.architecture as { output_modalities?: unknown })
           .output_modalities
       : undefined;
+  if (
+    pluginId === 'openrouter' &&
+    target === 'chat' &&
+    Array.isArray(outputs) &&
+    outputs.length > 0 &&
+    !outputs.includes('text')
+  )
+    return false;
   if (
     Array.isArray(outputs) &&
     outputs.includes('decisions') &&

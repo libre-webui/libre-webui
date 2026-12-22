@@ -2959,6 +2959,10 @@ test('Chat and Work send provider-specific model IDs and tools from the updated 
     ['modal', 'minimax/minimax-m4'],
     ['openai', 'gpt-5.6'],
     ['groq', 'qwen/qwen3.8-27b'],
+    ['groq', 'meta-models/muse-spark-open'],
+    ['groq', 'minimaxai/minimax-m2.7'],
+    ['anthropic', 'claude-mythos-preview'],
+    ['openai', 'gpt-5.4-mini-2026-03-17'],
     ['anthropic', 'claude-fable-5-1'],
     ['bedrock', 'global.anthropic.claude-fable-5-2'],
     ['bedrock', 'global.anthropic.claude-fable-5-1'],
@@ -3061,6 +3065,9 @@ test('OpenAI fallback and account discovery respect the selected API in Chat and
     'gpt-5.4-pro',
     'gpt-5.5-pro',
     'gpt-5.3-codex',
+    'gpt-5.2-pro-2025-12-11',
+    'gpt-5.4-pro-2026-03-05',
+    'gpt-5.5-pro-2026-04-23',
   ];
   let api_mode = 'chat_completions';
   service.getPluginVariables = async () => ({ api_mode });
@@ -3094,7 +3101,7 @@ test('OpenAI fallback and account discovery respect the selected API in Chat and
       assert.equal(payload.model, model);
       assert.ok(Array.isArray(payload.input));
       assert.equal(payload.reasoning.effort, 'xhigh');
-      assert.equal(payload.stream, model !== 'gpt-5.5-pro');
+      assert.equal(payload.stream, !model.startsWith('gpt-5.5-pro'));
       assert.equal(payload.temperature, undefined);
     }
     if (model.endsWith('-pro'))
@@ -3103,8 +3110,52 @@ test('OpenAI fallback and account discovery respect the selected API in Chat and
         'medium'
       );
   }
+  for (const model of [
+    'gpt-5.5-cyber-preview',
+    'gpt-5.6-cyber',
+    'gpt-6-cyber',
+    'gpt-6.2-cyber',
+    'gpt-daybreak-blue-latest',
+    'gpt-daybreak-red-latest',
+  ]) {
+    assert.ok(!chat.model_map.includes(model), model);
+    assert.ok(responses.model_map.includes(model), model);
+    for (const payload of [
+      chatAdapter.buildPluginChatPayload(
+        responses,
+        model,
+        messages,
+        {},
+        {},
+        true,
+        api_mode
+      ).payload,
+      workProvider.buildPluginWorkPayload(
+        responses,
+        { model, messages, stream: true },
+        {},
+        api_mode
+      ).payload,
+    ]) {
+      assert.equal(payload.model, model);
+      assert.equal(payload.temperature, undefined);
+      if (model.includes('-cyber'))
+        assert.deepEqual(payload.access_programs, { cyber: 'daybreak_red' });
+      else assert.equal(payload.access_programs, undefined);
+    }
+  }
+  assert.equal(
+    chatAdapter.openAIResponseAccess({ id: 'custom' }, 'gpt-6.2-cyber'),
+    undefined
+  );
+  assert.equal(
+    chatAdapter.openAIResponseAccess(responses, 'gpt-6.3-astra'),
+    undefined
+  );
   service.getDiscoveredModels = async () => [
     'gpt-5.4-pro',
+    'gpt-realtime-2.1',
+    'gpt-live-1.2',
     'gpt-audio',
     'gpt-6.3-astra',
   ];
@@ -3123,6 +3174,8 @@ test('OpenAI fallback and account discovery respect the selected API in Chat and
   });
   assert.deepEqual((await service.getPlugin('openai', user)).model_map, [
     'gpt-5.4-pro',
+    'gpt-realtime-2.1',
+    'gpt-live-1.2',
     'gpt-audio',
     'gpt-6.3-astra',
   ]);

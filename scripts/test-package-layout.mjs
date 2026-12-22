@@ -420,6 +420,7 @@ test('packed npm artifact resolves package metadata and frontend dist', async ()
       'claude-opus-5-6',
       'claude-sonnet-5-6',
       'claude-haiku-4-5',
+      'claude-mythos-preview',
     ]);
     const anthropicVariables = new Map(
       anthropicPlugin.variables.map(variable => [variable.name, variable])
