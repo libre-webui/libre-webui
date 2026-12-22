@@ -598,8 +598,9 @@ its one-use ticket alone. Development mode also accepts local and
 private-network origins.
 
 Files that people upload (knowledge documents, note and channel attachments,
-gallery media) are served with `Content-Security-Policy: default-src 'none';
-sandbox` and `X-Content-Type-Options: nosniff`, and note and channel
+gallery media) are served with
+`Content-Security-Policy: default-src 'none'; sandbox` and
+`X-Content-Type-Options: nosniff`, and note and channel
 attachments are sent as downloads. An uploaded HTML or SVG file therefore
 cannot run script on the application's origin.
 
