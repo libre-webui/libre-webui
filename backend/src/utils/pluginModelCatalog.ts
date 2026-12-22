@@ -229,6 +229,13 @@ export function readModelReasoningSupport(
   return undefined;
 }
 
+export function isMistral5Model(id: string): boolean {
+  return (
+    /^(?:mistralai\/)?mistral-5-(?:0-)?(?:nano|flash)$/i.test(id) ||
+    /^mistralai\/NemoChonk-(?:Nano-95B-A7B|Flash-422B-A24B)-Preview$/i.test(id)
+  );
+}
+
 /**
  * What a model's name says about reasoning, for the providers whose listings
  * say nothing. This is a maintained table of the major families: a wrong
@@ -249,6 +256,7 @@ export function inferReasoningFromModelId(id: string): boolean | undefined {
     return true;
   if (/^mistral-(?:large-4(?:-0)?|small-(?:2603|4-0-26-03))$/.test(tail))
     return true;
+  if (isMistral5Model(id) || tail === 'deepseek-v4-1-flash-1214') return true;
   if (tail === 'gemini-helium') return true;
   if (tail.includes('gpt-oss')) return true;
   if (/^(chatgpt-|gpt-4|gpt-3)/.test(tail)) return false;
@@ -310,7 +318,7 @@ export function readModelContextMap(
 
 // Bump when discovery changes which models or metadata the same provider
 // response yields. Older catalogs remain usable until one refresh succeeds.
-const DISCOVERED_CATALOG_VERSION = 4;
+const DISCOVERED_CATALOG_VERSION = 5;
 
 export interface DiscoveredPluginCatalog {
   models: string[];

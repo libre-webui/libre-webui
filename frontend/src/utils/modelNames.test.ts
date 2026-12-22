@@ -24,6 +24,24 @@ import {
   modelNameParts,
 } from './modelNames';
 
+test('Mistral 5 weight IDs show the public model names without losing the preview names', () => {
+  for (const [family, weights] of [
+    ['Nano', 'NemoChonk-Nano-95B-A7B-Preview'],
+    ['Flash', 'NemoChonk-Flash-422B-A24B-Preview'],
+  ]) {
+    const parts = modelNameParts('mistralai/' + weights);
+    assert.equal(parts.vendor, 'Mistral');
+    assert.equal(
+      parts.name,
+      'Mistral 5 ' + family + ' · ' + formatModelName(weights)
+    );
+    assert.equal(
+      modelNameParts('custom/' + weights).name,
+      formatModelName(weights)
+    );
+  }
+});
+
 test('path ids read as a name, a vendor, and a tag', () => {
   assert.deepEqual(modelNameParts('~anthropic/claude-fable-latest'), {
     name: 'Claude Fable',

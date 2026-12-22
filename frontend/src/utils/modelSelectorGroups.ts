@@ -16,6 +16,7 @@
  */
 
 import type { OllamaModel } from '@/types';
+import { publishedModelName } from './modelNames';
 import { isAvailableOllamaModel } from './chatModelSelection';
 
 export type ModelSourceKind =
@@ -114,6 +115,8 @@ export function agentRowParts(
       provider = match[2];
     }
   }
+  const published = publishedModelName(title);
+  if (published) title = published + ' · ' + title;
   return { title, ...(provider ? { provider } : {}), isDefault: false };
 }
 
@@ -226,6 +229,9 @@ export function modelMatchesSearch(
   const haystack = normalizeSearchText(
     [
       model.name,
+      model.isAgent
+        ? agentRowParts(model, source.label).title
+        : publishedModelName(model.name),
       displayLabel,
       model.personaName,
       model.pluginName,

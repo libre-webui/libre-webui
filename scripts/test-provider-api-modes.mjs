@@ -2967,6 +2967,15 @@ test('Chat and Work send provider-specific model IDs and tools from the updated 
     ['bedrock', 'global.anthropic.claude-fable-5-2'],
     ['bedrock', 'global.anthropic.claude-fable-5-1'],
     ['openrouter', 'anthropic/claude-fable-5.2'],
+    ['mistral', 'mistral-5-nano'],
+    ['mistral', 'mistral-5-0-nano'],
+    ['mistral', 'mistral-5-flash'],
+    ['mistral', 'mistral-5-0-flash'],
+    ['mistral', 'deepseek-v4-1-flash-1214'],
+    ['openrouter', 'mistralai/mistral-5-nano'],
+    ['openrouter', 'mistralai/mistral-5-flash'],
+    ['huggingface', 'mistralai/NemoChonk-Nano-95B-A7B-Preview'],
+    ['huggingface', 'mistralai/NemoChonk-Flash-422B-A24B-Preview'],
     ['mistral', 'mistral-large-4'],
     ['mistral', 'mistral-large-4-0'],
     ['mistral', 'mistral-small-2603'],
@@ -3169,6 +3178,33 @@ test('Bedrock filters fallback and stored Claude 5.6 profiles by account Region'
   assert.deepEqual(await profiles('ap-south-1'), [global[1], ...india]);
   assert.deepEqual(await profiles('us-west-2'), [global[1], ...us]);
   assert.deepEqual(await profiles('eu-west-1'), [global[1]]);
+});
+
+test('Mistral 5 and its hosted weights use low, high or max for reasoning', () => {
+  for (const [id, model] of [
+    ['mistral', 'mistral-5-nano'],
+    ['mistral', 'mistral-5-0-nano'],
+    ['mistral', 'mistral-5-flash'],
+    ['mistral', 'mistral-5-0-flash'],
+    ['huggingface', 'mistralai/NemoChonk-Nano-95B-A7B-Preview'],
+    ['huggingface', 'mistralai/NemoChonk-Flash-422B-A24B-Preview'],
+  ]) {
+    for (const [preference, effort] of [
+      [undefined, undefined],
+      [false, undefined],
+      ['low', 'low'],
+      ['medium', undefined],
+      ['high', 'high'],
+      ['xhigh', 'max'],
+    ]) {
+      const fields = chatAdapter.openAICompatibleReasoningFields(
+        { id },
+        model,
+        preference
+      );
+      assert.equal(fields.reasoning_effort, effort, model + ' ' + preference);
+    }
+  }
 });
 
 test('Mistral and Kimi use only supported effort levels', () => {

@@ -83,6 +83,16 @@ const VENDORS: Record<string, string> = {
   thinkingmachines: 'Thinking Machines',
 };
 
+// The Hugging Face router publishes the weight names instead of the API names.
+// Agent CLIs may prefix these IDs with a provider such as huggingface/.
+export function publishedModelName(id: string): string | undefined {
+  if (/(?:^|\/)mistralai\/NemoChonk-Nano-95B-A7B-Preview$/.test(id))
+    return 'Mistral 5 Nano';
+  if (/(?:^|\/)mistralai\/NemoChonk-Flash-422B-A24B-Preview$/.test(id))
+    return 'Mistral 5 Flash';
+  return undefined;
+}
+
 const REGISTRY_PREFIX = /^(?:hf\.co|huggingface\.co)\//i;
 /**
  * A Modal Endpoint is called by its hostname, which carries the endpoint's
@@ -189,8 +199,11 @@ export function modelNameParts(
     segments.length > 1
       ? formatVendor(segments[segments.length - 2])
       : undefined;
+  const published = publishedModelName(path);
   return {
-    name: formatModelName(base),
+    name: published
+      ? published + ' · ' + formatModelName(base)
+      : formatModelName(base),
     ...(vendor ? { vendor } : {}),
     ...(tag ? { tag } : {}),
   };

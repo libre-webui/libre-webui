@@ -16,6 +16,7 @@
  */
 
 import { createHash } from 'crypto';
+import { isMistral5Model } from './pluginModelCatalog.js';
 import { pluginContentChunks } from './pluginStreamAdapter.js';
 import {
   bedrockAnthropicModelName,
@@ -737,9 +738,11 @@ export function reasoningEffortFor(
       return 'xhigh';
     }
   }
-  // K3.1 has no medium or off mode. Leave its default intact for both.
+  // These models have no medium or off mode. Leave the default intact for both.
   if (
     (plugin.id === 'kimi-code' && /^k3(?:\.|$|-)/.test(model)) ||
+    ((plugin.id === 'mistral' || plugin.id === 'huggingface') &&
+      isMistral5Model(model)) ||
     (plugin.id === 'mistral' && model.startsWith('zai-glm-5-3'))
   ) {
     if (level === 'medium') return undefined;

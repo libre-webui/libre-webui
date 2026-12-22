@@ -149,6 +149,39 @@ test('search matches every word across names and the source label', () => {
   );
 });
 
+test('Mistral 5 is searchable by release name and exact weight ID in provider and agent rows', () => {
+  for (const [family, weights] of [
+    ['Nano', 'NemoChonk-Nano-95B-A7B-Preview'],
+    ['Flash', 'NemoChonk-Flash-422B-A24B-Preview'],
+  ]) {
+    const id = 'mistralai/' + weights;
+    const source = { label: 'Hugging Face' };
+    const strand = agent(
+      'strands:plugin:huggingface:' + encodeURIComponent(id),
+      'strands',
+      'Strands · ' + id + ' (Hugging Face)'
+    );
+    for (const group of buildModelSources(
+      [plugin(id, 'huggingface', source.label), strand],
+      labels
+    )) {
+      const [row] = group.models;
+      assert.ok(modelMatchesSearch(row, group, 'Mistral5 ' + family));
+      assert.ok(modelMatchesSearch(row, group, weights));
+    }
+    assert.ok(
+      agentRowParts(strand, 'Strands').title.includes('Mistral 5 ' + family)
+    );
+    assert.ok(
+      !modelMatchesSearch(
+        plugin(id + '-copy', 'huggingface', source.label),
+        source,
+        'Mistral5 ' + family
+      )
+    );
+  }
+});
+
 test('previews keep small groups whole and always show the selection', () => {
   const small = Array.from({ length: 8 }, (_, i) => model(`m${i}`));
   assert.deepEqual(

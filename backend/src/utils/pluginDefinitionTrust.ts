@@ -50,7 +50,7 @@ export const BUNDLED_PLUGIN_DEFINITION_FINGERPRINTS: Readonly<
   'longcat-audiodit':
     'ac898aaad95181722b4f53303edd4939a9f9b0fcd0c5a8126f39fa80e45cba25',
   meta: 'ebedb2f2df1421883d0da986f6ab38a6d9213a23f5c4602a164c51ac61644b7e',
-  mistral: 'a1a5822a4bdfd35a68e573e661589baa1cd7908d6b06cd031f1df6e007e17884',
+  mistral: 'a3ebdf1d783105ad2414db12acb6a51fcb0454203d06b4902c5ec6150d017213',
   'mlx-lm': '574f5b9469c48c1defe1664ac149a94ba3f80ab53ca615a13e148c450be402fb',
   modal: '1393d2461ea7cfb5ad3ce7227ea10381052fff79a896b37647ca9ed00bc01096',
   'openai-tts':

@@ -235,6 +235,15 @@ test('reasoning in refreshed provider catalogs keeps explicit metadata authorita
     'openai.gpt-6.2-astra',
     'mistral-large-4',
     'mistral-small-2603',
+    'mistral-5-nano',
+    'mistral-5-0-nano',
+    'mistral-5-flash',
+    'mistral-5-0-flash',
+    'deepseek-v4-1-flash-1214',
+    'mistralai/mistral-5-nano',
+    'mistralai/mistral-5-flash',
+    'mistralai/NemoChonk-Nano-95B-A7B-Preview',
+    'mistralai/NemoChonk-Flash-422B-A24B-Preview',
     'gemini-helium',
   ]) {
     assert.equal(catalog.inferReasoningFromModelId(id), true, id);
@@ -331,6 +340,7 @@ test('refreshed media and hosted models are in the matching provider catalog', (
     ['mistral', null, 'mistral-large-latest'],
     ['mistral', null, 'mistral-5-flash'],
     ['mistral', null, 'mistral-5-nano'],
+    ['mistral', null, 'deepseek-v4-1-flash-1214'],
   ]) {
     const manifest = load(plugin);
     assert.ok(

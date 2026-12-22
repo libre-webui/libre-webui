@@ -873,6 +873,18 @@ test('Mistral discovery keeps callable aliases, metadata and fine-tunes in both 
   app.get('/v1/models', (_req, res) => {
     const rows = [
       {
+        id: 'mistral-5-0-nano',
+        aliases: ['mistral-5-nano'],
+        max_context_length: 1048576,
+        capabilities: { completion_chat: true },
+      },
+      {
+        id: 'mistral-5-flash',
+        aliases: ['mistral-5-0-flash'],
+        max_context_length: 1048576,
+        capabilities: { completion_chat: true },
+      },
+      {
         id: 'mistral-large-4-0',
         aliases: [
           'mistral-large-4',
@@ -911,6 +923,10 @@ test('Mistral discovery keeps callable aliases, metadata and fine-tunes in both 
       envelope = mode;
       const ids = await service.discoverModels('mistral', admin.id);
       assert.deepEqual(ids, [
+        'mistral-5-0-nano',
+        'mistral-5-nano',
+        'mistral-5-flash',
+        'mistral-5-0-flash',
         'mistral-large-4-0',
         'mistral-large-4',
         'mistral-large-latest',
@@ -920,6 +936,10 @@ test('Mistral discovery keeps callable aliases, metadata and fine-tunes in both 
         ...(mode ? ['envelope-only'] : []),
       ]);
       const plugin = await service.getPlugin('mistral', admin.id);
+      for (const id of ids.slice(0, 4)) {
+        assert.equal(plugin.model_context[id], 1048576, id);
+        assert.equal(plugin.model_reasoning[id], true, id);
+      }
       assert.equal(plugin.model_context['mistral-large-latest'], 262144);
       assert.equal(plugin.model_context.same, 8192);
     }

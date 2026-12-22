@@ -282,6 +282,8 @@ test('Work passes the selected Pi provider and nested model to the CLI', async t
       'echo "anthropic   claude-sonnet-5-6  1M  128K  yes  yes"',
       'echo "openrouter  anthropic/claude-opus-5.6  1M  128K  yes  yes"',
       'echo "openrouter  anthropic/claude-sonnet-5.6  1M  128K  yes  yes"',
+      'echo "openrouter  mistralai/mistral-5-nano  1.0M  262.1K  yes  yes"',
+      'echo "openrouter  mistralai/mistral-5-flash  1.0M  262.1K  yes  yes"',
     ].join('\n'),
     { mode: 0o755 }
   );
@@ -299,6 +301,8 @@ test('Work passes the selected Pi provider and nested model to the CLI', async t
     ['anthropic', 'claude-sonnet-5-6'],
     ['openrouter', 'anthropic/claude-opus-5.6'],
     ['openrouter', 'anthropic/claude-sonnet-5.6'],
+    ['openrouter', 'mistralai/mistral-5-nano'],
+    ['openrouter', 'mistralai/mistral-5-flash'],
   ];
   const { agents } = await listWorkAgents(user);
   assert.deepEqual(

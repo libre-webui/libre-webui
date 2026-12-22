@@ -60,6 +60,14 @@ Opus 5.6 and Sonnet 5.6 use adaptive thinking even when thinking is off in
 the app. Their output limit is 128,000 tokens, including thinking. Bedrock
 also offers [geographic profiles](./PROVIDER_CONNECTIONS#amazon-bedrock).
 
+Search for **Mistral 5 Nano** or **Mistral 5 Flash** in Chat and Work.
+Hugging Face lists the weights as `mistralai/NemoChonk-Nano-95B-A7B-Preview`
+and `mistralai/NemoChonk-Flash-422B-A24B-Preview`. Both names are searchable.
+Mistral accepts `mistral-5-nano` and `mistral-5-flash` as well as their
+`mistral-5-0-nano` and `mistral-5-0-flash` aliases. OpenRouter uses
+`mistralai/mistral-5-nano` and `mistralai/mistral-5-flash`. Mistral also
+hosts DeepSeek V4.1 Flash 1214 as `deepseek-v4-1-flash-1214`.
+
 Mistral Large 4 uses `mistral-large-4` on Mistral and
 `mistralai/mistral-large-4-0` on
 OpenRouter. Bedrock sends Claude inference profiles to the regional runtime
