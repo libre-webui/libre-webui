@@ -753,6 +753,8 @@
         "showUsernameDescription": "Visualizza nome utente nei messaggi chat",
         "followUpSuggestions": "Suggerimenti di follow-up",
         "followUpSuggestionsDescription": "Suggerisci risposte rapide dopo ogni risposta",
+        "showToolActivity": "Mostra attività degli strumenti",
+        "showToolActivityDescription": "Mostra una scheda per ogni chiamata a uno strumento nelle chat. Se disattivato, compaiono solo le chiamate in corso, non riuscite e negate.",
         "hapticFeedback": "Feedback aptico (Android)",
         "hapticFeedbackDescription": "Usa vibrazioni discrete per le azioni mobili importanti",
         "autoOpenArtifacts": "Apri automaticamente gli artefatti",

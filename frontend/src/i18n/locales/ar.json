@@ -753,6 +753,8 @@
         "showUsernameDescription": "عرض اسم المستخدم في رسائل المحادثة",
         "followUpSuggestions": "اقتراحات المتابعة",
         "followUpSuggestionsDescription": "اقتراح ردود سريعة بعد كل استجابة",
+        "showToolActivity": "إظهار نشاط الأدوات",
+        "showToolActivityDescription": "عرض بطاقة لكل استدعاء أداة في المحادثات. عند الإيقاف، تظهر فقط الاستدعاءات الجارية والفاشلة والمرفوضة.",
         "hapticFeedback": "ردود فعل لمسية (Android)",
         "hapticFeedbackDescription": "استخدام اهتزاز خفيف للإجراءات المهمة على الهاتف",
         "autoOpenArtifacts": "فتح المخرجات تلقائيًا",

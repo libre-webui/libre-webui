@@ -231,6 +231,7 @@ const ChatMessageBase: React.FC<ChatMessageProps> = ({
   // Narrow selectors: the chat store changes on every streamed batch, and a
   // whole-store subscription would re-render every message in the session.
   const preferences = useAppStore(state => state.preferences);
+  const showToolActivity = preferences.showToolActivity !== false;
   const user = useAuthStore(state => state.user);
   const setSystemMessage = useChatStore(state => state.setSystemMessage);
   const rateMessage = useChatStore(state => state.rateMessage);
@@ -1031,6 +1032,7 @@ const ChatMessageBase: React.FC<ChatMessageProps> = ({
                   calls={
                     message.providerMetadata.toolCalls as ChatToolCallType[]
                   }
+                  quiet={!showToolActivity}
                   className='mt-2.5'
                 />
               )}

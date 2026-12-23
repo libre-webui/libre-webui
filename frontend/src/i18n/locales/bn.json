@@ -753,6 +753,8 @@
         "showUsernameDescription": "চ্যাট বার্তায় ব্যবহারকারীর নাম প্রদর্শন করুন",
         "followUpSuggestions": "ফলো-আপ পরামর্শ",
         "followUpSuggestionsDescription": "প্রতিটি উত্তরের পরে দ্রুত জবাবের পরামর্শ দিন",
+        "showToolActivity": "টুলের কার্যকলাপ দেখান",
+        "showToolActivityDescription": "চ্যাটে প্রতিটি টুল কলের জন্য একটি কার্ড দেখান। বন্ধ থাকলে শুধু চলমান, ব্যর্থ এবং প্রত্যাখ্যাত কলগুলো দেখা যায়।",
         "hapticFeedback": "হ্যাপটিক প্রতিক্রিয়া (Android)",
         "hapticFeedbackDescription": "গুরুত্বপূর্ণ মোবাইল কাজের জন্য সূক্ষ্ম কম্পন ব্যবহার করুন",
         "autoOpenArtifacts": "আর্টিফ্যাক্ট স্বয়ংক্রিয়ভাবে খুলুন",

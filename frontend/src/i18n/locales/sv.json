@@ -753,6 +753,8 @@
         "showUsernameDescription": "Visa användarnamn i chattmeddelanden",
         "followUpSuggestions": "Uppföljningsförslag",
         "followUpSuggestionsDescription": "Föreslå snabba svar efter varje svar",
+        "showToolActivity": "Visa verktygsaktivitet",
+        "showToolActivityDescription": "Visa ett kort för varje verktygsanrop i chattar. När det är avstängt visas bara pågående, misslyckade och nekade anrop.",
         "hapticFeedback": "Haptisk återkoppling (Android)",
         "hapticFeedbackDescription": "Använd diskreta vibrationer för viktiga mobilåtgärder",
         "autoOpenArtifacts": "Öppna artefakter automatiskt",

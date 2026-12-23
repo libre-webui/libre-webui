@@ -753,6 +753,8 @@
         "showUsernameDescription": "Tampilkan nama pengguna di pesan chat",
         "followUpSuggestions": "Saran tindak lanjut",
         "followUpSuggestionsDescription": "Sarankan balasan cepat setelah setiap respons",
+        "showToolActivity": "Tampilkan aktivitas alat",
+        "showToolActivityDescription": "Tampilkan kartu untuk setiap panggilan alat di obrolan. Jika dimatikan, hanya panggilan yang sedang berjalan, gagal, dan ditolak yang muncul.",
         "hapticFeedback": "Umpan balik haptik (Android)",
         "hapticFeedbackDescription": "Gunakan getaran halus untuk tindakan seluler penting",
         "autoOpenArtifacts": "Buka artefak secara otomatis",

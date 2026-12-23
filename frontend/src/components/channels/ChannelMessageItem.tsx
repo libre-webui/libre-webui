@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { confirmAction } from '@/components/ui/confirmStore';
 import { cn, formatTimestamp } from '@/utils';
+import { useAppStore } from '@/store/appStore';
 import type { ChannelMessage, ChatToolCall } from '@/types';
 
 const QUICK_EMOJI = ['👍', '🎉', '❤️', '😄', '👀', '🚀'];
@@ -48,7 +49,15 @@ const TOOL_RESULT_PREVIEW_CHARS = 180;
 const ChannelToolCalls: React.FC<{ calls: ChatToolCall[] }> = ({ calls }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const showToolActivity = useAppStore(
+    state => state.preferences.showToolActivity !== false
+  );
   const denied = calls.some(call => call.status === 'denied');
+  const failed = calls.some(call => call.status === 'failed');
+
+  // With tool activity hidden, the record only shows up when a call did not
+  // go through, since that explains the reply.
+  if (!showToolActivity && !denied && !failed) return null;
 
   return (
     <div className='mt-1' data-testid='channel-tool-calls'>

@@ -753,6 +753,8 @@
         "showUsernameDescription": "Afficher le nom d'utilisateur dans les messages",
         "followUpSuggestions": "Suggestions de suivi",
         "followUpSuggestionsDescription": "Proposer des réponses rapides après chaque réponse",
+        "showToolActivity": "Afficher l'activité des outils",
+        "showToolActivityDescription": "Afficher une carte pour chaque appel d'outil dans les discussions. Une fois désactivé, seuls les appels en cours, échoués et refusés apparaissent.",
         "hapticFeedback": "Retour haptique (Android)",
         "hapticFeedbackDescription": "Utiliser des vibrations discrètes pour les actions mobiles importantes",
         "autoOpenArtifacts": "Ouvrir les artefacts automatiquement",

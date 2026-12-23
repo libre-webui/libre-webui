@@ -753,6 +753,8 @@
         "showUsernameDescription": "Benutzernamen in Chat-Nachrichten anzeigen",
         "followUpSuggestions": "Folgevorschläge",
         "followUpSuggestionsDescription": "Nach jeder Antwort schnelle Rückfragen vorschlagen",
+        "showToolActivity": "Tool-Aktivität anzeigen",
+        "showToolActivityDescription": "In Chats für jeden Tool-Aufruf eine Karte anzeigen. Wenn deaktiviert, erscheinen nur laufende, fehlgeschlagene und abgelehnte Aufrufe.",
         "hapticFeedback": "Haptisches Feedback (Android)",
         "hapticFeedbackDescription": "Dezente Vibrationen für wichtige mobile Aktionen verwenden",
         "autoOpenArtifacts": "Artefakte automatisch öffnen",

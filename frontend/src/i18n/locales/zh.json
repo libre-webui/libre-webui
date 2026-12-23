@@ -753,6 +753,8 @@
         "showUsernameDescription": "在聊天消息中显示用户名",
         "followUpSuggestions": "后续建议",
         "followUpSuggestionsDescription": "每次回复后建议快捷回复",
+        "showToolActivity": "显示工具活动",
+        "showToolActivityDescription": "在聊天中为每次工具调用显示一张卡片。关闭后，仅显示正在运行、失败和被拒绝的调用。",
         "hapticFeedback": "触觉反馈 (Android)",
         "hapticFeedbackDescription": "为重要的移动操作使用轻微振动",
         "autoOpenArtifacts": "自动打开制品",

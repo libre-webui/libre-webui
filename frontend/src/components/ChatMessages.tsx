@@ -44,6 +44,7 @@ import { cn } from '@/utils';
 import { isCompactionSummaryContent } from '@/utils/contextUsage';
 import { ArrowDown, CornerDownRight, Sparkles } from 'lucide-react';
 import { createLogger } from '@/utils/logger';
+import { useAppStore } from '@/store/appStore';
 
 const logger = createLogger('components:chat-messages');
 
@@ -124,6 +125,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onFollowUpSelect,
 }) => {
   const { t } = useTranslation();
+  const showToolActivity = useAppStore(
+    state => state.preferences.showToolActivity !== false
+  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
@@ -679,7 +683,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             );
           })}
           {isStreaming && (activeToolCalls?.length ?? 0) > 0 && (
-            <ChatToolCallList calls={activeToolCalls ?? []} className='pb-2' />
+            <ChatToolCallList
+              calls={activeToolCalls ?? []}
+              quiet={!showToolActivity}
+              className='pb-2'
+            />
           )}
           {pendingToolApproval && onDecideToolApproval && (
             <ChatToolApprovalCard

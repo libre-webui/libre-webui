@@ -753,6 +753,8 @@
         "showUsernameDescription": "Hiển thị tên người dùng trong tin nhắn trò chuyện",
         "followUpSuggestions": "Gợi ý tiếp theo",
         "followUpSuggestionsDescription": "Gợi ý câu trả lời nhanh sau mỗi phản hồi",
+        "showToolActivity": "Hiển thị hoạt động của công cụ",
+        "showToolActivityDescription": "Hiển thị một thẻ cho mỗi lần gọi công cụ trong cuộc trò chuyện. Khi tắt, chỉ các lần gọi đang chạy, thất bại và bị từ chối mới xuất hiện.",
         "hapticFeedback": "Phản hồi xúc giác (Android)",
         "hapticFeedbackDescription": "Dùng rung nhẹ cho các thao tác quan trọng trên thiết bị di động",
         "autoOpenArtifacts": "Tự động mở Artifact",

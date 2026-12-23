@@ -753,6 +753,8 @@
         "showUsernameDescription": "Birta notandanafn í spjallskilaboðum",
         "followUpSuggestions": "Framhaldstillögur",
         "followUpSuggestionsDescription": "Stinga upp á snöggum svörum eftir hvert svar",
+        "showToolActivity": "Sýna virkni verkfæra",
+        "showToolActivityDescription": "Sýna spjald fyrir hvert verkfærakall í spjalli. Þegar slökkt er birtast aðeins köll sem eru í gangi, mistókust eða var hafnað.",
         "hapticFeedback": "Snertiviðbrögð (Android)",
         "hapticFeedbackDescription": "Nota vægan titring fyrir mikilvægar aðgerðir í síma",
         "autoOpenArtifacts": "Opna hluti sjálfkrafa",

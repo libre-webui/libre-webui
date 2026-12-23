@@ -753,6 +753,8 @@
         "showUsernameDescription": "チャットメッセージにユーザー名を表示",
         "followUpSuggestions": "フォローアップ提案",
         "followUpSuggestionsDescription": "各回答の後にクイック返信を提案します",
+        "showToolActivity": "ツールの動作を表示",
+        "showToolActivityDescription": "チャットでツール呼び出しごとにカードを表示します。オフにすると、実行中、失敗、拒否された呼び出しだけが表示されます。",
         "hapticFeedback": "触覚フィードバック (Android)",
         "hapticFeedbackDescription": "モバイルの重要な操作で控えめな振動を使用します",
         "autoOpenArtifacts": "アーティファクトを自動で開く",

@@ -91,6 +91,19 @@ easy to read; code blocks, tables, and artifacts use the full width. It pairs
 well with the compact sidebar. The setting is saved to your account, so it
 follows you to other browsers.
 
+## Hide Tool Cards in Busy Chats
+
+Every tool call in a chat gets its own card, which adds up fast when a model
+leans on MCP servers. Turn off **Show tool activity** in Settings > Appearance
+to keep those cards out of the conversation, both while a reply runs and in
+saved chats. A single line still shows which tool is running, so a slow call
+does not look like a stalled reply. Approval requests always appear, and calls
+that failed or were denied keep their card because they explain the answer.
+In channels, the tool record under a model reply shows only when a call failed
+or was denied. Nothing changes about which tools run or what is stored: turn
+the setting back on and every card is there again. Work is not affected. The
+setting is saved to your account.
+
 ## Scroll Through Panels
 
 Chat and Work lists fade softly at edges where more items are available.

@@ -495,6 +495,7 @@ export interface UserPreferences {
   autoOpenArtifactPanel?: boolean; // Open the artifact panel when a response generates one
   hapticFeedbackEnabled?: boolean; // Android Vibration API; unsupported platforms no-op
   wideMode?: boolean; // Content columns and pages use the whole window width
+  showToolActivity?: boolean; // Show tool call cards in chats; off keeps only running, failed and denied calls
   workRemoteProviderDisclosureDismissed: boolean;
   /** Which notifications also go out by email when an SMTP server is set up. */
   emailNotifications?: EmailNotificationPreferences;

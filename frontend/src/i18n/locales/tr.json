@@ -753,6 +753,8 @@
         "showUsernameDescription": "Sohbet mesajlarında kullanıcı adını görüntüle",
         "followUpSuggestions": "Devam önerileri",
         "followUpSuggestionsDescription": "Her yanıttan sonra hızlı yanıtlar öner",
+        "showToolActivity": "Araç etkinliğini göster",
+        "showToolActivityDescription": "Sohbetlerde her araç çağrısı için bir kart göster. Kapalıyken yalnızca çalışan, başarısız olan ve reddedilen çağrılar görünür.",
         "hapticFeedback": "Dokunsal geri bildirim (Android)",
         "hapticFeedbackDescription": "Önemli mobil işlemler için hafif titreşim kullan",
         "autoOpenArtifacts": "Yapıtları otomatik aç",

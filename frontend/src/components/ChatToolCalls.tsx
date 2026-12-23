@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/utils';
-import { Button } from '@/components/ui';
+import { Button } from '@/components/ui/Button';
 import type { ChatToolApprovalRequest, ChatToolCall } from '@/types';
 
 const formatArguments = (value: string): string => {
@@ -62,7 +62,10 @@ const ToolCallCard: React.FC<{ call: ChatToolCall }> = ({ call }) => {
   const statusLabel = t(`tools.callStatus.${call.status}`);
 
   return (
-    <div className='rounded-lg border border-gray-200 dark:border-dark-200 bg-gray-50 dark:bg-dark-50 text-sm'>
+    <div
+      data-testid='tool-call-card'
+      className='rounded-lg border border-gray-200 dark:border-dark-200 bg-gray-50 dark:bg-dark-50 text-sm'
+    >
       <button
         type='button'
         onClick={() => setExpanded(value => !value)}
@@ -132,16 +135,55 @@ const ToolCallCard: React.FC<{ call: ChatToolCall }> = ({ call }) => {
   );
 };
 
+// A call that did not go through explains the reply, so it stays on screen
+// even when tool activity is hidden.
+const needsAttention = (call: ChatToolCall): boolean =>
+  call.status === 'failed' || call.status === 'denied';
+
+// One quiet line per running call: shows that work is happening without the
+// full card.
+const RunningToolLine: React.FC<{ call: ChatToolCall }> = ({ call }) => {
+  const { t } = useTranslation();
+  return (
+    <div
+      role='status'
+      data-testid='tool-call-running-line'
+      className='flex items-center gap-2 px-1 text-xs text-gray-500 dark:text-gray-400'
+    >
+      <Loader2 className='h-3.5 w-3.5 shrink-0 animate-spin' />
+      <span className='truncate font-medium' dir='ltr'>
+        {call.name}
+      </span>
+      <span className='shrink-0'>{t('tools.callStatus.running')}</span>
+    </div>
+  );
+};
+
 export const ChatToolCallList: React.FC<{
   calls: ChatToolCall[];
+  /**
+   * Hide the cards ("Show tool activity" off): running calls collapse to a
+   * line, finished ones disappear, failed and denied ones keep their card.
+   */
+  quiet?: boolean;
   className?: string;
-}> = ({ calls, className }) => {
-  if (calls.length === 0) return null;
+}> = ({ calls, quiet = false, className }) => {
+  const visible = quiet
+    ? calls.filter(call => call.status === 'running' || needsAttention(call))
+    : calls;
+  if (visible.length === 0) return null;
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      {calls.map(call => (
-        <ToolCallCard key={call.id} call={call} />
-      ))}
+    <div
+      className={cn('flex flex-col gap-1.5', className)}
+      data-testid='tool-call-list'
+    >
+      {visible.map(call =>
+        quiet && !needsAttention(call) ? (
+          <RunningToolLine key={call.id} call={call} />
+        ) : (
+          <ToolCallCard key={call.id} call={call} />
+        )
+      )}
     </div>
   );
 };

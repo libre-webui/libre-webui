@@ -753,6 +753,8 @@
         "showUsernameDescription": "Vis brugernavn i chatbeskeder",
         "followUpSuggestions": "Opfølgningsforslag",
         "followUpSuggestionsDescription": "Foreslå hurtige svar efter hvert svar",
+        "showToolActivity": "Vis værktøjsaktivitet",
+        "showToolActivityDescription": "Vis et kort for hvert værktøjskald i chats. Når det er slået fra, vises kun kørende, mislykkede og afviste kald.",
         "hapticFeedback": "Haptisk feedback (Android)",
         "hapticFeedbackDescription": "Brug diskrete vibrationer til vigtige mobilhandlinger",
         "autoOpenArtifacts": "Åbn artefakter automatisk",

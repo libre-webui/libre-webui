@@ -753,6 +753,8 @@
         "showUsernameDescription": "Gebruikersnaam weergeven in chatberichten",
         "followUpSuggestions": "Vervolgsuggesties",
         "followUpSuggestionsDescription": "Stel snelle antwoorden voor na elke reactie",
+        "showToolActivity": "Toolactiviteit tonen",
+        "showToolActivityDescription": "Toon in chats een kaart voor elke toolaanroep. Als dit uit staat, verschijnen alleen lopende, mislukte en geweigerde aanroepen.",
         "hapticFeedback": "Haptische feedback (Android)",
         "hapticFeedbackDescription": "Gebruik subtiele trillingen voor belangrijke mobiele acties",
         "autoOpenArtifacts": "Artefacten automatisch openen",

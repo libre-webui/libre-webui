@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ New Features
 
+- **Hide tool activity in chats**: a new **Show tool activity** switch in
+  Settings > Appearance takes tool call cards out of the conversation, live
+  and in saved chats. A one-line indicator still names the tool that is
+  running, approval requests always appear, and failed or denied calls keep
+  their card. Tools run and are stored exactly as before, and the switch is on
+  by default. Thanks to @gorgomannaro for the idea. (#258)
+
 ### 🔧 Improvements
 
 ### 🐛 Bug Fixes

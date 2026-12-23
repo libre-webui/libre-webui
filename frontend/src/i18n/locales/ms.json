@@ -753,6 +753,8 @@
         "showUsernameDescription": "Paparkan nama pengguna dalam mesej sembang",
         "followUpSuggestions": "Cadangan susulan",
         "followUpSuggestionsDescription": "Cadangkan balasan pantas selepas setiap respons",
+        "showToolActivity": "Tunjukkan aktiviti alat",
+        "showToolActivityDescription": "Tunjukkan kad bagi setiap panggilan alat dalam sembang. Apabila dimatikan, hanya panggilan yang sedang berjalan, gagal dan ditolak dipaparkan.",
         "hapticFeedback": "Maklum balas haptik (Android)",
         "hapticFeedbackDescription": "Gunakan getaran halus untuk tindakan mudah alih penting",
         "autoOpenArtifacts": "Buka artifak secara automatik",

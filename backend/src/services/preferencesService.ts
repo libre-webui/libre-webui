@@ -131,6 +131,7 @@ class PreferencesService {
     autoOpenArtifactPanel: true, // Open the artifact panel when a response generates one
     hapticFeedbackEnabled: false,
     wideMode: false,
+    showToolActivity: true,
     workRemoteProviderDisclosureDismissed: false,
     emailNotifications: { channelMentions: false, automationRuns: false },
     backgroundSettings: { ...DEFAULT_BACKGROUND_SETTINGS },

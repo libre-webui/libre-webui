@@ -753,6 +753,8 @@
         "showUsernameDescription": "채팅 메시지에 사용자 이름 표시",
         "followUpSuggestions": "후속 질문 제안",
         "followUpSuggestionsDescription": "각 응답 후 빠른 답장을 제안합니다",
+        "showToolActivity": "도구 활동 표시",
+        "showToolActivityDescription": "채팅에서 도구 호출마다 카드를 표시합니다. 끄면 실행 중이거나 실패하거나 거부된 호출만 표시됩니다.",
         "hapticFeedback": "햅틱 피드백 (Android)",
         "hapticFeedbackDescription": "중요한 모바일 작업에 미세한 진동 사용",
         "autoOpenArtifacts": "아티팩트 자동 열기",

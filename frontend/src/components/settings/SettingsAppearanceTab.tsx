@@ -46,6 +46,7 @@ interface SettingsAppearanceTabProps {
   onAutoOpenArtifactsChange: (autoOpenArtifactPanel: boolean) => void;
   onHapticFeedbackChange: (hapticFeedbackEnabled: boolean) => void;
   onWideModeChange: (wideMode: boolean) => void;
+  onShowToolActivityChange: (showToolActivity: boolean) => void;
 }
 
 /** Row shell: title + optional description left, control right, 16px rhythm. */
@@ -110,6 +111,7 @@ export function SettingsAppearanceTab({
   onAutoOpenArtifactsChange,
   onHapticFeedbackChange,
   onWideModeChange,
+  onShowToolActivityChange,
 }: SettingsAppearanceTabProps) {
   const { t } = useTranslation();
   const activeAccent = theme.accent || DEFAULT_ACCENT;
@@ -517,6 +519,20 @@ export function SettingsAppearanceTab({
           checked={preferences.showFollowUpSuggestions !== false}
           onChange={onShowFollowUpsChange}
           label={t('settings.appearance.chatInterface.followUpSuggestions')}
+        />
+      </SettingRow>
+
+      <SettingRow
+        title={t('settings.appearance.chatInterface.showToolActivity')}
+        description={t(
+          'settings.appearance.chatInterface.showToolActivityDescription'
+        )}
+      >
+        <ToggleSwitch
+          checked={preferences.showToolActivity !== false}
+          onChange={onShowToolActivityChange}
+          label={t('settings.appearance.chatInterface.showToolActivity')}
+          testId='show-tool-activity-toggle'
         />
       </SettingRow>
 

@@ -753,6 +753,8 @@
         "showUsernameDescription": "Display username in chat messages",
         "followUpSuggestions": "Follow-up suggestions",
         "followUpSuggestionsDescription": "Suggest quick replies after each response",
+        "showToolActivity": "Show tool activity",
+        "showToolActivityDescription": "Show a card for each tool call in chats. When off, only running, failed, and denied calls appear.",
         "hapticFeedback": "Haptic feedback (Android)",
         "hapticFeedbackDescription": "Use subtle vibration for important mobile actions",
         "autoOpenArtifacts": "Auto-open artifacts",

@@ -1362,6 +1362,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     });
   };
 
+  const handleShowToolActivityChange = (showToolActivity: boolean) => {
+    setPreferences({ showToolActivity });
+    preferencesApi.updatePreferences({ showToolActivity }).catch(error => {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      toast.error(
+        t('settings.preferences.updateFailed', { error: errorMessage })
+      );
+    });
+  };
+
   const handleWideModeChange = (wideMode: boolean) => {
     setPreferences({ wideMode });
     preferencesApi.updatePreferences({ wideMode }).catch(error => {
@@ -1891,6 +1902,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             onAutoOpenArtifactsChange={handleAutoOpenArtifactsChange}
             onHapticFeedbackChange={handleHapticFeedbackChange}
             onWideModeChange={handleWideModeChange}
+            onShowToolActivityChange={handleShowToolActivityChange}
           />
         );
 

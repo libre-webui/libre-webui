@@ -753,6 +753,8 @@
         "showUsernameDescription": "Wyświetlaj nazwę użytkownika w wiadomościach czatu",
         "followUpSuggestions": "Propozycje kontynuacji",
         "followUpSuggestionsDescription": "Proponuj szybkie odpowiedzi po każdej odpowiedzi",
+        "showToolActivity": "Pokaż aktywność narzędzi",
+        "showToolActivityDescription": "Pokazuj w czatach kartę dla każdego wywołania narzędzia. Po wyłączeniu widoczne są tylko wywołania trwające, nieudane i odrzucone.",
         "hapticFeedback": "Wibracje haptyczne (Android)",
         "hapticFeedbackDescription": "Używaj subtelnych wibracji przy ważnych działaniach mobilnych",
         "autoOpenArtifacts": "Automatycznie otwieraj artefakty",

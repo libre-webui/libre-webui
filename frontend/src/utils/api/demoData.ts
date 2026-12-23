@@ -114,6 +114,7 @@ export const DEFAULT_DEMO_PREFERENCES: UserPreferences = {
   showUsername: false,
   hapticFeedbackEnabled: false,
   wideMode: false,
+  showToolActivity: true,
   workRemoteProviderDisclosureDismissed: false,
   backgroundSettings: {
     enabled: false,

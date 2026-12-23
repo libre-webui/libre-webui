@@ -387,6 +387,7 @@ const preferenceKeys = new Set<keyof UserPreferences>([
   'autoOpenArtifactPanel',
   'hapticFeedbackEnabled',
   'wideMode',
+  'showToolActivity',
   'workRemoteProviderDisclosureDismissed',
   'backgroundSettings',
 ]);
@@ -419,6 +420,7 @@ const booleanPreferenceKeys = new Set([
   'autoOpenArtifactPanel',
   'hapticFeedbackEnabled',
   'wideMode',
+  'showToolActivity',
   'workRemoteProviderDisclosureDismissed',
 ]);
 

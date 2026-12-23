@@ -753,6 +753,8 @@
         "showUsernameDescription": "แสดงชื่อผู้ใช้ในข้อความแชท",
         "followUpSuggestions": "คำแนะนำติดตามต่อ",
         "followUpSuggestionsDescription": "แนะนำการตอบกลับด่วนหลังการตอบแต่ละครั้ง",
+        "showToolActivity": "แสดงกิจกรรมของเครื่องมือ",
+        "showToolActivityDescription": "แสดงการ์ดสำหรับการเรียกใช้เครื่องมือแต่ละครั้งในแชต เมื่อปิด จะแสดงเฉพาะการเรียกที่กำลังทำงาน ล้มเหลว และถูกปฏิเสธ",
         "hapticFeedback": "การตอบสนองแบบสัมผัส (Android)",
         "hapticFeedbackDescription": "ใช้การสั่นเบา ๆ สำหรับการทำงานสำคัญบนมือถือ",
         "autoOpenArtifacts": "เปิด Artifacts อัตโนมัติ",

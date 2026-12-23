@@ -753,6 +753,8 @@
         "showUsernameDescription": "Mostrar nombre de usuario en mensajes de chat",
         "followUpSuggestions": "Sugerencias de seguimiento",
         "followUpSuggestionsDescription": "Sugerir respuestas rápidas tras cada respuesta",
+        "showToolActivity": "Mostrar actividad de herramientas",
+        "showToolActivityDescription": "Muestra una tarjeta por cada llamada a herramienta en los chats. Si se desactiva, solo aparecen las llamadas en curso, fallidas y denegadas.",
         "hapticFeedback": "Respuesta háptica (Android)",
         "hapticFeedbackDescription": "Usar vibraciones sutiles para acciones móviles importantes",
         "autoOpenArtifacts": "Abrir artefactos automáticamente",
