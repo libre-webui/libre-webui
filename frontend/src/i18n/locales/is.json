@@ -363,7 +363,7 @@
       "webSearchOn": "Vefleit virk — svör nota lifandi niðurstöður",
       "webSearchOff": "Leita á vefnum fyrir þessi skilaboð",
       "toolsOn": "Tól virk — líkanið má kalla á samþykkt tól",
-      "toolsOff": "Leyfa líkaninu að kalla á tól fyrir þessi skilaboð",
+      "toolsOff": "Leyfa líkaninu að kalla á tól",
       "thinkingOn": "Hugsun virk ({{level}})",
       "thinkingOff": "Hugsa fyrir svarið",
       "thinkingUpdateFailed": "Ekki tókst að uppfæra hugsunarstillinguna"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} er nauðsynlegt"
     },
     "toolsMenu": {
-      "enable": "Nota verkfæri fyrir þessi skilaboð",
+      "enable": "Nota verkfæri í spjallinu mínu",
       "builtin": "Innbyggð verkfæri",
       "servers": "Verkfæraþjónar",
       "hint": "Köll með hliðarverkunum biðja áfram um samþykki áður en þau keyra."

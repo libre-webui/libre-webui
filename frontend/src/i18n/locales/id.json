@@ -363,7 +363,7 @@
       "webSearchOn": "Pencarian web aktif — balasan memakai hasil langsung",
       "webSearchOff": "Cari di web untuk pesan ini",
       "toolsOn": "Alat aktif — model dapat memanggil alat yang disetujui",
-      "toolsOff": "Izinkan model memanggil alat untuk pesan ini",
+      "toolsOff": "Izinkan model memanggil alat",
       "thinkingOn": "Berpikir aktif ({{level}})",
       "thinkingOff": "Berpikir sebelum menjawab",
       "thinkingUpdateFailed": "Tidak dapat memperbarui pengaturan berpikir"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} wajib diisi"
     },
     "toolsMenu": {
-      "enable": "Gunakan alat untuk pesan ini",
+      "enable": "Gunakan alat di obrolan saya",
       "builtin": "Alat bawaan",
       "servers": "Server alat",
       "hint": "Panggilan dengan efek samping tetap meminta persetujuan sebelum dijalankan."

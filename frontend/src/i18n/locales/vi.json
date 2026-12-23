@@ -363,7 +363,7 @@
       "webSearchOn": "Tìm kiếm web đang bật — trả lời dùng kết quả trực tiếp",
       "webSearchOff": "Tìm trên web cho tin nhắn này",
       "toolsOn": "Công cụ đang bật — mô hình có thể gọi các công cụ đã được phê duyệt",
-      "toolsOff": "Cho phép mô hình gọi công cụ trong tin nhắn này",
+      "toolsOff": "Cho phép mô hình gọi công cụ",
       "thinkingOn": "Suy luận đang bật ({{level}})",
       "thinkingOff": "Suy luận trước khi trả lời",
       "thinkingUpdateFailed": "Không thể cập nhật cài đặt suy luận"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} là bắt buộc"
     },
     "toolsMenu": {
-      "enable": "Dùng công cụ cho tin nhắn này",
+      "enable": "Dùng công cụ trong các cuộc trò chuyện của tôi",
       "builtin": "Công cụ tích hợp",
       "servers": "Máy chủ công cụ",
       "hint": "Các lệnh gọi có tác dụng phụ vẫn cần phê duyệt trước khi chạy."

@@ -192,6 +192,159 @@ test('the tool picker narrows a turn before it is sent', async ({ page }) => {
     .toMatchObject({ tools: true, toolSelection: { serverIds: [] } });
 });
 
+test('the tool picker saves its selection to the account', async ({ page }) => {
+  await mockLibreWebUiApi(page, {
+    sessions: [
+      {
+        id: 'saved-picker-session',
+        title: 'Saved picker',
+        model: 'llama3.2:3b',
+        createdAt: 1_770_000_000_000,
+        updatedAt: 1_770_000_000_000,
+        messages: [],
+      },
+    ],
+    // A server that is not in the catalog right now was unticked earlier.
+    preferences: {
+      composerTools: {
+        enabled: false,
+        disabledBuiltinTools: [],
+        disabledServerIds: ['srv-offline'],
+      },
+    },
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('i18nextLng', 'en');
+    localStorage.setItem('auth-token', 'e2e-token');
+  });
+  await page.route(/\/api\/tools\/catalog$/, async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: toolCatalog }),
+    });
+  });
+
+  await page.goto('/c/saved-picker-session');
+  const button = page.getByTestId('composer-tools-button');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+
+  const enabledSave = page.waitForRequest(
+    request =>
+      request.url().endsWith('/api/preferences') &&
+      request.method() === 'PUT' &&
+      request.postDataJSON().composerTools?.enabled === true
+  );
+  await page.getByTestId('composer-tools-enable').check();
+  await enabledSave;
+
+  // Unticking a server is saved too, and the unavailable one keeps its state.
+  const selectionSave = page.waitForRequest(
+    request =>
+      request.url().endsWith('/api/preferences') &&
+      request.method() === 'PUT' &&
+      (request.postDataJSON().composerTools?.disabledServerIds ?? []).includes(
+        'srv-petstore'
+      )
+  );
+  await page
+    .getByTestId('composer-tools-menu')
+    .locator('label', { hasText: 'Petstore' })
+    .getByTestId('composer-tool-option')
+    .uncheck();
+  expect((await selectionSave).postDataJSON().composerTools).toEqual({
+    enabled: true,
+    disabledBuiltinTools: [],
+    disabledServerIds: ['srv-offline', 'srv-petstore'],
+  });
+});
+
+test('a saved tool selection is back in a new chat and after a reload', async ({
+  page,
+}) => {
+  await mockLibreWebUiApi(page, {
+    sessions: [
+      {
+        id: 'restored-picker-session',
+        title: 'Restored picker',
+        model: 'llama3.2:3b',
+        createdAt: 1_770_000_000_000,
+        updatedAt: 1_770_000_000_000,
+        messages: [],
+      },
+    ],
+    preferences: {
+      composerTools: {
+        enabled: true,
+        disabledBuiltinTools: [],
+        disabledServerIds: ['srv-petstore'],
+      },
+    },
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('i18nextLng', 'en');
+    localStorage.setItem('auth-token', 'e2e-token');
+  });
+  await page.route(/\/api\/tools\/catalog$/, async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: toolCatalog }),
+    });
+  });
+
+  const expectRestored = async () => {
+    const button = page.getByTestId('composer-tools-button');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await button.click();
+    const menu = page.getByTestId('composer-tools-menu');
+    await expect(page.getByTestId('composer-tools-enable')).toBeChecked();
+    await expect(
+      menu
+        .locator('label', { hasText: 'Petstore' })
+        .getByTestId('composer-tool-option')
+    ).not.toBeChecked();
+    await expect(
+      menu
+        .locator('label', { hasText: 'web_search' })
+        .getByTestId('composer-tool-option')
+    ).toBeChecked();
+    await page.keyboard.press('Escape');
+    await button.click();
+  };
+
+  // The welcome composer of a brand-new chat.
+  await page.goto('/chat');
+  await expectRestored();
+
+  // An existing chat, then the same chat after a reload.
+  await page.goto('/c/restored-picker-session');
+  await expectRestored();
+  await page.reload();
+  await expectRestored();
+
+  // The saved selection is what the next message is sent with.
+  const composer = page.locator('textarea[rows="1"][dir="auto"]');
+  await composer.fill('What is new today?');
+  await composer.press('Enter');
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const sent = (
+          window as unknown as {
+            __libreChatStreams?: Array<{
+              tools?: boolean;
+              toolSelection?: { serverIds?: string[] };
+            }>;
+          }
+        ).__libreChatStreams;
+        return sent?.at(-1) ?? null;
+      })
+    )
+    .toMatchObject({ tools: true, toolSelection: { serverIds: [] } });
+});
+
 test('the tool picker fits a short viewport and scrolls its options', async ({
   page,
 }) => {

@@ -363,7 +363,7 @@
       "webSearchOn": "Webzoeken aan — antwoorden gebruiken live resultaten",
       "webSearchOff": "Zoek op het web voor dit bericht",
       "toolsOn": "Gereedschappen aan — het model mag goedgekeurde gereedschappen aanroepen",
-      "toolsOff": "Het model gereedschappen laten aanroepen voor dit bericht",
+      "toolsOff": "Het model gereedschappen laten aanroepen",
       "thinkingOn": "Nadenken aan ({{level}})",
       "thinkingOff": "Nadenken voor het antwoord",
       "thinkingUpdateFailed": "Kon de denkinstelling niet bijwerken"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} is verplicht"
     },
     "toolsMenu": {
-      "enable": "Tools gebruiken voor dit bericht",
+      "enable": "Tools gebruiken in mijn chats",
       "builtin": "Ingebouwde tools",
       "servers": "Toolservers",
       "hint": "Aanroepen met neveneffecten vragen nog steeds om goedkeuring voordat ze draaien."

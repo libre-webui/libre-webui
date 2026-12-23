@@ -363,7 +363,7 @@
       "webSearchOn": "Websøgning til — svar bruger live-resultater",
       "webSearchOff": "Søg på nettet for denne besked",
       "toolsOn": "Værktøjer slået til — modellen kan kalde godkendte værktøjer",
-      "toolsOff": "Lad modellen kalde værktøjer i denne besked",
+      "toolsOff": "Lad modellen kalde værktøjer",
       "thinkingOn": "Tænkning slået til ({{level}})",
       "thinkingOff": "Tænk før svaret",
       "thinkingUpdateFailed": "Tænkeindstillingen kunne ikke opdateres"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} er påkrævet"
     },
     "toolsMenu": {
-      "enable": "Brug værktøjer til denne besked",
+      "enable": "Brug værktøjer i mine chats",
       "builtin": "Indbyggede værktøjer",
       "servers": "Værktøjsservere",
       "hint": "Kald med sideeffekter beder stadig om godkendelse, før de kører."

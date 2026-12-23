@@ -363,7 +363,7 @@
       "webSearchOn": "Websuche aktiv — Antworten nutzen Live-Ergebnisse",
       "webSearchOff": "Für diese Nachricht im Web suchen",
       "toolsOn": "Werkzeuge aktiv — das Modell darf freigegebene Werkzeuge aufrufen",
-      "toolsOff": "Das Modell für diese Nachricht Werkzeuge aufrufen lassen",
+      "toolsOff": "Das Modell Werkzeuge aufrufen lassen",
       "thinkingOn": "Nachdenken aktiv ({{level}})",
       "thinkingOff": "Vor dem Antworten nachdenken",
       "thinkingUpdateFailed": "Die Denken-Einstellung konnte nicht aktualisiert werden"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} ist erforderlich"
     },
     "toolsMenu": {
-      "enable": "Tools für diese Nachricht verwenden",
+      "enable": "Tools in meinen Chats verwenden",
       "builtin": "Integrierte Tools",
       "servers": "Tool-Server",
       "hint": "Aufrufe mit Nebenwirkungen fragen weiterhin vor der Ausführung nach Freigabe."

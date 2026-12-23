@@ -74,11 +74,7 @@ import {
   composerSendButtonClass,
   composerSurfaceClass,
 } from './composer/composerStyles';
-import {
-  DEFAULT_COMPOSER_TOOLS,
-  composerToolsRequest,
-  type ComposerToolsValue,
-} from './composer/composerTools';
+import { useComposerTools } from './composer/useComposerTools';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils';
 import { buildContextUsage, resolveContextBudget } from '@/utils/contextUsage';
@@ -154,9 +150,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const modelMetadata = useChatStore(state => state.modelMetadata);
   // Native tool calls: the picker manages catalog availability itself.
   // Private sessions never offer tools.
-  const [composerTools, setComposerTools] = useState<ComposerToolsValue>(
-    DEFAULT_COMPOSER_TOOLS
-  );
+  // The selection is saved to the account and shared with the welcome
+  // composer.
+  const {
+    value: composerTools,
+    setValue: setComposerTools,
+    request: composerToolsRequest,
+  } = useComposerTools();
   const isPrivateSession = useChatStore(
     state => state.currentSession?.isPrivate === true
   );
@@ -700,9 +700,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
 
     const toolsRequest =
-      isPrivateSession || isDecisionModel
-        ? {}
-        : composerToolsRequest(composerTools);
+      isPrivateSession || isDecisionModel ? {} : composerToolsRequest();
     const compareTargets =
       isPrivateSession || isDecisionModel
         ? []

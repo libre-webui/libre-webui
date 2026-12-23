@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   running, approval requests always appear, and failed or denied calls keep
   their card. Tools run and are stored exactly as before, and the switch is on
   by default. Thanks to @gorgomannaro for the idea. (#258)
+- **The tool picker remembers your selection**: the composer's wrench now
+  keeps its on/off state and the tools you unticked across new chats, page
+  reloads, restarts and browsers. It is saved per account. Tools and servers
+  added later start ticked, and one that is briefly unavailable comes back as
+  you left it. Tool access, profile bindings and approvals are still checked
+  on the server for every message. Thanks to @gorgomannaro for the idea.
+  (#259)
 
 ### 🔧 Improvements
 

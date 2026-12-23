@@ -363,7 +363,7 @@
       "webSearchOn": "Vyhledávání zapnuto — odpovědi využívají živé výsledky",
       "webSearchOff": "Vyhledat tuto zprávu na webu",
       "toolsOn": "Nástroje zapnuté — model může volat schválené nástroje",
-      "toolsOff": "Nechat model u této zprávy volat nástroje",
+      "toolsOff": "Nechat model volat nástroje",
       "thinkingOn": "Přemýšlení zapnuto ({{level}})",
       "thinkingOff": "Přemýšlet před odpovědí",
       "thinkingUpdateFailed": "Nastavení přemýšlení se nepodařilo aktualizovat"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} je povinné"
     },
     "toolsMenu": {
-      "enable": "Použít nástroje pro tuto zprávu",
+      "enable": "Používat nástroje v mých chatech",
       "builtin": "Vestavěné nástroje",
       "servers": "Servery nástrojů",
       "hint": "Volání s vedlejšími účinky si před spuštěním stále vyžádají schválení."

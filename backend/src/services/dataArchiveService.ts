@@ -388,6 +388,7 @@ const preferenceKeys = new Set<keyof UserPreferences>([
   'hapticFeedbackEnabled',
   'wideMode',
   'showToolActivity',
+  'composerTools',
   'workRemoteProviderDisclosureDismissed',
   'backgroundSettings',
 ]);
@@ -400,6 +401,7 @@ const objectPreferenceKeys = new Set([
   'ttsSettings',
   'imageGenSettings',
   'titleSettings',
+  'composerTools',
   'backgroundSettings',
 ]);
 

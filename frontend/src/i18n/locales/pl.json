@@ -363,7 +363,7 @@
       "webSearchOn": "Wyszukiwanie włączone — odpowiedzi używają bieżących wyników",
       "webSearchOff": "Szukaj w sieci dla tej wiadomości",
       "toolsOn": "Narzędzia włączone — model może wywoływać zatwierdzone narzędzia",
-      "toolsOff": "Pozwól modelowi wywołać narzędzia w tej wiadomości",
+      "toolsOff": "Pozwól modelowi wywoływać narzędzia",
       "thinkingOn": "Myślenie włączone ({{level}})",
       "thinkingOff": "Pomyśl przed odpowiedzią",
       "thinkingUpdateFailed": "Nie udało się zaktualizować ustawienia myślenia"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} jest wymagane"
     },
     "toolsMenu": {
-      "enable": "Użyj narzędzi dla tej wiadomości",
+      "enable": "Używaj narzędzi w moich czatach",
       "builtin": "Narzędzia wbudowane",
       "servers": "Serwery narzędzi",
       "hint": "Wywołania ze skutkami ubocznymi nadal wymagają zatwierdzenia przed uruchomieniem."

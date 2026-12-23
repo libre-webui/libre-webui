@@ -363,7 +363,7 @@
       "webSearchOn": "Web araması açık — yanıtlar canlı sonuçları kullanır",
       "webSearchOff": "Bu mesaj için webde ara",
       "toolsOn": "Araçlar açık — model onaylanmış araçları çağırabilir",
-      "toolsOff": "Bu mesajda modelin araç çağırmasına izin ver",
+      "toolsOff": "Modelin araç çağırmasına izin ver",
       "thinkingOn": "Düşünme açık ({{level}})",
       "thinkingOff": "Yanıtlamadan önce düşün",
       "thinkingUpdateFailed": "Düşünme ayarı güncellenemedi"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} zorunludur"
     },
     "toolsMenu": {
-      "enable": "Bu mesaj için araçları kullan",
+      "enable": "Sohbetlerimde araçları kullan",
       "builtin": "Yerleşik araçlar",
       "servers": "Araç sunucuları",
       "hint": "Yan etkili çağrılar çalışmadan önce yine onay ister."

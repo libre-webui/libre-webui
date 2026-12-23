@@ -363,7 +363,7 @@
       "webSearchOn": "Búsqueda web activada — las respuestas usan resultados en vivo",
       "webSearchOff": "Buscar en la web para este mensaje",
       "toolsOn": "Herramientas activadas: el modelo puede llamar a las herramientas aprobadas",
-      "toolsOff": "Permitir que el modelo llame a herramientas en este mensaje",
+      "toolsOff": "Permitir que el modelo llame a herramientas",
       "thinkingOn": "Razonamiento activado ({{level}})",
       "thinkingOff": "Razonar antes de responder",
       "thinkingUpdateFailed": "No se pudo actualizar el ajuste de razonamiento"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} es obligatorio"
     },
     "toolsMenu": {
-      "enable": "Usar herramientas para este mensaje",
+      "enable": "Usar herramientas en mis chats",
       "builtin": "Herramientas integradas",
       "servers": "Servidores de herramientas",
       "hint": "Las llamadas con efectos secundarios siguen pidiendo aprobación antes de ejecutarse."

@@ -363,7 +363,7 @@
       "webSearchOn": "网页搜索已开启 — 回复将使用实时结果",
       "webSearchOff": "为这条消息搜索网页",
       "toolsOn": "工具已开启 — 模型可以调用已批准的工具",
-      "toolsOff": "允许模型在这条消息中调用工具",
+      "toolsOff": "允许模型调用工具",
       "thinkingOn": "思考已开启 ({{level}})",
       "thinkingOff": "回答前先思考",
       "thinkingUpdateFailed": "无法更新思考设置"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} 为必填项"
     },
     "toolsMenu": {
-      "enable": "为这条消息使用工具",
+      "enable": "在我的聊天中使用工具",
       "builtin": "内置工具",
       "servers": "工具服务器",
       "hint": "有副作用的调用在运行前仍会请求批准。"

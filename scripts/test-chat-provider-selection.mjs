@@ -180,9 +180,8 @@ delete process.env.CHAT_PROVIDER_NO_KEY_TEST_KEY;
 
 const dbModule = await import(pathToFileURL(path.join(distRoot, 'db.js')).href);
 const coordinationModule = await import(
-  pathToFileURL(
-    path.join(distRoot, 'platform', 'coordination', 'service.js')
-  ).href
+  pathToFileURL(path.join(distRoot, 'platform', 'coordination', 'service.js'))
+    .href
 );
 await coordinationModule.initializeCoordinator();
 const storageService = (
@@ -328,7 +327,10 @@ test('Chat session provider columns migrate additively and round-trip nullable s
       .get(legacySession.id),
     { provider_type: null, provider_id: null }
   );
-  const loadedLegacy = await storageService.getSession(legacySession.id, userId);
+  const loadedLegacy = await storageService.getSession(
+    legacySession.id,
+    userId
+  );
   assert.equal(loadedLegacy.providerType, undefined);
   assert.equal(loadedLegacy.providerId, undefined);
 
@@ -562,6 +564,61 @@ test('provider-qualified image preferences persist across unrelated updates', as
     (await preferencesService.getPreferences(userId)).imageGenSettings,
     imageSettings
   );
+});
+
+test('the saved tool picker selection round-trips and is sanitized', async () => {
+  // A fresh account starts with tools off and nothing deselected.
+  assert.deepEqual(
+    (await preferencesService.getPreferences('composer-tools-new-user'))
+      .composerTools,
+    { enabled: false, disabledBuiltinTools: [], disabledServerIds: [] }
+  );
+
+  let preferences = await preferencesService.updatePreferences(
+    {
+      composerTools: {
+        enabled: true,
+        disabledBuiltinTools: ['web_search', 'web_search', '', 7],
+        disabledServerIds: ['srv-offline', 'x'.repeat(200)],
+        unexpected: 'dropped',
+      },
+    },
+    userId
+  );
+  const saved = {
+    enabled: true,
+    disabledBuiltinTools: ['web_search'],
+    disabledServerIds: ['srv-offline'],
+  };
+  assert.deepEqual(preferences.composerTools, saved);
+
+  // An unrelated update leaves the selection alone, and it survives a reload.
+  preferences = await preferencesService.updatePreferences(
+    { showUsername: !preferences.showUsername },
+    userId
+  );
+  assert.deepEqual(preferences.composerTools, saved);
+  assert.deepEqual(
+    (await preferencesService.getPreferences(userId)).composerTools,
+    saved
+  );
+
+  // The picker sends its whole selection, so re-ticking replaces the list.
+  preferences = await preferencesService.updatePreferences(
+    {
+      composerTools: {
+        enabled: 'yes',
+        disabledBuiltinTools: [],
+        disabledServerIds: 'srv',
+      },
+    },
+    userId
+  );
+  assert.deepEqual(preferences.composerTools, {
+    enabled: false,
+    disabledBuiltinTools: [],
+    disabledServerIds: [],
+  });
 });
 
 test('malformed provider selections are rejected consistently', () => {

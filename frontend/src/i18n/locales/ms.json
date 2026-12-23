@@ -363,7 +363,7 @@
       "webSearchOn": "Carian web hidup — balasan menggunakan hasil langsung",
       "webSearchOff": "Cari di web untuk mesej ini",
       "toolsOn": "Alat dihidupkan — model boleh memanggil alat yang diluluskan",
-      "toolsOff": "Benarkan model memanggil alat untuk mesej ini",
+      "toolsOff": "Benarkan model memanggil alat",
       "thinkingOn": "Pemikiran aktif ({{level}})",
       "thinkingOff": "Fikir sebelum menjawab",
       "thinkingUpdateFailed": "Tidak dapat mengemas kini tetapan pemikiran"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} diperlukan"
     },
     "toolsMenu": {
-      "enable": "Guna alat untuk mesej ini",
+      "enable": "Guna alat dalam sembang saya",
       "builtin": "Alat terbina dalam",
       "servers": "Pelayan alat",
       "hint": "Panggilan dengan kesan sampingan masih meminta kelulusan sebelum dijalankan."

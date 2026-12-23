@@ -50,11 +50,7 @@ import {
   composerSendButtonClass,
   composerSurfaceClass,
 } from '@/components/composer/composerStyles';
-import {
-  DEFAULT_COMPOSER_TOOLS,
-  composerToolsRequest,
-  type ComposerToolsValue,
-} from '@/components/composer/composerTools';
+import { useComposerTools } from '@/components/composer/useComposerTools';
 import { LogoMark } from '@/components/LogoMark';
 import { ModelSelector } from '@/components/ModelSelector';
 import { ThinkingSelector } from '@/components/ThinkingSelector';
@@ -331,9 +327,13 @@ export const ChatPage: React.FC = () => {
   // as the in-session composer.
   const [welcomeWebSearchAllowed, setWelcomeWebSearchAllowed] = useState(false);
   const [welcomeWebSearch, setWelcomeWebSearch] = useState(false);
-  const [welcomeTools, setWelcomeTools] = useState<ComposerToolsValue>(
-    DEFAULT_COMPOSER_TOOLS
-  );
+  // The tool selection is saved to the account, so it is the same one the
+  // in-session composer shows.
+  const {
+    value: welcomeTools,
+    setValue: setWelcomeTools,
+    request: welcomeToolsRequest,
+  } = useComposerTools();
   const [welcomeUploadingDocument, setWelcomeUploadingDocument] =
     useState(false);
   const welcomeDocumentInputRef = useRef<HTMLInputElement>(null);
@@ -695,7 +695,7 @@ export const ChatPage: React.FC = () => {
         welcomeWebSearchAllowed && welcomeWebSearch && !welcomeIsDecisionModel
           ? true
           : undefined,
-      ...(welcomeIsDecisionModel ? {} : composerToolsRequest(welcomeTools)),
+      ...(welcomeIsDecisionModel ? {} : welcomeToolsRequest()),
     };
     sessionStorage.setItem('pendingMessage', JSON.stringify(pendingMessage));
 
@@ -705,12 +705,10 @@ export const ChatPage: React.FC = () => {
       message: welcomeMessage,
       images: welcomeImages,
       webSearch: welcomeWebSearch,
-      tools: welcomeTools,
     };
     setWelcomeMessage('');
     setWelcomeImages([]);
     setWelcomeWebSearch(false);
-    setWelcomeTools(DEFAULT_COMPOSER_TOOLS);
 
     // Create a new session and navigate to it
     let newSession: ChatSession | undefined;
@@ -732,7 +730,6 @@ export const ChatPage: React.FC = () => {
       setWelcomeMessage(draft.message);
       setWelcomeImages(draft.images);
       setWelcomeWebSearch(draft.webSearch);
-      setWelcomeTools(draft.tools);
       // The store reports thrown errors itself; a bare failure is silent.
       if (!useChatStore.getState().error) {
         toast.error(t('chat.toasts.createFailed'));

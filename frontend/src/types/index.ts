@@ -639,6 +639,16 @@ export interface EmailNotificationPreferences {
   automationRuns: boolean;
 }
 
+/**
+ * The composer's saved tool selection. It lists what the user turned off, so
+ * tools and servers added later start selected.
+ */
+export interface ComposerToolsPreference {
+  enabled: boolean;
+  disabledBuiltinTools: string[];
+  disabledServerIds: string[];
+}
+
 export interface UserPreferences {
   theme: Theme;
   defaultModel: string;
@@ -670,6 +680,7 @@ export interface UserPreferences {
   hapticFeedbackEnabled?: boolean; // Android Vibration API; unsupported platforms no-op
   wideMode?: boolean; // Content columns and pages use the whole window width
   showToolActivity?: boolean; // Show tool call cards in chats; off keeps only running, failed and denied calls
+  composerTools?: ComposerToolsPreference; // Tool picker selection, kept across chats and sessions
   workRemoteProviderDisclosureDismissed: boolean;
   emailNotifications?: EmailNotificationPreferences;
   backgroundSettings?: {

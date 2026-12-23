@@ -363,7 +363,7 @@
       "webSearchOn": "Pesquisa na web ativa — respostas usam resultados ao vivo",
       "webSearchOff": "Pesquisar na web para esta mensagem",
       "toolsOn": "Ferramentas ativadas — o modelo pode chamar as ferramentas aprovadas",
-      "toolsOff": "Deixar o modelo chamar ferramentas nesta mensagem",
+      "toolsOff": "Deixar o modelo chamar ferramentas",
       "thinkingOn": "Raciocínio ativado ({{level}})",
       "thinkingOff": "Raciocinar antes de responder",
       "thinkingUpdateFailed": "Não foi possível atualizar a configuração de raciocínio"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} é obrigatório"
     },
     "toolsMenu": {
-      "enable": "Usar ferramentas para esta mensagem",
+      "enable": "Usar ferramentas nas minhas conversas",
       "builtin": "Ferramentas integradas",
       "servers": "Servidores de ferramentas",
       "hint": "Chamadas com efeitos colaterais continuam pedindo aprovação antes de executar."

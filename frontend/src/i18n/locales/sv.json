@@ -363,7 +363,7 @@
       "webSearchOn": "Webbsökning på — svar använder live-resultat",
       "webSearchOff": "Sök på webben för det här meddelandet",
       "toolsOn": "Verktyg på — modellen kan anropa godkända verktyg",
-      "toolsOff": "Låt modellen anropa verktyg för det här meddelandet",
+      "toolsOff": "Låt modellen anropa verktyg",
       "thinkingOn": "Tänkande på ({{level}})",
       "thinkingOff": "Tänk innan svaret",
       "thinkingUpdateFailed": "Det gick inte att uppdatera tänkandeinställningen"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} krävs"
     },
     "toolsMenu": {
-      "enable": "Använd verktyg för det här meddelandet",
+      "enable": "Använd verktyg i mina chattar",
       "builtin": "Inbyggda verktyg",
       "servers": "Verktygsservrar",
       "hint": "Anrop med sidoeffekter ber fortfarande om godkännande innan de körs."

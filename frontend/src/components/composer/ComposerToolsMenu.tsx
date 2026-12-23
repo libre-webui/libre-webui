@@ -19,7 +19,8 @@
  * The composer's tool picker: the wrench opens a menu with a master switch
  * and one checkbox per built-in tool and per registered server, so a turn
  * can run with exactly the tools the user wants. The selection only narrows
- * what the account (and the active profile) already allows.
+ * what the account (and the active profile) already allows. It is saved to
+ * the account, so it stays the same in the next chat and after a reload.
  */
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -27,8 +28,13 @@ import { useTranslation } from 'react-i18next';
 import { Wrench } from 'lucide-react';
 import { cn } from '@/utils';
 import { Button } from '@/components/ui';
-import { toolsApi, type ToolCatalogEntry } from '@/utils/api/toolsApi';
-import type { ComposerToolsValue } from './composerTools';
+import {
+  catalogBuiltinIds,
+  catalogServers,
+  toggleDisabledId,
+  type ComposerToolsValue,
+} from './composerTools';
+import { useToolCatalogStore } from './useComposerTools';
 
 interface ComposerToolsMenuProps {
   value: ComposerToolsValue;
@@ -36,18 +42,6 @@ interface ComposerToolsMenuProps {
   disabled?: boolean;
   buttonClassName?: string;
 }
-
-const toggleId = (
-  current: string[] | null,
-  all: string[],
-  id: string
-): string[] | null => {
-  const selected = new Set(current ?? all);
-  if (selected.has(id)) selected.delete(id);
-  else selected.add(id);
-  const next = all.filter(entry => selected.has(entry));
-  return next.length === all.length ? null : next;
-};
 
 export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
   value,
@@ -57,26 +51,18 @@ export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [catalog, setCatalog] = useState<ToolCatalogEntry[] | null>(null);
-  const [available, setAvailable] = useState(false);
+  const loaded = useToolCatalogStore(state => state.catalog);
+  const refreshCatalog = useToolCatalogStore(state => state.refresh);
+  const catalog = loaded?.tools ?? null;
+  const available =
+    loaded !== null && loaded.available && loaded.tools.length > 0;
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Fetched on mount for the initial availability check, then again on every
   // open: tools and servers added mid-session must appear without a reload.
   useEffect(() => {
-    let cancelled = false;
-    toolsApi
-      .getCatalog()
-      .then(response => {
-        if (cancelled || !response.success || !response.data) return;
-        setAvailable(response.data.available && response.data.tools.length > 0);
-        setCatalog(response.data.tools);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+    void refreshCatalog();
+  }, [open, refreshCatalog]);
 
   useEffect(() => {
     if (!open) return;
@@ -122,18 +108,10 @@ export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
 
   if (!available || !catalog) return null;
 
-  const builtins = catalog.filter(entry => entry.source === 'builtin');
-  const serverEntries = new Map<string, string>();
-  for (const entry of catalog) {
-    if (entry.serverId) {
-      serverEntries.set(entry.serverId, entry.serverName ?? entry.serverId);
-    }
-  }
-  const servers = [...serverEntries.entries()];
-  const builtinIds = builtins.map(entry => entry.name);
-  const serverIds = servers.map(([id]) => id);
-  const checkedBuiltin = new Set(value.builtinTools ?? builtinIds);
-  const checkedServers = new Set(value.serverIds ?? serverIds);
+  const builtinIds = catalogBuiltinIds(catalog);
+  const servers = catalogServers(catalog);
+  const disabledBuiltins = new Set(value.disabledBuiltinTools);
+  const disabledServers = new Set(value.disabledServerIds);
 
   const checkboxRow = (
     key: string,
@@ -231,25 +209,24 @@ export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
             className='min-h-0 flex-1 overflow-y-auto overscroll-contain'
             data-testid='composer-tools-options'
           >
-            {builtins.length > 0 && (
+            {builtinIds.length > 0 && (
               <>
                 <p className='mt-1 px-2 text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-dark-500 rtl:tracking-normal'>
                   {t('composer.toolsMenu.builtin')}
                 </p>
-                {builtins.map(entry =>
+                {builtinIds.map(name =>
                   checkboxRow(
-                    entry.name,
-                    entry.name,
+                    name,
+                    name,
                     undefined,
-                    checkedBuiltin.has(entry.name),
+                    !disabledBuiltins.has(name),
                     () =>
                       onChange({
                         ...value,
                         enabled: true,
-                        builtinTools: toggleId(
-                          value.builtinTools,
-                          builtinIds,
-                          entry.name
+                        disabledBuiltinTools: toggleDisabledId(
+                          value.disabledBuiltinTools,
+                          name
                         ),
                       })
                   )
@@ -263,12 +240,20 @@ export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
                   {t('composer.toolsMenu.servers')}
                 </p>
                 {servers.map(([id, name]) =>
-                  checkboxRow(id, name, undefined, checkedServers.has(id), () =>
-                    onChange({
-                      ...value,
-                      enabled: true,
-                      serverIds: toggleId(value.serverIds, serverIds, id),
-                    })
+                  checkboxRow(
+                    id,
+                    name,
+                    undefined,
+                    !disabledServers.has(id),
+                    () =>
+                      onChange({
+                        ...value,
+                        enabled: true,
+                        disabledServerIds: toggleDisabledId(
+                          value.disabledServerIds,
+                          id
+                        ),
+                      })
                   )
                 )}
               </>

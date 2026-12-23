@@ -365,6 +365,11 @@ export const useAppStore = create<AppState>()(
         hapticFeedbackEnabled: false,
         wideMode: false,
         showToolActivity: true,
+        composerTools: {
+          enabled: false,
+          disabledBuiltinTools: [],
+          disabledServerIds: [],
+        },
         workRemoteProviderDisclosureDismissed: false,
         backgroundSettings: { ...DEFAULT_BACKGROUND_SETTINGS },
       },

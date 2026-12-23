@@ -24,11 +24,20 @@ bounded result previews, on the assistant message.
 ## Enabling tools
 
 Tools are off by default. An administrator opens them under Settings → User Management → Access & policies → Tool access
-(admins-only or all users); each turn then opts in through the wrench in the
+(admins-only or all users); you then opt in through the wrench in the
 composer, which opens a picker: a master switch plus one checkbox per
 built-in tool and per registered server, so a turn runs with exactly the
 tools you choose. The picker can narrow what a profile binds, never widen
-it. Private (incognito) chats never offer tools: a tool call is an
+it.
+
+The picker remembers your choice. It is saved to your account, so the next
+chat, a page reload, a restart, and another browser all start with the same
+switch position and the same boxes ticked. What is stored is what you turned
+off: a tool or server added later starts ticked, and one that is unavailable
+for a while comes back the way you left it. The saved choice only pre-fills
+the picker. Tool access, profile bindings, and approvals are checked on the
+server for every message exactly as before, and if the picker cannot load
+the tool list, the message goes out without tools. Private (incognito) chats never offer tools: a tool call is an
 outward-facing action and can leave approvals and audit records.
 
 The **Tool access** switch saves immediately. Click it, or use `Tab` to focus
@@ -158,8 +167,8 @@ audit event.
 
 ## Examples
 
-Turn the wrench toggle on in the composer first; every example below is a
-normal chat message.
+Turn the wrench toggle on in the composer first (it stays on until you turn
+it off); every example below is a normal chat message.
 
 ### `web_search` — look something up
 

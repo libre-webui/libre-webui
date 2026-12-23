@@ -115,6 +115,11 @@ export const DEFAULT_DEMO_PREFERENCES: UserPreferences = {
   hapticFeedbackEnabled: false,
   wideMode: false,
   showToolActivity: true,
+  composerTools: {
+    enabled: false,
+    disabledBuiltinTools: [],
+    disabledServerIds: [],
+  },
   workRemoteProviderDisclosureDismissed: false,
   backgroundSettings: {
     enabled: false,

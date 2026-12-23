@@ -22,6 +22,7 @@ import {
   GenerationOptions,
   EmbeddingSettings,
   EmailNotificationPreferences,
+  ComposerToolsPreference,
 } from '../types/index.js';
 import { createLogger } from '../utils/logger.js';
 import { normalizeChatProviderSelection } from '../utils/chatProviderSelection.js';
@@ -57,6 +58,39 @@ const normalizeEmailNotifications = (
   channelMentions: value?.channelMentions === true,
   automationRuns: value?.automationRuns === true,
 });
+
+const MAX_COMPOSER_TOOL_IDS = 256;
+const MAX_COMPOSER_TOOL_ID_LENGTH = 128;
+
+const normalizeComposerToolIds = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return [];
+  const ids = value.filter(
+    (entry): entry is string =>
+      typeof entry === 'string' &&
+      entry.trim().length > 0 &&
+      entry.length <= MAX_COMPOSER_TOOL_ID_LENGTH
+  );
+  return [...new Set(ids)].slice(0, MAX_COMPOSER_TOOL_IDS);
+};
+
+/**
+ * The tool picker's saved selection is display state only: it pre-fills the
+ * composer. Access checks and approvals still run on every request, so this
+ * only has to keep the stored shape sane.
+ */
+export const normalizeComposerTools = (
+  value: unknown
+): ComposerToolsPreference => {
+  const record =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  return {
+    enabled: record.enabled === true,
+    disabledBuiltinTools: normalizeComposerToolIds(record.disabledBuiltinTools),
+    disabledServerIds: normalizeComposerToolIds(record.disabledServerIds),
+  };
+};
 
 class PreferencesService {
   private defaultPreferences: UserPreferences = {
@@ -132,6 +166,7 @@ class PreferencesService {
     hapticFeedbackEnabled: false,
     wideMode: false,
     showToolActivity: true,
+    composerTools: normalizeComposerTools(undefined),
     workRemoteProviderDisclosureDismissed: false,
     emailNotifications: { channelMentions: false, automationRuns: false },
     backgroundSettings: { ...DEFAULT_BACKGROUND_SETTINGS },
@@ -227,6 +262,7 @@ class PreferencesService {
         ...this.defaultPreferences.emailNotifications!,
         ...preferences.emailNotifications,
       },
+      composerTools: normalizeComposerTools(preferences.composerTools),
     };
   }
 
@@ -302,6 +338,13 @@ class PreferencesService {
       }
 
       normalizedUpdates.titleSettings = titleSettings;
+    }
+
+    // The picker always sends its whole selection, so an update replaces it.
+    if (Object.prototype.hasOwnProperty.call(updates, 'composerTools')) {
+      normalizedUpdates.composerTools = normalizeComposerTools(
+        updates.composerTools
+      );
     }
 
     return {

@@ -363,7 +363,7 @@
       "webSearchOn": "Recherche web activée — les réponses utilisent des résultats en direct",
       "webSearchOff": "Chercher sur le web pour ce message",
       "toolsOn": "Outils activés — le modèle peut appeler les outils approuvés",
-      "toolsOff": "Laisser le modèle appeler des outils pour ce message",
+      "toolsOff": "Laisser le modèle appeler des outils",
       "thinkingOn": "Réflexion activée ({{level}})",
       "thinkingOff": "Réfléchir avant de répondre",
       "thinkingUpdateFailed": "Impossible de mettre à jour le réglage de réflexion"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} est obligatoire"
     },
     "toolsMenu": {
-      "enable": "Utiliser les outils pour ce message",
+      "enable": "Utiliser les outils dans mes discussions",
       "builtin": "Outils intégrés",
       "servers": "Serveurs d'outils",
       "hint": "Les appels à effets de bord demandent toujours une approbation avant de s'exécuter."

@@ -363,7 +363,7 @@
       "webSearchOn": "Web search on — replies use live results",
       "webSearchOff": "Search the web for this message",
       "toolsOn": "Tools on — the model can call approved tools",
-      "toolsOff": "Let the model call tools for this message",
+      "toolsOff": "Let the model call tools",
       "thinkingOn": "Thinking on ({{level}})",
       "thinkingOff": "Think before answering",
       "thinkingUpdateFailed": "Could not update the thinking setting"
@@ -3861,7 +3861,7 @@
       "required": "{{name}} is required"
     },
     "toolsMenu": {
-      "enable": "Use tools for this message",
+      "enable": "Use tools in my chats",
       "builtin": "Built-in tools",
       "servers": "Tool servers",
       "hint": "Side-effecting calls still ask for approval before they run."
