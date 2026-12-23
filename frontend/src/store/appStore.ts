@@ -78,8 +78,12 @@ interface AppState {
 
   // User preferences
   preferences: UserPreferences;
-  // Wallpaper changes use the dedicated actions and guarded loader below.
+  // Wallpaper and tool changes use dedicated actions and a guarded loader.
   setPreferences: (preferences: Partial<UserPreferences>) => void;
+  updateToolPreference: <K extends ToolPreferenceKey>(
+    key: K,
+    value: NonNullable<UserPreferences[K]>
+  ) => Promise<void>;
   loadPreferences: () => Promise<void>;
 
   // Background settings
@@ -144,6 +148,34 @@ const scope = (): Scope => ({
 });
 const isCurrentScope = (owner: Scope) =>
   owner.epoch === accountEpoch && owner.session === session.sessionEpoch();
+
+// Each field has one writer shared by all composers and settings panels.
+// The revision also protects a preferences read that overlaps a completed edit.
+type ToolPreferenceKey = 'composerTools' | 'showToolActivity';
+const toolRevisions = { composerTools: 0, showToolActivity: 0 };
+const toolWrites = new Map<
+  ToolPreferenceKey,
+  { owner: Scope; done: Promise<void> }
+>();
+const readableToolRevision = (key: ToolPreferenceKey) => {
+  const write = toolWrites.get(key);
+  return write && isCurrentScope(write.owner) ? null : toolRevisions[key];
+};
+
+const applyPreferences = (updates: Partial<UserPreferences>) => {
+  const nextTheme = updates.theme ? normalizeTheme(updates.theme) : null;
+  useAppStore.setState(state => ({
+    // A saved theme takes precedence over the instance default.
+    ...(nextTheme && { theme: nextTheme, themeSource: 'user' as const }),
+    preferences: {
+      ...state.preferences,
+      ...updates,
+      ...(nextTheme && { theme: nextTheme }),
+    },
+  }));
+  if (nextTheme) applyThemeToDocument(nextTheme);
+};
+
 const cancelled = () =>
   new DOMException('Wallpaper operation superseded', 'AbortError');
 const invalidateUpload = () => {
@@ -374,34 +406,55 @@ export const useAppStore = create<AppState>()(
         backgroundSettings: { ...DEFAULT_BACKGROUND_SETTINGS },
       },
       setPreferences: newPreferences => {
-        // Unrelated saves return whole preference snapshots. Their wallpaper
-        // can be stale or belong to an account that has since signed out.
-        // Only loadPreferences and the wallpaper queue may adopt that field.
-        const { backgroundSettings: _background, ...updates } = newPreferences;
-        const nextTheme = updates.theme ? normalizeTheme(updates.theme) : null;
+        // Unrelated saves return whole snapshots that may predate a local
+        // edit or even belong to an account that has since signed out.
+        const {
+          backgroundSettings: _background,
+          composerTools: _tools,
+          showToolActivity: _activity,
+          ...updates
+        } = newPreferences;
+        applyPreferences(updates);
+      },
 
-        set(state => ({
-          // A theme from the account's saved preferences is the user's own
-          // choice, so the instance default stops applying on this browser.
-          ...(nextTheme && {
-            theme: nextTheme,
-            themeSource: 'user' as const,
-          }),
-          preferences: {
-            ...state.preferences,
-            ...updates,
-            ...(nextTheme && { theme: nextTheme }),
-          },
-        }));
+      updateToolPreference: async (key, value) => {
+        const owner = scope();
+        const revision = ++toolRevisions[key];
+        const previous = toolWrites.get(key);
+        const patch = { [key]: value };
+        const current = () =>
+          isCurrentScope(owner) && revision === toolRevisions[key];
 
-        if (nextTheme) {
-          applyThemeToDocument(nextTheme);
+        const save = async () => {
+          if (previous && isCurrentScope(previous.owner)) {
+            await previous.done;
+          }
+          const { preferencesApi } = await import('@/utils/api');
+          // Skip superseded queued edits and never dispatch a previous
+          // account's selection with the current account's credentials.
+          if (!current()) return;
+          const response = await preferencesApi.updatePreferences(patch);
+          if (!response.success)
+            throw new Error(response.error || response.message);
+        };
+        const pending = save();
+        // A failed request must not block the next edit.
+        toolWrites.set(key, { owner, done: pending.catch(() => {}) });
+        applyPreferences(patch);
+        try {
+          await pending;
+        } catch (error) {
+          if (current()) throw error;
+        } finally {
+          if (current()) toolWrites.delete(key);
         }
       },
 
       loadPreferences: async () => {
         const owner = scope();
         const sequence = ++preferencesSequence;
+        const pickerRevision = readableToolRevision('composerTools');
+        const activityRevision = readableToolRevision('showToolActivity');
         const revision = backgroundRevision;
         const backgroundWasPending = Boolean(
           pendingBackground || savingBackground
@@ -413,7 +466,13 @@ export const useAppStore = create<AppState>()(
           if (!isCurrentScope(owner) || sequence !== preferencesSequence)
             return;
           if (response.success && response.data) {
-            const data = { ...response.data };
+            const { backgroundSettings: background, ...data } = response.data;
+            if (pickerRevision !== toolRevisions.composerTools) {
+              delete data.composerTools;
+            }
+            if (activityRevision !== toolRevisions.showToolActivity) {
+              delete data.showToolActivity;
+            }
             // A slow initialization read cannot undo a wallpaper edit, clear,
             // or replacement made while the request was in flight.
             if (
@@ -422,9 +481,8 @@ export const useAppStore = create<AppState>()(
               !pendingBackground &&
               !savingBackground
             ) {
-              const backgroundSettings = normalizeBackgroundSettings(
-                data.backgroundSettings
-              );
+              const backgroundSettings =
+                normalizeBackgroundSettings(background);
               confirmedBackground = backgroundSettings;
               confirmedRevision = ++backgroundRevision;
               applyBackground(backgroundSettings);
@@ -432,7 +490,7 @@ export const useAppStore = create<AppState>()(
             const pendingTheme = get().themeSyncPending
               ? normalizeTheme(get().theme)
               : null;
-            get().setPreferences(
+            applyPreferences(
               pendingTheme ? { ...data, theme: pendingTheme } : data
             );
             if (pendingTheme) void get().syncThemePreference(pendingTheme);
@@ -588,6 +646,7 @@ export const useAppStore = create<AppState>()(
       clearUserState: () => {
         accountEpoch += 1;
         preferencesSequence += 1;
+        toolWrites.clear();
         backgroundRevision += 1;
         confirmedRevision = backgroundRevision;
         confirmedBackground = { ...DEFAULT_BACKGROUND_SETTINGS };

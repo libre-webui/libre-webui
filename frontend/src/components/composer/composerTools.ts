@@ -106,13 +106,11 @@ export const composerToolsRequest = (
   const disabledServers = new Set(value.disabledServerIds);
   const offeredBuiltins = builtinIds.filter(id => !disabledBuiltins.has(id));
   const offeredServers = serverIds.filter(id => !disabledServers.has(id));
+  // An omitted list means "all" at execution time. Keep the explicit list
+  // even when a deselected server is offline and may return before send.
   const selection = {
-    ...(offeredBuiltins.length !== builtinIds.length
-      ? { builtinTools: offeredBuiltins }
-      : {}),
-    ...(offeredServers.length !== serverIds.length
-      ? { serverIds: offeredServers }
-      : {}),
+    ...(disabledBuiltins.size > 0 ? { builtinTools: offeredBuiltins } : {}),
+    ...(disabledServers.size > 0 ? { serverIds: offeredServers } : {}),
   };
   return {
     tools: true,

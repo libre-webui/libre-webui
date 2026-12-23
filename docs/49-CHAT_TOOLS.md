@@ -33,12 +33,16 @@ it.
 The picker remembers your choice. It is saved to your account, so the next
 chat, a page reload, a restart, and another browser all start with the same
 switch position and the same boxes ticked. What is stored is what you turned
-off: a tool or server added later starts ticked, and one that is unavailable
-for a while comes back the way you left it. The saved choice only pre-fills
-the picker. Tool access, profile bindings, and approvals are checked on the
-server for every message exactly as before, and if the picker cannot load
-the tool list, the message goes out without tools. Private (incognito) chats never offer tools: a tool call is an
-outward-facing action and can leave approvals and audit records.
+off. A tool or server added later starts ticked. A server you unticked stays
+excluded even if it comes back online between opening the picker and sending
+a message. The server checks tool access, profile bindings, and approvals
+for every message.
+
+If the picker cannot load or refresh the tool list, it disappears and
+messages go out without tools. Returning to the window or reloading the
+page retries the list. Your saved choices stay intact. Private (incognito)
+chats never offer tools because a tool call can leave approval and audit
+records.
 
 The **Tool access** switch saves immediately. Click it, or use `Tab` to focus
 it and `Space` to toggle it. Changing access keeps the Settings window and

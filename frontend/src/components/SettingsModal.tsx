@@ -172,8 +172,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     loadSessions,
     loadFolders,
   } = useChatStore();
-  const { theme, updateTheme, preferences, setPreferences, loadPreferences } =
-    useAppStore();
+  const {
+    theme,
+    updateTheme,
+    preferences,
+    setPreferences,
+    updateToolPreference,
+    loadPreferences,
+  } = useAppStore();
   const {
     plugins,
     isLoading: pluginLoading,
@@ -1363,8 +1369,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleShowToolActivityChange = (showToolActivity: boolean) => {
-    setPreferences({ showToolActivity });
-    preferencesApi.updatePreferences({ showToolActivity }).catch(error => {
+    updateToolPreference('showToolActivity', showToolActivity).catch(error => {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       toast.error(

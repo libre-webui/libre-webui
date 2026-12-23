@@ -345,6 +345,73 @@ test('a saved tool selection is back in a new chat and after a reload', async ({
     .toMatchObject({ tools: true, toolSelection: { serverIds: [] } });
 });
 
+test('a failed refresh disables tools until the picker recovers on focus', async ({
+  page,
+}) => {
+  const sessionId = 'catalog-refresh';
+  await mockLibreWebUiApi(page, {
+    sessions: [
+      {
+        id: sessionId,
+        title: 'Refresh',
+        model: 'llama3.2:3b',
+        createdAt: 1_770_000_000_000,
+        updatedAt: 1_770_000_000_000,
+        messages: [],
+      },
+    ],
+    preferences: {
+      composerTools: {
+        enabled: true,
+        disabledBuiltinTools: [],
+        disabledServerIds: ['srv-petstore'],
+      },
+    },
+  });
+  let offline = false;
+  await page.route('**/api/tools/catalog', route =>
+    offline
+      ? route.fulfill({ status: 503, json: { success: false } })
+      : route.fulfill({ json: { success: true, data: toolCatalog } })
+  );
+  await page.goto(`/c/${sessionId}`);
+  const button = page.getByTestId('composer-tools-button');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  offline = true;
+  await button.click();
+  await expect(button).toBeHidden();
+
+  const composer = page.getByPlaceholder('Send a message');
+  await composer.fill('Send without tools');
+  await composer.press('Enter');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { __libreChatStreams } = window as unknown as {
+          __libreChatStreams?: Array<{
+            tools: boolean;
+            toolSelection?: unknown;
+          }>;
+        };
+        const turn = __libreChatStreams?.at(-1);
+        return turn && [turn.tools, 'toolSelection' in turn];
+      })
+    )
+    .toEqual([false, false]);
+
+  offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.click();
+  await expect(
+    page
+      .getByTestId('composer-tools-menu')
+      .locator('label', { hasText: 'Petstore' })
+      .getByTestId('composer-tool-option')
+  ).not.toBeChecked();
+});
+
 test('the tool picker fits a short viewport and scrolls its options', async ({
   page,
 }) => {

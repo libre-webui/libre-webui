@@ -18,43 +18,28 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { create } from 'zustand';
 import { useAppStore } from '@/store/appStore';
-import { preferencesApi } from '@/utils/api';
+import { useAuthStore } from '@/store/authStore';
+import { session } from '@/utils/api/session';
 import { toolsApi } from '@/utils/api/toolsApi';
+import { createToolCatalogStore } from './composerToolCatalog';
 import {
   composerToolsRequest,
   normalizeComposerTools,
-  type ComposerToolCatalog,
   type ComposerToolsValue,
 } from './composerTools';
 
-interface ToolCatalogState {
-  catalog: ComposerToolCatalog | null;
-  refresh: () => Promise<void>;
-}
+/** Shared by the picker and the request built when a message is sent. */
+export const useToolCatalogStore = createToolCatalogStore(
+  () => toolsApi.getCatalog(),
+  () => session.sessionEpoch()
+);
 
-/**
- * The tool catalog the picker shows, shared so that the composer can apply
- * the saved selection to it when a message is sent.
- */
-export const useToolCatalogStore = create<ToolCatalogState>(set => ({
-  catalog: null,
-  refresh: async () => {
-    try {
-      const response = await toolsApi.getCatalog();
-      if (!response.success || !response.data) return;
-      set({
-        catalog: {
-          available: response.data.available,
-          tools: response.data.tools,
-        },
-      });
-    } catch {
-      // Keep the last known catalog; the picker retries on its next open.
-    }
-  },
-}));
+useAuthStore.subscribe((state, previous) => {
+  if (state.user?.id !== previous.user?.id) {
+    useToolCatalogStore.getState().invalidate();
+  }
+});
 
 /**
  * The account's tool selection for the composer. Both composers read and
@@ -69,14 +54,13 @@ export const useComposerTools = (): {
 } => {
   const { t } = useTranslation();
   const saved = useAppStore(state => state.preferences.composerTools);
-  const setPreferences = useAppStore(state => state.setPreferences);
+  const updateToolPreference = useAppStore(state => state.updateToolPreference);
   const value = useMemo(() => normalizeComposerTools(saved), [saved]);
 
   const setValue = useCallback(
     (next: ComposerToolsValue) => {
       const composerTools = normalizeComposerTools(next);
-      setPreferences({ composerTools });
-      preferencesApi.updatePreferences({ composerTools }).catch(error => {
+      updateToolPreference('composerTools', composerTools).catch(error => {
         const errorMessage =
           error instanceof Error ? error.message : String(error);
         toast.error(
@@ -84,11 +68,12 @@ export const useComposerTools = (): {
         );
       });
     },
-    [setPreferences, t]
+    [updateToolPreference, t]
   );
 
   const request = useCallback(
-    () => composerToolsRequest(value, useToolCatalogStore.getState().catalog),
+    () =>
+      composerToolsRequest(value, useToolCatalogStore.getState().getCatalog()),
     [value]
   );
 

@@ -28,10 +28,12 @@ import { useTranslation } from 'react-i18next';
 import { Wrench } from 'lucide-react';
 import { cn } from '@/utils';
 import { Button } from '@/components/ui';
+import { useAuthStore } from '@/store/authStore';
 import {
   catalogBuiltinIds,
   catalogServers,
   toggleDisabledId,
+  type ComposerToolCatalog,
   type ComposerToolsValue,
 } from './composerTools';
 import { useToolCatalogStore } from './useComposerTools';
@@ -43,26 +45,34 @@ interface ComposerToolsMenuProps {
   buttonClassName?: string;
 }
 
-export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
-  value,
-  onChange,
-  disabled = false,
-  buttonClassName,
-}) => {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const loaded = useToolCatalogStore(state => state.catalog);
+export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = props => {
+  const userId = useAuthStore(state => state.user?.id);
+  const loaded = useToolCatalogStore(state => state.getCatalog());
   const refreshCatalog = useToolCatalogStore(state => state.refresh);
-  const catalog = loaded?.tools ?? null;
-  const available =
-    loaded !== null && loaded.available && loaded.tools.length > 0;
-  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Fetched on mount for the initial availability check, then again on every
-  // open: tools and servers added mid-session must appear without a reload.
+  // When a refresh fails the trigger disappears. Retry on focus so a
+  // transient failure doesn't require a page reload.
   useEffect(() => {
     void refreshCatalog();
-  }, [open, refreshCatalog]);
+    const retryUnavailableCatalog = () => {
+      if (!useToolCatalogStore.getState().getCatalog()) void refreshCatalog();
+    };
+    window.addEventListener('focus', retryUnavailableCatalog);
+    return () => window.removeEventListener('focus', retryUnavailableCatalog);
+  }, [refreshCatalog, userId]);
+
+  if (!loaded?.available || !loaded.tools.length) return null;
+  return <ToolPicker {...props} catalog={loaded.tools} />;
+};
+
+// Unmount the open menu when the catalog disappears. Recovery restores
+// the trigger without reopening a menu the user can no longer see.
+const ToolPicker: React.FC<
+  ComposerToolsMenuProps & { catalog: ComposerToolCatalog['tools'] }
+> = ({ value, onChange, disabled = false, buttonClassName, catalog }) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -105,8 +115,6 @@ export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [open]);
-
-  if (!available || !catalog) return null;
 
   const builtinIds = catalogBuiltinIds(catalog);
   const servers = catalogServers(catalog);
@@ -169,7 +177,10 @@ export const ComposerToolsMenu: React.FC<ComposerToolsMenuProps> = ({
         variant='ghost'
         size='sm'
         disabled={disabled}
-        onClick={() => setOpen(current => !current)}
+        onClick={() => {
+          if (!open) void useToolCatalogStore.getState().refresh();
+          setOpen(current => !current);
+        }}
         className={cn(
           'h-9 w-9 p-0 rounded-full shrink-0 flex items-center justify-center',
           'text-ink-muted hover:bg-interactive-hover hover:text-ink',

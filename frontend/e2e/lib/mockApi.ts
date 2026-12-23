@@ -705,6 +705,12 @@ const defaultPreferences = {
     taskModel: '',
   },
   showUsername: false,
+  showToolActivity: true,
+  composerTools: {
+    enabled: false,
+    disabledBuiltinTools: [] as string[],
+    disabledServerIds: [] as string[],
+  },
   workRemoteProviderDisclosureDismissed: false,
   backgroundSettings: {
     enabled: false,
