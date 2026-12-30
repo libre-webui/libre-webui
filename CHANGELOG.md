@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ New Features
 
+### 🔧 Improvements
+
+### 🐛 Bug Fixes
+
+### 📚 Documentation
+
+## [0.48.0] - 2026-12-30
+
+Chat can now hide tool activity, and the composer remembers which tools you left on. ElevenLabs speech uses the voices in your own account, now that ElevenLabs has retired its fixed voice names.
+
+### ✨ New Features
+
 - **Hide tool activity in chats**: a new **Show tool activity** switch in
   Settings > Appearance takes tool call cards out of the conversation, live
   and in saved chats. A one-line indicator still names the tool that is
@@ -25,6 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Improvements
 
+- **Tool list failures no longer block a message**: if the picker cannot
+  load or refresh the tool list, it disappears and messages go out without
+  tools. Returning to the window or reloading the page retries the list, and
+  your saved choices stay intact.
+- **Dependency updates** bring Vite 8.4.6, three.js 0.188, Plotly 4.4, the
+  Strands SDK 1.30 and the AWS SDK 3.1197.
+
 ### 🐛 Bug Fixes
 
 - **ElevenLabs voices come from your account**: the plugin offered 16 fixed
@@ -35,7 +54,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   holds one of the old names plays the first voice in your account until you
   pick another. Thanks to @aivoicedb-dev for the report. (#261)
 
+### 🔒 Security
+
+- **Dependency advisories**: es-toolkit and hono move past the template and
+  Host header advisories, and the build tooling moves to tar 8.2.3 and
+  minimatch 11.0.31. `npm audit` reports no known vulnerabilities.
+
 ### 📚 Documentation
+
+- The Chat tools guide explains what the tool picker saves and what happens
+  when the tool list cannot load. Pro Tips covers the **Show tool activity**
+  switch, and the media guide explains where ElevenLabs voices come from.
+
+### 🙏 Acknowledgements
+
+Thank you @gorgomannaro for the two ideas behind this release, hiding tool
+activity (#258) and remembering the tool selection (#259), and @aivoicedb-dev
+for the report on the retired ElevenLabs voices and the fix it proposed
+(#261). You're both in [CONTRIBUTORS.md](CONTRIBUTORS.md) now.
 
 ## [0.47.0] - 2026-12-22
 
