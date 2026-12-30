@@ -46,6 +46,7 @@ interface SettingsTtsTabProps {
   models: TTSModel[];
   plugins: TTSPlugin[];
   voices: string[];
+  voiceLabels?: Record<string, string>;
   voiceProfiles: TTSVoiceProfile[];
   selectableVoiceProfiles: TTSVoiceProfile[];
   loadingVoiceProfiles: boolean;
@@ -70,6 +71,7 @@ export function SettingsTtsTab({
   models,
   plugins,
   voices,
+  voiceLabels,
   voiceProfiles,
   selectableVoiceProfiles,
   loadingVoiceProfiles,
@@ -275,7 +277,9 @@ export function SettingsTtsTab({
                         { value: '', label: t('settings.tts.selectVoice') },
                         ...voices.map(voice => ({
                           value: voice,
-                          label: voice.charAt(0).toUpperCase() + voice.slice(1),
+                          label:
+                            voiceLabels?.[voice] ||
+                            voice.charAt(0).toUpperCase() + voice.slice(1),
                         })),
                         ...selectableVoiceProfiles.map(profile => ({
                           value: savedVoiceOptionValue(profile.id),

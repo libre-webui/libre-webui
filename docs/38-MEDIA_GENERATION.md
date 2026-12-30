@@ -75,6 +75,13 @@ release without that operation, Libre can still remove the exact pending queue
 item, but cannot safely stop an already-running workflow; upgrade ComfyUI for
 the complete cancellation contract.
 
+ElevenLabs voices come from your own account. With an ElevenLabs key saved,
+the voice list in Settings shows the voices in that account, and you can also
+enter any voice ID your key can use, such as a Voice Library voice. ElevenLabs
+has retired the fixed voice names that older versions offered, like Rachel. A
+setting that still holds one of those names now plays the first voice in your
+account until you pick another.
+
 TTS plugins can also declare voice cloning. For those models, the Audio panel
 shows a reference-audio upload and, when the provider requires it, an exact
 transcript field. Libre WebUI validates the manifest's file type and size

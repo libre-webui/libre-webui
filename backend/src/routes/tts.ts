@@ -384,7 +384,9 @@ router.get('/voices/:pluginId', async (req: AuthenticatedRequest, res) => {
       success: true,
       data: {
         voices: config.voices || [],
+        voice_labels: config.voice_labels,
         default_voice: config.default_voice,
+        allows_custom_voice: config.allows_custom_voice,
         formats: config.formats || ['mp3'],
         default_format: config.default_format || 'mp3',
         max_characters: config.max_characters,

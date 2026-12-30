@@ -718,3 +718,189 @@ test('ordinary TTS rejects oversized text instead of concatenating encoded audio
     /exceeds maximum length of 5 characters; split it into batches/
   );
 });
+
+function closeServer(server) {
+  server.closeAllConnections?.();
+  return new Promise(resolve => server.close(resolve));
+}
+
+function createElevenLabsFixture(voicePages, { failVoices = false } = {}) {
+  const requests = [];
+  const server = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) {
+      body += chunk;
+    }
+    requests.push({
+      method: req.method,
+      url: req.url,
+      key: req.headers['xi-api-key'],
+      body,
+    });
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/v2/voices') {
+      if (failVoices) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ detail: { status: 'invalid_api_key' } }));
+        return;
+      }
+      const token = url.searchParams.get('next_page_token') || '';
+      const page = voicePages[token] || { voices: [], has_more: false };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(page));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+    res.end(Buffer.from('ID3test-audio'));
+  });
+  const createService = port => {
+    const endpoint = `http://127.0.0.1:${port}/v1/text-to-speech`;
+    const plugin = {
+      id: 'elevenlabs',
+      name: 'ElevenLabs',
+      active: true,
+      type: 'tts',
+      endpoint: `${endpoint}/{voice_id}`,
+      auth: { header: 'xi-api-key', key_env: 'ELEVENLABS_API_KEY' },
+      model_map: ['eleven_v3'],
+      capabilities: {
+        tts: {
+          endpoint,
+          model_map: ['eleven_v3'],
+          config: {
+            voices: [],
+            allows_custom_voice: true,
+            formats: ['mp3'],
+            default_format: 'mp3',
+          },
+        },
+      },
+    };
+    return new PluginTTSService({
+      getAllPlugins: () => [plugin],
+      getPlugin: id => (id === plugin.id ? plugin : null),
+      getApiKey: () => 'user-key',
+      getPluginVariables: () => ({}),
+      validateEndpointUrl: value => value,
+    });
+  };
+  return { requests, server, createService };
+}
+
+const ACCOUNT_VOICE_A = 'AAAAAAAAAAAAAAAAAAAA';
+const ACCOUNT_VOICE_B = 'BBBBBBBBBBBBBBBBBBBB';
+const ACCOUNT_VOICE_C = 'CCCCCCCCCCCCCCCCCCCC';
+const LIBRARY_VOICE = 'ZZZZZZZZZZZZZZZZZZZZ';
+
+test('ElevenLabs lists the account voices and speaks with the chosen voice ID', async () => {
+  const fixture = createElevenLabsFixture({
+    '': {
+      voices: [
+        { voice_id: ACCOUNT_VOICE_A, name: 'Talia - Warm Soft Guide' },
+        { voice_id: ACCOUNT_VOICE_B, name: 'My Clone' },
+        { voice_id: '../v1/user', name: 'Path escape' },
+      ],
+      has_more: true,
+      next_page_token: 'page-2',
+    },
+    'page-2': {
+      voices: [{ voice_id: ACCOUNT_VOICE_C, name: 'Florence' }],
+      has_more: false,
+    },
+  });
+  const port = await startServer(fixture.server);
+  const service = fixture.createService(port);
+  const speak = voice =>
+    service.executeTTSRequest('eleven_v3', 'hello', {
+      ...(voice === undefined ? {} : { voice }),
+      pluginId: 'elevenlabs',
+      userId: 'user-42',
+    });
+  const spokenVoice = () =>
+    fixture.requests.at(-1).url.split('?')[0].split('/').pop();
+
+  try {
+    const [model] = await service.getAvailableTTSModels('user-42');
+    assert.deepEqual(model.config.voices, [
+      ACCOUNT_VOICE_A,
+      ACCOUNT_VOICE_B,
+      ACCOUNT_VOICE_C,
+    ]);
+    assert.deepEqual(model.config.voice_labels, {
+      [ACCOUNT_VOICE_A]: 'Talia - Warm Soft Guide',
+      [ACCOUNT_VOICE_B]: 'My Clone',
+      [ACCOUNT_VOICE_C]: 'Florence',
+    });
+    assert.equal(model.config.default_voice, ACCOUNT_VOICE_A);
+    const config = await service.getTTSConfig('elevenlabs', 'user-42');
+    assert.deepEqual(config.voices, model.config.voices);
+
+    // The account is listed once, with the user's key, and then cached.
+    const listings = fixture.requests.filter(request =>
+      request.url.startsWith('/v2/voices')
+    );
+    assert.equal(listings.length, 2);
+    assert.ok(listings.every(request => request.key === 'user-key'));
+    assert.match(listings[1].url, /next_page_token=page-2/);
+
+    await speak(ACCOUNT_VOICE_B);
+    assert.equal(spokenVoice(), ACCOUNT_VOICE_B);
+    assert.equal(fixture.requests.at(-1).method, 'POST');
+
+    // A voice ID outside the listed account voices is sent as given.
+    await speak(LIBRARY_VOICE);
+    assert.equal(spokenVoice(), LIBRARY_VOICE);
+
+    // Names resolve against the account, with or without the description.
+    await speak('my clone');
+    assert.equal(spokenVoice(), ACCOUNT_VOICE_B);
+    await speak('Talia');
+    assert.equal(spokenVoice(), ACCOUNT_VOICE_A);
+
+    // A retired name saved in older settings moves to an account voice
+    // instead of the retired voice ID, and so does an unset voice.
+    await speak('Rachel');
+    assert.equal(spokenVoice(), ACCOUNT_VOICE_A);
+    await speak(undefined);
+    assert.equal(spokenVoice(), ACCOUNT_VOICE_A);
+
+    assert.equal(
+      fixture.requests.filter(request => request.url.startsWith('/v2/voices'))
+        .length,
+      2
+    );
+  } finally {
+    await closeServer(fixture.server);
+  }
+});
+
+test('ElevenLabs still speaks when the account voices cannot be listed', async () => {
+  const fixture = createElevenLabsFixture({}, { failVoices: true });
+  const port = await startServer(fixture.server);
+  const service = fixture.createService(port);
+  const speak = voice =>
+    service.executeTTSRequest('eleven_v3', 'hello', {
+      voice,
+      pluginId: 'elevenlabs',
+      userId: 'user-42',
+    });
+  const spokenVoice = () =>
+    fixture.requests.at(-1).url.split('?')[0].split('/').pop();
+
+  try {
+    const [model] = await service.getAvailableTTSModels('user-42');
+    assert.deepEqual(model.config.voices, []);
+    assert.equal(model.config.voice_labels, undefined);
+
+    await speak(LIBRARY_VOICE);
+    assert.equal(spokenVoice(), LIBRARY_VOICE);
+    await speak('Rachel');
+    assert.equal(spokenVoice(), '21m00Tcm4TlvDq8ikWAM');
+    await assert.rejects(
+      speak('Nobody'),
+      /ElevenLabs voice "Nobody" was not found/
+    );
+  } finally {
+    await closeServer(fixture.server);
+  }
+});

@@ -35,25 +35,8 @@
         "eleven_v4_turbo"
       ],
       "config": {
-        "voices": [
-          "Rachel",
-          "Domi",
-          "Bella",
-          "Antoni",
-          "Elli",
-          "Josh",
-          "Arnold",
-          "Adam",
-          "Sam",
-          "Nicole",
-          "Glinda",
-          "Clyde",
-          "James",
-          "Charlotte",
-          "Lily",
-          "Serena"
-        ],
-        "default_voice": "Rachel",
+        "voices": [],
+        "allows_custom_voice": true,
         "formats": ["mp3", "pcm", "ulaw"],
         "default_format": "mp3",
         "max_characters": 5000,

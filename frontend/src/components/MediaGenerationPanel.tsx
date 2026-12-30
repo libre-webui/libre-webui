@@ -62,6 +62,7 @@ export function MediaGenerationPanel({
   const [videoJobs, setVideoJobs] = useState<VideoGenerationJob[]>([]);
   const generationControllerRef = useRef<AbortController | null>(null);
   const titleId = React.useId();
+  const voiceListId = React.useId();
 
   const resetVoiceCloneInputs = () => {
     setCloneVoice(false);
@@ -547,11 +548,26 @@ export function MediaGenerationPanel({
                     value={voice}
                     onChange={event => setVoice(event.target.value)}
                     className={inputClass}
+                    list={voiceListId}
                     placeholder={
+                      (audioModel?.config?.default_voice &&
+                        audioModel.config.voice_labels?.[
+                          audioModel.config.default_voice
+                        ]) ||
                       audioModel?.config?.default_voice ||
                       t('mediaGeneration.providerDefault')
                     }
                   />
+                  <datalist id={voiceListId}>
+                    {(audioModel?.config?.voices ?? []).map(option => (
+                      <option
+                        key={option}
+                        value={
+                          audioModel?.config?.voice_labels?.[option] || option
+                        }
+                      />
+                    ))}
+                  </datalist>
                 </Field>
               ) : kind === 'video' ? (
                 <div className='grid gap-4 sm:grid-cols-3'>

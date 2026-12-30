@@ -31,6 +31,8 @@ export interface AudioGenModel {
   mode: 'speech' | 'sound';
   config?: {
     voices?: string[];
+    /** Display names for voices listed by provider ID. */
+    voice_labels?: Record<string, string>;
     default_voice?: string;
     formats?: string[];
     default_format?: string;

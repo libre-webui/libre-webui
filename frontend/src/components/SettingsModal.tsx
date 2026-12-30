@@ -532,6 +532,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     );
     return currentModel?.config?.voices ?? [];
   }, [modelResolvedTtsSettings, ttsModels]);
+  const ttsVoiceLabels = useMemo(
+    () =>
+      findTTSModel(
+        ttsModels,
+        modelResolvedTtsSettings.model,
+        modelResolvedTtsSettings.pluginId
+      )?.config?.voice_labels,
+    [modelResolvedTtsSettings, ttsModels]
+  );
 
   const {
     data: ttsVoiceProfiles = [],
@@ -1944,6 +1953,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             models={ttsModels}
             plugins={ttsPlugins}
             voices={ttsVoices}
+            voiceLabels={ttsVoiceLabels}
             voiceProfiles={ttsVoiceProfiles}
             selectableVoiceProfiles={selectableTtsVoiceProfiles}
             loadingVoiceProfiles={loadingTTSVoiceProfiles}

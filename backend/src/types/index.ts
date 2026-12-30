@@ -733,6 +733,7 @@ export type PluginType =
 // TTS-specific configuration
 export interface TTSConfig {
   voices?: string[]; // Available voice options
+  voice_labels?: Record<string, string>; // Display names for voices listed by provider ID
   default_voice?: string; // Default voice to use
   formats?: string[]; // Supported audio formats (mp3, wav, opus, etc.)
   default_format?: string; // Default audio format

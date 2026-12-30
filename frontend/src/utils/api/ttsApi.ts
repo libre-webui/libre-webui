@@ -27,6 +27,8 @@ export interface TTSModel {
   plugin: string;
   config?: {
     voices?: string[];
+    /** Display names for voices listed by provider ID. */
+    voice_labels?: Record<string, string>;
     default_voice?: string;
     formats?: TTSResponseFormat[];
     default_format?: TTSResponseFormat;
@@ -190,6 +192,7 @@ export const ttsApi = {
   ): Promise<
     ApiResponse<{
       voices: string[];
+      voice_labels?: Record<string, string>;
       default_voice?: string;
       formats: string[];
       default_format: string;
