@@ -25,6 +25,12 @@ We appreciate all the amazing people who have contributed to making Libre WebUI 
 - **[Jatin Pandey](https://github.com/JayDev-27)** - Upload filename diagnosis
   - Traced the garbled names to Multer decoding multipart filenames as latin1
     (#246)
+- **[gorgomannaro](https://github.com/gorgomannaro)** - Chat tool ideas
+  - Suggested the switch that hides tool activity in chats (#258)
+  - Suggested that the composer remember the tool selection (#259)
+- **[AIVoiceDB](https://github.com/aivoicedb-dev)** - ElevenLabs voice report
+  - Reported that the fixed ElevenLabs voice names had been retired and
+    proposed reading voices from the account (#261)
 - **[jm](https://github.com/jmoney7823956789378)** - Network Access Enhancement
   - Fixed `--host` flag functionality for development server
   - Implemented CORS support for private network IPs
