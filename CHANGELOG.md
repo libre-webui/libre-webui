@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Bug Fixes
 
+- **ElevenLabs voices come from your account**: the plugin offered 16 fixed
+  voice names that ElevenLabs has retired, and any other value, including a
+  valid voice ID, played Rachel. The voice list in Settings now shows the
+  voices in your own ElevenLabs account, and a voice ID is used as given, so
+  Voice Library voices work when your key can use them. A setting that still
+  holds one of the old names plays the first voice in your account until you
+  pick another. Thanks to @aivoicedb-dev for the report. (#261)
+
 ### 📚 Documentation
 
 ## [0.47.0] - 2026-12-22
